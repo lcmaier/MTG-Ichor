@@ -12,12 +12,12 @@
 //! and that refusal stays inside this module: `Not` and the connectives need
 //! it, and every asker outside wants a yes or a no.
 
-use crate::types::effects::Antecedent;
+use crate::types::effects::ObjectAntecedent;
 use crate::engine::layers::types::EffectiveCharacteristics;
 use crate::engine::targeting::{ChosenTargets, FilterIdentity, TargetInstance};
 use crate::state::game_state::GameState;
 use crate::state::history_log::CombatSpan;
-use crate::types::effects::{AmountExpr, CounterType, ObjectFilter, ObjectValue, PlayerRef};
+use crate::types::effects::{AmountExpr, CounterKind, ObjectFilter, ObjectValue, PlayerRef};
 use crate::types::history::ObjectFact;
 use crate::types::ids::{ObjectId, ObjectOrPlayerId, ObjectRef, PlayerId};
 use crate::objects::object::GameObject;
@@ -34,19 +34,19 @@ use crate::state::layer_memo::GatedWalkInput;
 /// `layers-architecture.md` §3.4 measured.
 pub(crate) trait FilterReferents {
     fn you(&mut self) -> PlayerId;
-    /// The object `NotSource` is other than and whose owner `Owner` names;
+    /// The object `NotThisObject` is other than and whose owner `Owner` names;
     /// `None` where no text is being read.
     fn source(&self) -> Option<ObjectId>;
     fn source_owner(&mut self) -> Option<PlayerId>;
     /// "Defending player" for the attacking creature `creature` names (CR
     /// 508.5): `None` where the text names no such creature, or it attacks
     /// nothing.
-    fn defending_player(&self, game: &GameState, creature: Antecedent) -> Option<PlayerId>;
+    fn defending_player(&self, game: &GameState, creature: ObjectAntecedent) -> Option<PlayerId>;
     /// How many counters of `kind`, or of every kind for `None`, the
     /// permanent `id` has: off the battlefield here, and off the entity the
     /// layer walk is building there, which under a look-ahead is the entering
     /// one. An object that is no permanent has none.
-    fn counters_on(&self, game: &GameState, id: ObjectId, kind: Option<CounterType>) -> u32 {
+    fn counters_on(&self, game: &GameState, id: ObjectId, kind: Option<CounterKind>) -> u32 {
         game.battlefield.get(&id).map_or(0, |entity| entity.counters_of(kind))
     }
     /// That the asker read `input` (`GatedWalkInput`). The layer walk keeps
@@ -93,12 +93,12 @@ impl FilterReferents for TextReferents<'_, '_> {
         self.identity.source.and_then(|source| self.game.owner_of(source))
     }
 
-    fn defending_player(&self, game: &GameState, creature: Antecedent) -> Option<PlayerId> {
+    fn defending_player(&self, game: &GameState, creature: ObjectAntecedent) -> Option<PlayerId> {
         self.identity.named_objects.object_for(creature, self.identity.source?)?.defending_player(game, &|_| {})
     }
 }
 
-/// What the announced instances look like to `SelectionFilter::Another`,
+/// What the announced instances look like to `ObjectOrPlayerFilter::Another`,
 /// without copying them.
 ///
 /// Read only by a spell or ability with more than one "target" whose later
@@ -157,7 +157,7 @@ enum FilterRefusal {
     /// does not carry, its owner without that information, or any leaf asked
     /// with no frame at all.
     ObjectGone(ObjectId),
-    /// `NotSource`, or a `PlayerRef::Owner`, asked where nothing names a
+    /// `NotThisObject`, or a `PlayerRef::Owner`, asked where nothing names a
     /// source.
     NoSource(ObjectId),
     /// `WithValue` asked of an object with no such number: a noncreature's
@@ -335,9 +335,9 @@ fn answer_or_refuse<'f>(
             };
             player_ref_names(game, who, owner, referents).ok_or(FilterRefusal::NoSource(id))
         }
-        ObjectFilter::WithValue { of, is } => {
+        ObjectFilter::WithValue { value, is } => {
             let chars = chars()?;
-            let value = match of {
+            let value = match value {
                 ObjectValue::Power => chars.power,
                 ObjectValue::Toughness => chars.toughness,
             };
@@ -358,7 +358,7 @@ fn answer_or_refuse<'f>(
             Ok(count.satisfied_by(u64::from(n)))
         }
         // Identity, off the ids: no layer makes an object other than itself.
-        ObjectFilter::NotSource => referents.source().map(|source| id != source).ok_or(FilterRefusal::NoSource(id)),
+        ObjectFilter::NotThisObject => referents.source().map(|source| id != source).ok_or(FilterRefusal::NoSource(id)),
         ObjectFilter::OneOf(these) => Ok(these.contains(&existence_of(game, id, object)?)),
         ObjectFilter::TheChosen(_) | ObjectFilter::ChosenThisWay(_) | ObjectFilter::AnsweredObject(_) => Err(FilterRefusal::ChoiceNotRead(id)),
         ObjectFilter::And(a, b) => {

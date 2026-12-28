@@ -11,7 +11,7 @@ use crate::objects::card_data::CardDataBuilder;
 use crate::state::game_state::{GameState, Phase, PhaseType, StepType};
 use crate::types::card_types::CreatureType;
 use crate::types::colors::Color;
-use crate::types::effects::TokenDef;
+use crate::types::effects::TokenDefinition;
 use crate::types::ids::PlayerId;
 use crate::engine::actions::ActionContext;
 
@@ -62,7 +62,7 @@ pub fn deal_commander_game(registry: &CardRegistry, game_seed: u64) -> (Game, u6
 /// `fuzz_games --tokens`' board.
 pub fn create_goblins_for_each_seat(game: &mut GameState, n: usize, dp: &dyn DecisionProvider) {
     for controller in 0..game.players.len() {
-        let create = GameAction::CreateTokens { defs: vec![TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]); n], controller, attacking: None };
+        let create = GameAction::CreateTokens { defs: vec![TokenDefinition::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]); n], controller, attacking: None };
         game.execute_action(create, &ActionContext::new(dp)).expect("creating the Goblins");
     }
 }

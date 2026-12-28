@@ -8,7 +8,7 @@ use super::board::{
 use super::error::{ScenarioError, ScenarioErrorKind};
 use crate::state::game::starting_player_skips_first_draw;
 use crate::state::game_state::{initial_step, next_step, GameState, Phase, PhaseType, StepType, TurnPlan};
-use crate::types::effects::CounterType;
+use crate::types::effects::CounterKind;
 use crate::types::history::{HistorySpan, TurnFact};
 use crate::types::ids::PlayerId;
 
@@ -346,7 +346,7 @@ fn parse_card_word(word: &str, line: usize) -> Result<CardWord, ScenarioError> {
                 "control since turn" => CardWord::ControlSince(parse_number(n, name, line)?),
                 "damage" => CardWord::Damage(parse_number(n, name, line)?),
                 "resolved" => CardWord::Resolved { ability: None, times: parse_number(n, name, line)? },
-                kind => CardWord::Counter(CounterType::named(kind).ok_or_else(unknown)?, parse_number(n, kind, line)?),
+                kind => CardWord::Counter(CounterKind::named(kind).ok_or_else(unknown)?, parse_number(n, kind, line)?),
             }
         }
     })
@@ -376,7 +376,7 @@ fn parse_player_line(scenario: &mut Scenario, player: usize, rest: &str, line: u
                     "cards drawn this draw step" => PlayerWord::DrawnThisDrawStep { player, count: parse_number(n, name, line)? },
                     kind => PlayerWord::Counter {
                         player,
-                        kind: CounterType::named(kind).ok_or_else(unknown)?,
+                        kind: CounterKind::named(kind).ok_or_else(unknown)?,
                         count: parse_number(n, kind, line)?,
                     },
                 }
@@ -662,7 +662,7 @@ mod tests {
         assert_eq!(line("Grizzly Bears", Some("a")).words, [CardWord::Controller(0), CardWord::Tapped, CardWord::Attacking(Attacked::Player(1))]);
         assert_eq!(line("Holy Strength", None).words, [CardWord::Controller(0), CardWord::AttachedTo(bears.clone())]);
         assert_eq!(line("Wall of Stone", None).words, [CardWord::Controller(1), CardWord::Blocking(bears)]);
-        assert_eq!(line("Loyalty Probe", None).words[1], CardWord::Counter(CounterType::Loyalty, 1));
+        assert_eq!(line("Loyalty Probe", None).words[1], CardWord::Counter(CounterKind::Loyalty, 1));
         assert_eq!(line("Humility", None).words[1], CardWord::Arrived(Arrival::ThisTurn));
         assert_eq!(line("Isamaru, Hound of Konda", None).words, [CardWord::Owner(0), CardWord::Commander]);
         let forests: Vec<(LineKind, u32)> =
@@ -670,7 +670,7 @@ mod tests {
         assert_eq!(forests, [(LineKind::Library { player: 0, shuffled: false }, 10), (LineKind::Library { player: 1, shuffled: true }, 20)]);
         assert!(scenario.player_words.iter().any(|f| f.value
             == PlayerWord::History { player: 0, span: HistorySpan::ThisTurn, fact: TurnFact::AttackersDeclared, count: 1 }));
-        assert!(scenario.player_words.iter().any(|f| f.line == 10 && f.value == PlayerWord::Counter { player: 1, kind: CounterType::Poison, count: 2 }));
+        assert!(scenario.player_words.iter().any(|f| f.line == 10 && f.value == PlayerWord::Counter { player: 1, kind: CounterKind::Poison, count: 2 }));
     }
 
     /// A reference takes the rest of its line, so a name with a comma or a
@@ -748,7 +748,7 @@ mod tests {
             CardWord::Arrived(Arrival::ThisTurn),
             CardWord::Arrived(Arrival::Turn(2)),
             CardWord::ControlSince(3),
-            CardWord::Counter(CounterType::FirstStrike, 1),
+            CardWord::Counter(CounterKind::FirstStrike, 1),
             CardWord::Damage(2),
             CardWord::DealtFirstStrikeDamage,
             CardWord::Blocked,
@@ -780,7 +780,7 @@ mod tests {
         ] {
             let words = match kind {
                 LineKind::Exile | LineKind::Command => vec![CardWord::Owner(0)],
-                LineKind::Counters => vec![CardWord::Counter(CounterType::PlusOnePlusOne, 2)],
+                LineKind::Counters => vec![CardWord::Counter(CounterKind::PlusOnePlusOne, 2)],
                 LineKind::Hand(_) | LineKind::Library { .. } | LineKind::Graveyard(_) | LineKind::Battlefield | LineKind::ThisTurn => vec![],
             };
             let copies = if words.is_empty() { 3 } else { 1 };
@@ -788,7 +788,7 @@ mod tests {
         }
         for value in [
             PlayerWord::Life { player: 0, life: -3 },
-            PlayerWord::Counter { player: 0, kind: CounterType::Poison, count: 2 },
+            PlayerWord::Counter { player: 0, kind: CounterKind::Poison, count: 2 },
             PlayerWord::LandsPlayed { player: 0, count: 1 },
             PlayerWord::DrawnThisDrawStep { player: 0, count: 2 },
             PlayerWord::LeftTheGame { player: 1 },
@@ -840,7 +840,7 @@ mod tests {
     #[test]
     fn a_word_alone_reads_as_its_line_spells_it() {
         let bears = NamedCard { name: "Grizzly Bears".to_string(), tag: Some("b".to_string()) };
-        let words: Vec<String> = [CardWord::Counter(CounterType::PlusOnePlusOne, 2), CardWord::Blocking(bears.clone())].iter().map(CardWord::to_string).collect();
+        let words: Vec<String> = [CardWord::Counter(CounterKind::PlusOnePlusOne, 2), CardWord::Blocking(bears.clone())].iter().map(CardWord::to_string).collect();
         assert_eq!(words, ["+1/+1 2", "blocking Grizzly Bears [b]"]);
         let history = PlayerWord::History { player: 1, span: HistorySpan::ThisTurn, fact: TurnFact::AttackersDeclared, count: 1 };
         assert_eq!(history.to_string(), "player 1 this turn: attackers declared 1");

@@ -17,7 +17,7 @@ use crate::state::game_state::GameState;
 use crate::types::card_types::{ArtifactType, CardType, EnchantmentType, Subtype, Supertype};
 use crate::engine::actions::{ActionContext, GameAction, ZoneChangeAct};
 use crate::engine::replacement::subject_of;
-use crate::types::effects::CounterType;
+use crate::types::effects::CounterKind;
 use crate::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use crate::types::zones::Zone;
 use crate::decision::ask::{ask_choose_legend_to_keep, ask_yes_or_no};
@@ -52,7 +52,7 @@ fn sba_destroy(id: ObjectId) -> GameAction {
 }
 
 /// CR 704.5a–c and 704.6c — `player` would lose the game, caused by
-/// `state_based_action`. A loss an effect causes is `Primitive::LoseGame`'s
+/// `state_based_action`. A loss an effect causes is `EffectPrimitive::LoseGame`'s
 /// (CR 104.3e), proposed by its resolution and never through here.
 ///
 /// The **event**, proposed like every other state-based action, so that
@@ -76,7 +76,7 @@ fn sba_player_loses(player: PlayerId, state_based_action: StateBasedAction) -> (
 enum CollapsedResult {
     LeavesOrLoses,
     Unattached,
-    RemovesCounters(CounterType),
+    RemovesCounters(CounterKind),
 }
 
 impl CollapsedResult {
@@ -238,7 +238,7 @@ impl GameState {
             }
             // 704.5c — ten or more poison counters, read off the player's
             // kind → count map (CR 122.1f).
-            if self.players[i].counter_count(CounterType::Poison) >= 10 {
+            if self.players[i].counter_count(CounterKind::Poison) >= 10 {
                 player_losses.push(sba_player_loses(i, StateBasedAction::TenPoisonCounters));
             }
         }
@@ -308,11 +308,11 @@ impl GameState {
         // there; one the check also moves is framed before any member performs
         // (CR 704.8), with every counter it had. No player removes them.
         let annihilating_pairs = |permanent: &PermanentState| {
-            permanent.counter_count(CounterType::PlusOnePlusOne).min(permanent.counter_count(CounterType::MinusOneMinusOne))
+            permanent.counter_count(CounterKind::PlusOnePlusOne).min(permanent.counter_count(CounterKind::MinusOneMinusOne))
         };
         for (id, permanent) in self.battlefield.iter().filter(|(_, permanent)| annihilating_pairs(permanent) > 0) {
             let pairs = annihilating_pairs(permanent);
-            for counter in [CounterType::PlusOnePlusOne, CounterType::MinusOneMinusOne] {
+            for counter in [CounterKind::PlusOnePlusOne, CounterKind::MinusOneMinusOne] {
                 let removal = GameAction::RemoveCounters { subject: ObjectOrPlayerId::Object(id), counter, n: pairs, by: None };
                 batch.push((removal, StateBasedAction::CountersAnnihilate));
             }
@@ -369,7 +369,7 @@ impl GameState {
 
         // 704.5i — Planeswalker with 0 loyalty is put into owner's graveyard
         let out_of_loyalty = |id: ObjectId, permanent: &PermanentState| {
-            self.objects.contains_key(&id) && has_type(self, id, CardType::Planeswalker) && permanent.counter_count(CounterType::Loyalty) == 0
+            self.objects.contains_key(&id) && has_type(self, id, CardType::Planeswalker) && permanent.counter_count(CounterKind::Loyalty) == 0
         };
         for (id, _) in self.battlefield.iter().filter(|&(id, permanent)| out_of_loyalty(id, permanent)) {
             batch.push((sba_put_into_graveyard(id), StateBasedAction::ZeroLoyalty));
@@ -691,15 +691,15 @@ mod tests {
         let obj = GameObject::new(data, 0, Zone::Battlefield);
         let id = game.add_object(obj);
         place_on_battlefield(&mut game, id, 0, &EnterMods::NONE);
-        game.add_counters(id, crate::types::effects::CounterType::PlusOnePlusOne, 3);
-        game.add_counters(id, crate::types::effects::CounterType::MinusOneMinusOne, 2);
+        game.add_counters(id, crate::types::effects::CounterKind::PlusOnePlusOne, 3);
+        game.add_counters(id, crate::types::effects::CounterKind::MinusOneMinusOne, 2);
 
         let performed = game.check_state_based_actions(&ScriptedDecisionProvider::new()).unwrap();
         assert!(performed);
 
         let entry = game.battlefield.get(&id).unwrap();
-        assert_eq!(entry.counter_count(crate::types::effects::CounterType::PlusOnePlusOne), 1);
-        assert_eq!(entry.counter_count(crate::types::effects::CounterType::MinusOneMinusOne), 0);
+        assert_eq!(entry.counter_count(crate::types::effects::CounterKind::PlusOnePlusOne), 1);
+        assert_eq!(entry.counter_count(crate::types::effects::CounterKind::MinusOneMinusOne), 0);
     }
 
     #[test]
@@ -715,15 +715,15 @@ mod tests {
         let obj = GameObject::new(data, 0, Zone::Battlefield);
         let id = game.add_object(obj);
         place_on_battlefield(&mut game, id, 0, &EnterMods::NONE);
-        game.add_counters(id, crate::types::effects::CounterType::PlusOnePlusOne, 4);
-        game.add_counters(id, crate::types::effects::CounterType::MinusOneMinusOne, 4);
+        game.add_counters(id, crate::types::effects::CounterKind::PlusOnePlusOne, 4);
+        game.add_counters(id, crate::types::effects::CounterKind::MinusOneMinusOne, 4);
 
         let performed = game.check_state_based_actions(&ScriptedDecisionProvider::new()).unwrap();
         assert!(performed);
 
         let entry = game.battlefield.get(&id).unwrap();
-        assert_eq!(entry.counter_count(crate::types::effects::CounterType::PlusOnePlusOne), 0);
-        assert_eq!(entry.counter_count(crate::types::effects::CounterType::MinusOneMinusOne), 0);
+        assert_eq!(entry.counter_count(crate::types::effects::CounterKind::PlusOnePlusOne), 0);
+        assert_eq!(entry.counter_count(crate::types::effects::CounterKind::MinusOneMinusOne), 0);
     }
 
     /// Item 293: the check reads the arrivals either rule can match, not every
@@ -1230,15 +1230,15 @@ mod tests {
         // Verify ETB set loyalty counters
         assert_eq!(
             game.battlefield.get(&pw_id).unwrap()
-                .counter_count(crate::types::effects::CounterType::Loyalty),
+                .counter_count(crate::types::effects::CounterKind::Loyalty),
             3
         );
 
         // Remove all loyalty counters to simulate damage
-        game.remove_counters(pw_id, crate::types::effects::CounterType::Loyalty, 3);
+        game.remove_counters(pw_id, crate::types::effects::CounterKind::Loyalty, 3);
         assert_eq!(
             game.battlefield.get(&pw_id).unwrap()
-                .counter_count(crate::types::effects::CounterType::Loyalty),
+                .counter_count(crate::types::effects::CounterKind::Loyalty),
             0
         );
 
@@ -1271,7 +1271,7 @@ mod tests {
         assert!(game.battlefield.contains_key(&pw_id));
         assert_eq!(
             game.battlefield.get(&pw_id).unwrap()
-                .counter_count(crate::types::effects::CounterType::Loyalty),
+                .counter_count(crate::types::effects::CounterKind::Loyalty),
             3
         );
     }
@@ -1296,7 +1296,7 @@ mod tests {
         place_on_battlefield(&mut game, pw_id, 0, &mods);
 
         let entry = game.battlefield.get(&pw_id).unwrap();
-        assert_eq!(entry.counter_count(crate::types::effects::CounterType::Loyalty), 3);
+        assert_eq!(entry.counter_count(crate::types::effects::CounterKind::Loyalty), 3);
     }
 
     #[test]
@@ -1321,7 +1321,7 @@ mod tests {
         // Should have 0 loyalty counters (loyalty(0) → guard skips adding)
         assert_eq!(
             game.battlefield.get(&pw_id).unwrap()
-                .counter_count(crate::types::effects::CounterType::Loyalty),
+                .counter_count(crate::types::effects::CounterKind::Loyalty),
             0
         );
 
@@ -1565,7 +1565,7 @@ mod tests {
         let aura_data = CardDataBuilder::new("Bare Aura")
             .card_type(CardType::Enchantment)
             .subtype(Subtype::Enchantment(EnchantmentType::Aura))
-            .enchant_filter(crate::types::effects::SelectionFilter::Creature)
+            .enchant_filter(crate::types::effects::ObjectOrPlayerFilter::Creature)
             .build();
         let aura_obj = GameObject::new(aura_data, 0, Zone::Battlefield);
         let aura_id = game.add_object(aura_obj);
@@ -1590,7 +1590,7 @@ mod tests {
         // 704.5c — A player with 10 or more poison counters loses the game.
         let mut game = GameState::new(2, 20);
         game.record_events();
-        game.players[0].add_counters(crate::types::effects::CounterType::Poison, 10);
+        game.players[0].add_counters(crate::types::effects::CounterKind::Poison, 10);
 
         let performed = game.check_state_based_actions(&ScriptedDecisionProvider::new()).unwrap();
         assert!(performed);
@@ -1610,7 +1610,7 @@ mod tests {
     fn test_sba_poison_9_survives() {
         // 704.5c — A player with 9 poison counters does NOT lose.
         let mut game = GameState::new(2, 20);
-        game.players[0].add_counters(crate::types::effects::CounterType::Poison, 9);
+        game.players[0].add_counters(crate::types::effects::CounterKind::Poison, 9);
 
         let performed = game.check_state_based_actions(&ScriptedDecisionProvider::new()).unwrap();
         assert!(!performed);
@@ -1647,7 +1647,7 @@ mod tests {
         let data = CardDataBuilder::new("Darksteel Colossus")
             .card_type(CardType::Creature)
             .power_toughness(11, 11)
-            .keyword_flag(crate::types::keywords::KeywordFlag::Indestructible)
+            .flag_keyword(crate::types::keywords::FlagKeyword::Indestructible)
             .build();
         let obj = GameObject::new(data, 0, Zone::Battlefield);
         let id = game.add_object(obj);
@@ -1661,7 +1661,7 @@ mod tests {
 
     #[test]
     fn test_enchant_filter_creature_only() {
-        // Aura with SelectionFilter::Creature attached to a non-creature (a land).
+        // Aura with ObjectOrPlayerFilter::Creature attached to a non-creature (a land).
         // SBA 704.5n should detect the illegal attachment and send the Aura to the graveyard.
         let mut game = GameState::new(2, 20);
 
@@ -1677,7 +1677,7 @@ mod tests {
         let aura_data = CardDataBuilder::new("Bare Aura")
             .card_type(CardType::Enchantment)
             .subtype(Subtype::Enchantment(EnchantmentType::Aura))
-            .enchant_filter(crate::types::effects::SelectionFilter::Creature)
+            .enchant_filter(crate::types::effects::ObjectOrPlayerFilter::Creature)
             .build();
         let aura_obj = GameObject::new(aura_data, 0, Zone::Battlefield);
         let aura_id = game.add_object(aura_obj);

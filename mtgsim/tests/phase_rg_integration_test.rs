@@ -11,7 +11,7 @@
 //! 2. **The feeds table** (D3). CR 616.1's order is asked exactly where one
 //!    member's write can make another stop applying, or where two members set
 //!    opposite statuses, and nowhere else.
-//! 3. **Master Biomancer's Mutant** (D4). The first `CharacteristicEdit`: at
+//! 3. **Master Biomancer's Mutant** (D4). The first `CharacteristicChange`: at
 //!    layer 4 at the creature's timestamp, not copied, and kept after the
 //!    Biomancer leaves.
 //! 4. **Enters untapped** (D5, D6), on Archelos, Lagoon Mystic: one test per
@@ -53,8 +53,8 @@ use mtgsim::test_support::{
 use mtgsim::types::card_types::{CardType, CardTypes, CreatureType, Subtype, Subtypes};
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{
-    CharacteristicEdit, Condition, CounterType, Duration, Effect, EffectRecipient,
-    ObjectFilter, ObjectSet, PlayerRef, Primitive, TokenDef, TypeChange,
+    CharacteristicChange, Condition, CounterKind, Duration, Effect, EffectRecipient,
+    ObjectFilter, ObjectSet, PlayerRef, EffectPrimitive, TokenDefinition, TypeChange,
 };
 use mtgsim::types::ids::{ObjectId, PlayerId};
 use mtgsim::types::mana::{ManaCost, ManaType};
@@ -70,11 +70,11 @@ fn mutant() -> Subtype {
 }
 
 /// Master Biomancer's edit, "as a Mutant in addition to its other types".
-fn as_a_mutant() -> CharacteristicEdit {
-    CharacteristicEdit::Types(TypeChange { add_subtypes: vec![mutant()], ..TypeChange::NONE })
+fn as_a_mutant() -> CharacteristicChange {
+    CharacteristicChange::Types(TypeChange { add_subtypes: vec![mutant()], ..TypeChange::NONE })
 }
 
-fn entering_as(edits: Vec<CharacteristicEdit>) -> EnterMods {
+fn entering_as(edits: Vec<CharacteristicChange>) -> EnterMods {
     EnterMods { edits: Some(Arc::from(edits)), ..EnterMods::NONE }
 }
 
@@ -103,7 +103,7 @@ fn creatures_enter_as_mutants() -> Arc<CardData> {
 }
 
 fn with_a_charge_counter() -> EnterModsTemplate {
-    EnterModsTemplate::with_counters(CounterType::Charge, 1)
+    EnterModsTemplate::with_counters(CounterKind::Charge, 1)
 }
 
 /// Return `card` from `owner`'s graveyard to the battlefield, answering each
@@ -157,7 +157,7 @@ fn the_last_applied_status_is_the_one_the_permanent_enters_with() {
     assert!(!mods.enters_tapped(), "untapped applied last");
     mods.merge(&EnterMods::tapped());
     assert!(mods.enters_tapped(), "tapped applied last");
-    mods.merge(&EnterMods::with_counters(CounterType::PlusOnePlusOne, 1));
+    mods.merge(&EnterMods::with_counters(CounterKind::PlusOnePlusOne, 1));
     assert!(mods.enters_tapped(), "an effect that names no status leaves it");
     assert_eq!(mods.counters.len(), 1);
     assert!(!EnterMods::NONE.enters_tapped(), "CR 110.5b's default");
@@ -187,7 +187,7 @@ fn opposite_statuses_are_an_order_and_equal_ones_are_not() {
     let bears = return_to_battlefield(&mut game, grizzly_bears(), 0, &[]);
     let entry = &game.battlefield[&bears];
     assert!(entry.tapped);
-    assert_eq!(entry.counter_count(CounterType::Charge), 1);
+    assert_eq!(entry.counter_count(CounterKind::Charge), 1);
 }
 
 /// "Power N or less" can be unmatched only by something that raises power. Beside a
@@ -202,7 +202,7 @@ fn a_power_filter_beside_members_that_raise_no_power_is_not_asked() {
     let bears = return_to_battlefield(&mut game, grizzly_bears(), 0, &[]);
     let entry = &game.battlefield[&bears];
     assert!(entry.tapped);
-    assert_eq!(entry.counter_count(CounterType::Charge), 1);
+    assert_eq!(entry.counter_count(CounterKind::Charge), 1);
     // The elision is recorded in the game's log (`plans/elisions.md` §3).
     mtgsim::test_support::assert_not_asked(&game, 0, "ChooseReplacementEffectToApply", "every order leaves one game (CR 616.1)");
 }
@@ -218,7 +218,7 @@ fn a_power_at_least_filter_is_an_order_only_beside_what_lowers_power() {
 
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, entry_effect("Big creatures enter tapped", big(), EnterModsTemplate::tapped()), 1);
-    put_on_battlefield(&mut game, entry_effect("Creatures enter stronger", creature(), counter(CounterType::PlusOnePlusOne)), 1);
+    put_on_battlefield(&mut game, entry_effect("Creatures enter stronger", creature(), counter(CounterKind::PlusOnePlusOne)), 1);
     let bears = return_to_battlefield(&mut game, grizzly_bears(), 0, &[]);
     assert!(game.battlefield[&bears].tapped);
     mtgsim::test_support::assert_not_asked(&game, 0, "ChooseReplacementEffectToApply", "every order leaves one game (CR 616.1)");
@@ -226,7 +226,7 @@ fn a_power_at_least_filter_is_an_order_only_beside_what_lowers_power() {
     for (weaker_first, tapped) in [(true, false), (false, true)] {
         let mut game = setup_two_player_game();
         let tapper = put_on_battlefield(&mut game, entry_effect("Big creatures enter tapped", big(), EnterModsTemplate::tapped()), 1);
-        let weaker = put_on_battlefield(&mut game, entry_effect("Creatures enter weaker", creature(), counter(CounterType::MinusOneMinusOne)), 1);
+        let weaker = put_on_battlefield(&mut game, entry_effect("Creatures enter weaker", creature(), counter(CounterKind::MinusOneMinusOne)), 1);
         let bears = return_to_battlefield(&mut game, grizzly_bears(), 0, &[if weaker_first { weaker } else { tapper }]);
         assert_eq!(game.battlefield[&bears].tapped, tapped, "the -1/-1 counter first unmatches the tapper");
     }
@@ -274,11 +274,11 @@ fn an_added_subtype_asks_only_where_a_not_reads_it() {
 /// reads entry state today, on the object the entry is deciding.
 fn artifact_while_untapped() -> Arc<CardData> {
     creature_with_abilities("Artifact While Untapped", 2, 2, vec![textless_static(Effect::Conditional(
-            Condition::SourceUntapped,
-            Box::new(Effect::Atom(
-                Primitive::ChangeType(
+            Condition::ThisObjectUntapped,
+            Box::new(Effect::Instruction(
+                EffectPrimitive::ChangeType(
                     TypeChange { add_types: vec![CardType::Artifact], ..TypeChange::NONE },
-                    Duration::WhileSourceOnBattlefield,
+                    Duration::WhileThisObjectOnBattlefield,
                 ),
                 EffectRecipient::ThisObject,
             )),
@@ -300,7 +300,7 @@ fn a_status_write_is_an_order_where_the_entering_permanents_type_hangs_on_its_st
         let id = return_to_battlefield(&mut game, artifact_while_untapped(), 0, &[if tapper_first { tapper } else { charger }]);
         let entry = &game.battlefield[&id];
         assert!(entry.tapped);
-        assert_eq!(entry.counter_count(CounterType::Charge), charged);
+        assert_eq!(entry.counter_count(CounterKind::Charge), charged);
     }
 }
 
@@ -318,7 +318,7 @@ fn a_creature_entering_under_master_biomancer_stays_a_mutant_after_it_leaves() {
     let mut game = setup_two_player_game();
     let biomancer = put_on_battlefield(&mut game, master_biomancer(), 0);
     let bears = return_to_battlefield(&mut game, grizzly_bears(), 0, &[]);
-    assert_eq!(game.battlefield[&bears].counter_count(CounterType::PlusOnePlusOne), 2);
+    assert_eq!(game.battlefield[&bears].counter_count(CounterKind::PlusOnePlusOne), 2);
     assert!(has_subtype(&game, bears, &mutant()));
 
     game.change_zone(biomancer, Zone::Graveyard, ZoneChangeAct::Destroyed, &test_ctx()).unwrap();
@@ -384,7 +384,7 @@ fn master_biomancer_beside_a_non_mutant_filter_is_an_order() {
         let biomancer = put_on_battlefield(&mut game, master_biomancer(), 0);
         let tapper = put_on_battlefield(&mut game, entry_effect("Non-Mutants enter tapped", non_mutants.clone(), EnterModsTemplate::tapped()), 1);
         let bears = return_to_battlefield(&mut game, grizzly_bears(), 0, &[if biomancer_first { biomancer } else { tapper }]);
-        assert_eq!(game.battlefield[&bears].counter_count(CounterType::PlusOnePlusOne), 2);
+        assert_eq!(game.battlefield[&bears].counter_count(CounterKind::PlusOnePlusOne), 2);
         assert_eq!(game.battlefield[&bears].tapped, tapped);
     }
 }
@@ -556,7 +556,7 @@ fn archelos_does_not_apply_to_what_enters_beside_it() {
 fn archelos_overrides_an_instructions_tapped_and_taps_what_enters_while_tapped() {
     let mut game = setup_two_player_game();
     let archelos = put_on_battlefield(&mut game, archelos_lagoon_mystic(), 0);
-    let tapped_token = TokenDef { enters_tapped: true, ..TokenDef::creature(1, 1, &[Color::White], &[CreatureType::Soldier]) };
+    let tapped_token = TokenDefinition { enters_tapped: true, ..TokenDefinition::creature(1, 1, &[Color::White], &[CreatureType::Soldier]) };
     let dp = ScriptedReplacementChoices::new(&[]);
     game.execute_actions(vec![GameAction::CreateTokens { defs: vec![tapped_token], controller: 1, attacking: None }], &ActionContext::new(&dp))
         .expect("the creation performs");
@@ -604,7 +604,7 @@ fn oath_of_gideon_shaped() -> Arc<CardData> {
     entry_effect(
         "Oath of Gideon-shaped",
         ObjectFilter::ByType(CardType::Planeswalker).and(ObjectFilter::ByController(PlayerRef::You)),
-        EnterModsTemplate::with_counters(CounterType::Loyalty, 1),
+        EnterModsTemplate::with_counters(CounterKind::Loyalty, 1),
     )
 }
 
@@ -625,10 +625,10 @@ fn a_planeswalker_has_the_intrinsic_ability_and_a_creature_kaito_does_not() {
     let mut game = setup_two_player_game();
     let probe = put_on_battlefield(&mut game, loyalty_probe(), 0);
     assert!(has_intrinsic_entry_ability(&game, probe));
-    assert_eq!(game.battlefield[&probe].counter_count(CounterType::Loyalty), 3);
+    assert_eq!(game.battlefield[&probe].counter_count(CounterKind::Loyalty), 3);
 
     let kaito = put_on_battlefield(&mut game, kaito_shaped(), 0);
-    assert_eq!(game.battlefield[&kaito].counter_count(CounterType::Loyalty), 4, "it entered a planeswalker");
+    assert_eq!(game.battlefield[&kaito].counter_count(CounterKind::Loyalty), 4, "it entered a planeswalker");
     assert_eq!(get_effective_types(&game, kaito), CardTypes::from([CardType::Creature]));
     assert!(!has_intrinsic_entry_ability(&game, kaito));
 }
@@ -663,7 +663,7 @@ fn kaito_cast_beside_oath_of_gideon_is_its_controllers_order() {
         let first = if oath_first { oath } else { kaito };
         game.resolve_top_of_stack(&ManaWindowStop::new(ScriptedReplacementChoices::new(&[(0, first)]))).expect("it resolves");
 
-        assert_eq!(game.battlefield[&kaito].counter_count(CounterType::Loyalty), loyalty);
+        assert_eq!(game.battlefield[&kaito].counter_count(CounterKind::Loyalty), loyalty);
         assert_eq!(get_effective_types(&game, kaito), CardTypes::from([CardType::Creature]));
         assert_eq!((get_effective_power(&game, kaito), get_effective_toughness(&game, kaito)), (Some(3), Some(4)));
     }
@@ -681,7 +681,7 @@ fn kaito_enters_tapped_under_an_opponents_creatures_enter_tapped() {
     let opponents_creatures = ObjectFilter::ByType(CardType::Creature).and(ObjectFilter::ByController(PlayerRef::Opponent));
     put_on_battlefield(&mut game, entry_effect("Authority-shaped", opponents_creatures, EnterModsTemplate::tapped()), 1);
     let kaito = return_asking(&mut game, kaito_shaped(), 0, &[]);
-    assert_eq!(game.battlefield[&kaito].counter_count(CounterType::Loyalty), 4);
+    assert_eq!(game.battlefield[&kaito].counter_count(CounterKind::Loyalty), 4);
     assert!(game.battlefield[&kaito].tapped, "a creature by the time the effect is gathered again");
 }
 
@@ -694,12 +694,12 @@ fn kaito_enters_tapped_under_an_opponents_creatures_enter_tapped() {
 fn humility_takes_the_loyalty_ability_from_a_planeswalker_creature() {
     let mut game = setup_two_player_game();
     let walker = return_asking(&mut game, planeswalker_creature(4), 0, &[]);
-    assert_eq!(game.battlefield[&walker].counter_count(CounterType::Loyalty), 4);
+    assert_eq!(game.battlefield[&walker].counter_count(CounterKind::Loyalty), 4);
 
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, humility(), 1);
     let walker = return_asking(&mut game, planeswalker_creature(4), 0, &[]);
-    assert_eq!(game.battlefield[&walker].counter_count(CounterType::Loyalty), 0);
+    assert_eq!(game.battlefield[&walker].counter_count(CounterKind::Loyalty), 0);
     game.check_state_based_actions(&ScriptedReplacementChoices::new(&[])).expect("SBAs");
     assert_eq!(game.objects[&walker].zone, Zone::Graveyard);
 }
@@ -711,7 +711,7 @@ fn loyalty_beside_an_additional_counter_asks_nothing_without_a_multiplier() {
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, oath_of_gideon_shaped(), 0);
     let probe = return_asking(&mut game, loyalty_probe(), 0, &[]);
-    assert_eq!(game.battlefield[&probe].counter_count(CounterType::Loyalty), 4);
+    assert_eq!(game.battlefield[&probe].counter_count(CounterKind::Loyalty), 4);
 }
 
 /// Premise (d), on registered cards: Adaptive Shimmerer's 3 and Master
@@ -731,7 +731,7 @@ fn shimmerer_under_biomancer_and_doubling_season_reaches_every_order() {
                 let (first, other) = if shimmerer_first { (shimmerer, biomancer) } else { (biomancer, shimmerer) };
                 vec![(0, first), (0, if season_second { season } else { other })]
             });
-            outcomes.push(game.battlefield[&shimmerer].counter_count(CounterType::PlusOnePlusOne));
+            outcomes.push(game.battlefield[&shimmerer].counter_count(CounterKind::PlusOnePlusOne));
         }
     }
     outcomes.sort_unstable();

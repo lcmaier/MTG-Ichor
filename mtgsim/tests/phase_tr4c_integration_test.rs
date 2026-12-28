@@ -45,7 +45,7 @@ use mtgsim::test_support::{
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::colors::Color;
-use mtgsim::types::effects::{AmountExpr, Effect, ObjectFilter, PlayerRef, Primitive};
+use mtgsim::types::effects::{AmountExpr, Effect, ObjectFilter, PlayerRef, EffectPrimitive};
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::triggers::{Multiplicity, TriggerEvent, TriggerSubject};
 use mtgsim::types::zones::{Zone, ZoneChangeAct, ZoneChangePattern, ZoneSet};
@@ -479,10 +479,10 @@ fn guerrilla_tactics_triggers_on_an_optional_discard_an_opponent_causes() {
     let mut game = setup_two_player_game();
     let tactics = put_in_hand(&mut game, guerrilla_tactics(), 0);
     let discard = mind_rot().abilities[0].effect.clone();
-    let Effect::Atom(Primitive::Discard(_, chooser), recipient) = discard else { panic!("Mind Rot's shape") };
+    let Effect::Instruction(EffectPrimitive::Discard(_, chooser), recipient) = discard else { panic!("Mind Rot's shape") };
     let may_discard = Effect::Optional {
         chooser: PlayerRef::Player(0),
-        effect: Box::new(Effect::Atom(Primitive::Discard(AmountExpr::Fixed(1), chooser), recipient)),
+        effect: Box::new(Effect::Instruction(EffectPrimitive::Discard(AmountExpr::Fixed(1), chooser), recipient)),
     };
     let dp = ScriptedDecisionProvider::new();
     let spell = next_object(&game);
@@ -760,7 +760,7 @@ fn from_anywhere_twin() -> Arc<CardData> {
     use mtgsim::cards::authoring::{functioning_in, triggered_ability, whenever};
     use mtgsim::objects::card_data::CardDataBuilder;
     use mtgsim::types::card_types::CardType;
-    use mtgsim::types::effects::{AmountExpr, Effect, EffectRecipient, ObjectFilter, PlayerRef, Primitive};
+    use mtgsim::types::effects::{AmountExpr, Effect, EffectRecipient, ObjectFilter, PlayerRef, EffectPrimitive};
     use mtgsim::types::triggers::{Multiplicity, TriggerEvent, TriggerSubject};
     use mtgsim::types::zones::{ZoneChangePattern, ZoneSet};
     CardDataBuilder::new("Fixture Bridge from Anywhere")
@@ -777,7 +777,7 @@ fn from_anywhere_twin() -> Arc<CardData> {
                         owner: Some(PlayerRef::You),
                         multiplicity: Multiplicity::PerOccurrence,
                     },
-                    Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller),
+                    Effect::Instruction(EffectPrimitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller),
                 ),
             ),
         ))

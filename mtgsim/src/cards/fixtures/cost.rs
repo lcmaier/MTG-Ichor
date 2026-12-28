@@ -31,7 +31,7 @@ pub fn locked_sphere() -> Arc<CardData> {
         )
         .ability(
             CostModificationDef::spells(ObjectFilter::All, CostChange::TotalAtLeast(3))
-                .into_ability_while("As long as this artifact is untapped, each spell that would cost less than three mana to cast costs three mana to cast.", Condition::SourceUntapped),
+                .into_ability_while("As long as this artifact is untapped, each spell that would cost less than three mana to cast costs three mana to cast.", Condition::ThisObjectUntapped),
         )
         .build()
 }
@@ -112,7 +112,7 @@ pub fn power_reducer() -> Arc<CardData> {
         .ability(
             CostModificationDef::spells(
                 you_cast(ObjectFilter::All),
-                CostChange::ReduceGeneric(AmountExpr::SourcePower),
+                CostChange::ReduceGeneric(AmountExpr::ThisObjectsPower),
             )
             .into_ability("Spells you cast cost {X} less to cast, where X is this creature's power."),
         )

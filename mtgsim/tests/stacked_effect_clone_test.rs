@@ -12,7 +12,7 @@ use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{put_in_hand, setup_two_player_game, RecordingDecisionProvider};
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::colors::Color;
-use mtgsim::types::effects::{AmountExpr, Effect, EffectRecipient, Primitive, PlayerSet, SelectionFilter, TargetCount};
+use mtgsim::types::effects::{AmountExpr, Effect, EffectRecipient, EffectPrimitive, PlayerSet, ObjectOrPlayerFilter, TargetCount};
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 
@@ -33,9 +33,9 @@ fn heap_free_instant() -> Arc<CardData> {
         .rules_text("Target player loses 1 life.")
         .ability(spell_ability(
             "",
-            Effect::Atom(
-                Primitive::LoseLife(AmountExpr::Fixed(1)),
-                EffectRecipient::Target(SelectionFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
+            Effect::Instruction(
+                EffectPrimitive::LoseLife(AmountExpr::Fixed(1)),
+                EffectRecipient::Target(ObjectOrPlayerFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
             ),
         ))
         .build()

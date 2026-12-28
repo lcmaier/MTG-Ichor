@@ -4,7 +4,7 @@ use crate::oracle::x_values::LegalXValues;
 use crate::state::battlefield::AttackTarget;
 use crate::types::colors::Color;
 use crate::types::costs::{AdditionalCost, AlternativeCost, Cost};
-use crate::types::effects::{CounterType, ModeIndex, ObjectValue};
+use crate::types::effects::{CounterKind, ModeIndex, ObjectValue};
 use crate::types::ids::{AbilityId, ObjectId, ObjectOrPlayerId, ObjectRef, PlayerId};
 use crate::state::game_state::GameState;
 use crate::types::mana::{ManaCost, ManaType};
@@ -323,7 +323,7 @@ pub enum Question {
     /// choice is made now: "the source is chosen when the effect is created".
     ///
     /// The options are permanents in battlefield order followed by spells on
-    /// the stack (`SelectionFilter::DamageSource`), and **no property is
+    /// the stack (`ObjectOrPlayerFilter::DamageSource`), and **no property is
     /// filtered out** — Circle of Protection: Red's "a *red* source of your
     /// choice" offers every source and its row simply never applies to a
     /// source that is not red when the damage comes, which is CR 609.7b's
@@ -563,7 +563,7 @@ pub enum EntersWith {
     /// `how_many` counters of the kind `counter_type`: "that player may put N
     /// counters on it", the putter's own choice (tribute, CR 702.104a), and
     /// "you may have this creature enter with a +1/+1 counter on it".
-    Counters { counter_type: CounterType, how_many: u32 },
+    Counters { counter_type: CounterKind, how_many: u32 },
     /// "You may have this land enter tapped."
     Tapped,
 }
@@ -904,7 +904,7 @@ pub enum DecisionOption {
     Pile(Vec<ObjectId>),
     /// One kind of counter (CR 122.1), where a question has the player pick
     /// which kind among several.
-    CounterType(CounterType),
+    CounterKind(CounterKind),
     /// One type of mana (CR 106.1b) in the payer's pool, a bucket of
     /// [`Question::ChooseManaTypesToPayGeneric`]'s allocation: the answer gives
     /// how much mana of this type pays the generic part of the cost.
@@ -1034,7 +1034,7 @@ pub enum ReplacementEffectFrom {
     /// make a replacement or prevention effect (CR 122.1c/d/h): a finality counter's "exile it
     /// instead", and a shield counter's two effects, which `effect` tells
     /// apart.
-    Counters { object: ObjectRef, counter_type: CounterType, effect: CounterEffectKind },
+    Counters { object: ObjectRef, counter_type: CounterKind, effect: CounterEffectKind },
     /// A rule that acts as a replacement effect (CR 903.9b): a commander put
     /// into the command zone instead. `rule` says which rule, and
     /// `affected_object` is the object it would move.
@@ -1173,7 +1173,7 @@ impl DecisionOption {
             | DecisionOption::CardType(_)
             | DecisionOption::Word(_)
             | DecisionOption::Pile(_)
-            | DecisionOption::CounterType(_)
+            | DecisionOption::CounterKind(_)
             | DecisionOption::ManaTypeToPayGeneric(_) => None,
         }
     }

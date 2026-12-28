@@ -31,10 +31,10 @@ use mtgsim::test_support::{
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{
-    CounterType, Duration, Effect, EffectRecipient, ObjectFilter, ObjectSet, PlayerRef, Primitive, SelectionFilter, TypeChange,
+    CounterKind, Duration, Effect, EffectRecipient, ObjectFilter, ObjectSet, PlayerRef, EffectPrimitive, ObjectOrPlayerFilter, TypeChange,
 };
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, ObjectRef, PlayerId};
-use mtgsim::types::keywords::KeywordFlag;
+use mtgsim::types::keywords::FlagKeyword;
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::replacement::{CopyDonor, EnterMods, EntryCopyTemplate, EventPattern, ReplacementDef, Rewrite};
 use mtgsim::types::zones::{Zone, ZoneChangeAct};
@@ -44,8 +44,8 @@ use mtgsim::decision::provider::DecisionProvider;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::autopilot::random::RandomDecisionProvider;
 
-const PLUS: CounterType = CounterType::PlusOnePlusOne;
-const MINUS: CounterType = CounterType::MinusOneMinusOne;
+const PLUS: CounterKind = CounterKind::PlusOnePlusOne;
+const MINUS: CounterKind = CounterKind::MinusOneMinusOne;
 
 // ---------------------------------------------------------------------------
 // Fixtures and helpers
@@ -88,8 +88,8 @@ fn human_clone() -> Arc<CardData> {
                 optional: true,
                 ..ReplacementDef::new(
                     EventPattern::EnterBattlefield { cast: None },
-                    ObjectSet::SourceOnly,
-                    Rewrite::EnterAsCopy(EntryCopyTemplate { donor: CopyDonor::Chosen(SelectionFilter::Creature), except: Vec::new() }),
+                    ObjectSet::ThisObjectOnly,
+                    Rewrite::EnterAsCopy(EntryCopyTemplate { donor: CopyDonor::Chosen(ObjectOrPlayerFilter::Creature), except: Vec::new() }),
                 )
             },
         ))
@@ -102,8 +102,8 @@ fn persist_anthem() -> Arc<CardData> {
     let yours = ObjectFilter::And(Box::new(ObjectFilter::ByType(CardType::Creature)), Box::new(ObjectFilter::ByController(PlayerRef::You)));
     CardDataBuilder::new("Fixture: creatures you control have persist")
         .card_type(CardType::Enchantment)
-        .ability(textless_static(Effect::Atom(
-            Primitive::GrantAbility(Arc::new(persist()), Duration::WhileSourceOnBattlefield),
+        .ability(textless_static(Effect::Instruction(
+            EffectPrimitive::GrantAbility(Arc::new(persist()), Duration::WhileThisObjectOnBattlefield),
             EffectRecipient::FilteredPermanents(yours),
         )))
         .build()
@@ -114,8 +114,8 @@ fn artifacts_are_not_creatures() -> Arc<CardData> {
     let not_creatures = TypeChange { remove_types: vec![CardType::Creature], ..TypeChange::NONE };
     CardDataBuilder::new("Fixture: artifacts are not creatures")
         .card_type(CardType::Enchantment)
-        .ability(textless_static(Effect::Atom(
-            Primitive::ChangeType(not_creatures, Duration::WhileSourceOnBattlefield),
+        .ability(textless_static(Effect::Instruction(
+            EffectPrimitive::ChangeType(not_creatures, Duration::WhileThisObjectOnBattlefield),
             EffectRecipient::FilteredPermanents(ObjectFilter::ByType(CardType::Artifact)),
         )))
         .build()
@@ -417,15 +417,15 @@ fn the_scarecrow_flies_while_you_control_a_blue_creature() {
     let scarecrow = put_on_battlefield(&mut game, wingrattle_scarecrow(), 0);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
     set_attacking(&mut game, scarecrow, 1);
-    assert!(!has_keyword(&game, scarecrow, KeywordFlag::Flying));
+    assert!(!has_keyword(&game, scarecrow, FlagKeyword::Flying));
     assert!(can_block(&game, 1, bears, scarecrow).is_ok());
 
     let blue = put_on_battlefield(&mut game, blue_creature(), 0);
-    assert!(has_keyword(&game, scarecrow, KeywordFlag::Flying));
+    assert!(has_keyword(&game, scarecrow, FlagKeyword::Flying));
     assert!(can_block(&game, 1, bears, scarecrow).is_err(), "a ground creature can't block it");
 
     destroy_directly(&mut game, blue);
-    assert!(!has_keyword(&game, scarecrow, KeywordFlag::Flying), "as long as");
+    assert!(!has_keyword(&game, scarecrow, FlagKeyword::Flying), "as long as");
 }
 
 // ---------------------------------------------------------------------------

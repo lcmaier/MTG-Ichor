@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use crate::types::effects::CounterType;
+use crate::types::effects::CounterKind;
 use crate::types::ids::{IdCollection, IdMap, ObjectId, PlayerId};
 use crate::types::mana::ManaPool;
 
@@ -27,13 +27,13 @@ pub struct PlayerState {
     /// The counters this player has (CR 122.1's "placed on an object or
     /// player"): kind → count. Poison (CR 122.1f, read by CR 704.5c), energy
     /// (CR 107.14), experience and rad are all kinds here, sharing
-    /// `CounterType` with a permanent's counters because CR 701.34a's
+    /// `CounterKind` with a permanent's counters because CR 701.34a's
     /// proliferate sweeps both in one pass. A `BTreeMap` so a walk over it is
     /// in enum order, process-independent. No timestamps: CR 613.7c
     /// timestamps a player's counters too, but no layer computes a player.
     /// Written through [`Self::add_counters`] / [`Self::remove_counters`] by
     /// `perform_action`'s counter arms and by nothing else.
-    pub counters: BTreeMap<CounterType, u32>,
+    pub counters: BTreeMap<CounterKind, u32>,
     pub commander_damage_taken: IdMap<ObjectId, u32>,
 
     // SBA flags — these are ONLY for state-based action checks (rule 704).
@@ -67,13 +67,13 @@ impl PlayerState {
     }
 
     /// How many counters of `kind` this player has (0 if none).
-    pub fn counter_count(&self, kind: CounterType) -> u32 {
+    pub fn counter_count(&self, kind: CounterKind) -> u32 {
         self.counters.get(&kind).copied().unwrap_or(0)
     }
 
     /// Give this player `n` counters of `kind`. No rule caps a count, but the
     /// type does, so a count past `u32::MAX` stays there.
-    pub fn add_counters(&mut self, kind: CounterType, n: u32) {
+    pub fn add_counters(&mut self, kind: CounterKind, n: u32) {
         if n == 0 {
             return;
         }
@@ -88,7 +88,7 @@ impl PlayerState {
     /// is validated in full before it proposes a removal (`engine::costs`).
     /// A kind that reaches zero leaves the map, so "has a counter"
     /// (CR 701.34a's proliferate) is `counters` being non-empty.
-    pub fn remove_counters(&mut self, kind: CounterType, n: u32) -> u32 {
+    pub fn remove_counters(&mut self, kind: CounterKind, n: u32) -> u32 {
         let Some(count) = self.counters.get_mut(&kind) else {
             return 0;
         };
@@ -128,28 +128,28 @@ mod tests {
     #[test]
     fn test_player_has_no_counters_by_default() {
         let player = PlayerState::new(0, 20);
-        assert_eq!(player.counter_count(CounterType::Poison), 0);
+        assert_eq!(player.counter_count(CounterKind::Poison), 0);
         assert!(player.counters.is_empty());
     }
 
     #[test]
     fn test_player_counters_add_and_remove_as_much_as_possible() {
         let mut player = PlayerState::new(0, 20);
-        player.add_counters(CounterType::Energy, 2);
-        player.add_counters(CounterType::Energy, 3);
-        assert_eq!(player.counter_count(CounterType::Energy), 5);
-        assert_eq!(player.remove_counters(CounterType::Energy, 7), 5, "CR 609.3");
+        player.add_counters(CounterKind::Energy, 2);
+        player.add_counters(CounterKind::Energy, 3);
+        assert_eq!(player.counter_count(CounterKind::Energy), 5);
+        assert_eq!(player.remove_counters(CounterKind::Energy, 7), 5, "CR 609.3");
         assert!(player.counters.is_empty(), "a kind at zero leaves the map");
-        assert_eq!(player.remove_counters(CounterType::Poison, 1), 0);
+        assert_eq!(player.remove_counters(CounterKind::Poison, 1), 0);
     }
 
     /// A scenario's words add, so two can say more than a count holds.
     #[test]
     fn test_player_counters_past_what_a_count_holds_stay_at_the_most() {
         let mut player = PlayerState::new(0, 20);
-        player.add_counters(CounterType::Poison, u32::MAX);
-        player.add_counters(CounterType::Poison, 1);
-        assert_eq!(player.counter_count(CounterType::Poison), u32::MAX);
+        player.add_counters(CounterKind::Poison, u32::MAX);
+        player.add_counters(CounterKind::Poison, 1);
+        assert_eq!(player.counter_count(CounterKind::Poison), u32::MAX);
     }
 
     #[test]

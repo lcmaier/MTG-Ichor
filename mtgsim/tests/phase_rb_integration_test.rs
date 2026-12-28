@@ -29,10 +29,10 @@ use mtgsim::test_support::{
 use mtgsim::types::card_types::CardType;
 use mtgsim::engine::resolve::ResolutionContext;
 use mtgsim::types::effects::{
-    AffectedSet, ObjectSet, CounterType, Duration, Effect, EffectRecipient, ObjectFilter, PlayerRef, Primitive, SelectionFilter, TargetCount,
+    AffectedSet, ObjectSet, CounterKind, Duration, Effect, EffectRecipient, ObjectFilter, PlayerRef, EffectPrimitive, ObjectOrPlayerFilter, TargetCount,
 };
 use mtgsim::types::ids::{new_ability_id, ObjectId, ObjectOrPlayer, ObjectOrPlayerId, PlayerId};
-use mtgsim::types::keywords::KeywordFlag;
+use mtgsim::types::keywords::FlagKeyword;
 use mtgsim::types::replacement::{
     regeneration_rider, EventPattern, GameActionTemplate, ReplacementDef, Rewrite,
 };
@@ -63,7 +63,7 @@ fn undying_probe(name: &str) -> Arc<CardData> {
             "",
             ReplacementDef::new(
                 EventPattern::Destroy { source: None },
-                ObjectSet::SourceOnly,
+                ObjectSet::ThisObjectOnly,
                 Rewrite::Prevent,
             ),
         ).with_id(new_ability_id()))
@@ -162,7 +162,7 @@ fn test_indestructible_is_a_cant_ahead_of_the_pipeline_not_a_replacement() {
     let mut game = setup_two_player_game();
     let myr = place_bare(
         &mut game,
-        vanilla_creature(0, 1, &[KeywordFlag::Indestructible]),
+        vanilla_creature(0, 1, &[FlagKeyword::Indestructible]),
         0,
     );
     let source = place_bare(&mut game, vanilla_creature(1, 1, &[]), 0);
@@ -187,7 +187,7 @@ fn test_the_sba_sweep_does_not_spin_on_an_indestructible_creature() {
     let mut game = setup_two_player_game();
     let myr = place_bare(
         &mut game,
-        vanilla_creature(0, 1, &[KeywordFlag::Indestructible]),
+        vanilla_creature(0, 1, &[FlagKeyword::Indestructible]),
         0,
     );
     game.battlefield.get_mut(&myr).unwrap().damage_marked = 5;
@@ -312,7 +312,7 @@ fn graveyard_probe(name: &str) -> Arc<CardData> {
                     change: ZoneChangePattern { from: Some(Zone::Battlefield), to: Some(Zone::Graveyard), act: None },
                     object: None,
                 },
-                ObjectSet::SourceOnly,
+                ObjectSet::ThisObjectOnly,
                 Rewrite::Prevent,
             ),
         ).with_id(new_ability_id()))
@@ -320,7 +320,7 @@ fn graveyard_probe(name: &str) -> Arc<CardData> {
 }
 
 /// The signed counter deltas in the log, as `(object, counter, added)`.
-fn counter_changes(game: &GameState) -> Vec<(ObjectId, CounterType, i32)> {
+fn counter_changes(game: &GameState) -> Vec<(ObjectId, CounterKind, i32)> {
     game.recorded_events()
         .events()
         .filter_map(|e| match e {
@@ -348,19 +348,19 @@ fn test_a_stun_counter_replaces_the_untap_with_removing_a_counter() {
     let mut game = setup_two_player_game();
     let bear = place_bare(&mut game, vanilla_creature(2, 2, &[]), 0);
     game.battlefield.get_mut(&bear).unwrap().tapped = true;
-    add_counters(&mut game, bear, CounterType::Stun, 2);
+    add_counters(&mut game, bear, CounterKind::Stun, 2);
 
     game.execute_action(GameAction::Untap { object: bear }, &test_ctx()).unwrap();
 
     assert!(game.battlefield[&bear].tapped, "it did not untap");
-    assert_eq!(game.battlefield[&bear].counter_count(CounterType::Stun), 1);
+    assert_eq!(game.battlefield[&bear].counter_count(CounterKind::Stun), 1);
     assert!(
         !game.recorded_events().events().any(|e| matches!(e, GameEvent::Untapped { .. })),
         "CR 614.6 — a replaced event never happens, so nothing announced an untap"
     );
     assert_eq!(
         counter_changes(&game),
-        vec![(bear, CounterType::Stun, 2), (bear, CounterType::Stun, -1)],
+        vec![(bear, CounterKind::Stun, 2), (bear, CounterKind::Stun, -1)],
     );
 }
 
@@ -374,11 +374,11 @@ fn test_the_last_stun_counter_comes_off_and_the_next_untap_works() {
     let mut game = setup_two_player_game();
     let bear = place_bare(&mut game, vanilla_creature(2, 2, &[]), 0);
     game.battlefield.get_mut(&bear).unwrap().tapped = true;
-    add_counters(&mut game, bear, CounterType::Stun, 1);
+    add_counters(&mut game, bear, CounterKind::Stun, 1);
 
     game.execute_action(GameAction::Untap { object: bear }, &test_ctx()).unwrap();
     assert!(game.battlefield[&bear].tapped);
-    assert_eq!(game.battlefield[&bear].counter_count(CounterType::Stun), 0);
+    assert_eq!(game.battlefield[&bear].counter_count(CounterKind::Stun), 0);
 
     game.execute_action(GameAction::Untap { object: bear }, &test_ctx()).unwrap();
     assert!(!game.battlefield[&bear].tapped, "no counter left to spend");
@@ -392,7 +392,7 @@ fn test_a_shield_counter_replaces_destruction_by_an_effect() {
     let mut game = setup_two_player_game();
     let bear = place_bare(&mut game, vanilla_creature(2, 2, &[]), 0);
     let source = place_bare(&mut game, vanilla_creature(1, 1, &[]), 0);
-    add_counters(&mut game, bear, CounterType::Shield, 1);
+    add_counters(&mut game, bear, CounterKind::Shield, 1);
 
     game.execute_action(
         GameAction::Destroy { object: bear, cant_be_regenerated: false },
@@ -401,7 +401,7 @@ fn test_a_shield_counter_replaces_destruction_by_an_effect() {
     .unwrap();
 
     assert!(game.battlefield.contains_key(&bear));
-    assert_eq!(game.battlefield[&bear].counter_count(CounterType::Shield), 0);
+    assert_eq!(game.battlefield[&bear].counter_count(CounterKind::Shield), 0);
     assert!(zone_changes(&game).is_empty());
 }
 
@@ -418,7 +418,7 @@ fn test_a_shield_counter_does_not_replace_a_state_based_destruction() {
     // 704.5g with the prevention half bypassed.
     let mut game = setup_two_player_game();
     let bear = place_bare(&mut game, vanilla_creature(2, 2, &[]), 0);
-    add_counters(&mut game, bear, CounterType::Shield, 1);
+    add_counters(&mut game, bear, CounterKind::Shield, 1);
     game.battlefield.get_mut(&bear).unwrap().damage_marked = 5;
 
     let dp = ScriptedDecisionProvider::new();
@@ -426,7 +426,7 @@ fn test_a_shield_counter_does_not_replace_a_state_based_destruction() {
 
     assert_eq!(game.get_object(bear).unwrap().zone, Zone::Graveyard);
     assert_eq!(
-        game.battlefield.get(&bear).map(|e| e.counter_count(CounterType::Shield)),
+        game.battlefield.get(&bear).map(|e| e.counter_count(CounterKind::Shield)),
         None,
         "and the counter was never spent"
     );
@@ -444,7 +444,7 @@ fn test_a_shield_counter_prevents_damage_and_the_rider_removes_a_counter() {
     let mut game = setup_two_player_game();
     let bear = place_bare(&mut game, vanilla_creature(2, 2, &[]), 0);
     let bolt = place_bare(&mut game, vanilla_creature(1, 1, &[]), 1);
-    add_counters(&mut game, bear, CounterType::Shield, 1);
+    add_counters(&mut game, bear, CounterKind::Shield, 1);
 
     game.execute_action(
         GameAction::DealDamage {
@@ -460,7 +460,7 @@ fn test_a_shield_counter_prevents_damage_and_the_rider_removes_a_counter() {
     .unwrap();
 
     assert_eq!(game.battlefield[&bear].damage_marked, 0, "prevented");
-    assert_eq!(game.battlefield[&bear].counter_count(CounterType::Shield), 0);
+    assert_eq!(game.battlefield[&bear].counter_count(CounterKind::Shield), 0);
     assert!(
         !game.recorded_events().events().any(|e| matches!(e, GameEvent::DamageDealt { .. })),
         "CR 614.6 — the damage event never happened"
@@ -490,7 +490,7 @@ fn test_zero_damage_is_not_an_event_a_prevention_effect_can_see() {
     let mut game = setup_two_player_game();
     let bear = place_bare(&mut game, vanilla_creature(2, 2, &[]), 0);
     let bolt = place_bare(&mut game, vanilla_creature(1, 1, &[]), 1);
-    add_counters(&mut game, bear, CounterType::Shield, 1);
+    add_counters(&mut game, bear, CounterKind::Shield, 1);
     let before = game.recorded_events().len();
 
     game.execute_action(
@@ -507,7 +507,7 @@ fn test_zero_damage_is_not_an_event_a_prevention_effect_can_see() {
     .unwrap();
 
     assert_eq!(
-        game.battlefield[&bear].counter_count(CounterType::Shield),
+        game.battlefield[&bear].counter_count(CounterKind::Shield),
         1,
         "no event to replace, so the CR 615.5 rider was never queued"
     );
@@ -533,7 +533,7 @@ fn test_the_shield_rider_runs_after_the_event_it_rides_on() {
     let mut game = setup_two_player_game();
     let bear = place_bare(&mut game, vanilla_creature(2, 2, &[]), 0);
     let bolt = place_bare(&mut game, vanilla_creature(1, 1, &[]), 1);
-    add_counters(&mut game, bear, CounterType::Shield, 1);
+    add_counters(&mut game, bear, CounterKind::Shield, 1);
     let before = game.recorded_events().len();
 
     game.execute_action(
@@ -566,7 +566,7 @@ fn test_a_finality_counter_exiles_instead_of_the_graveyard() {
     // 122.1h does not say to, and CR 122.2 ends its counters when it leaves.
     let mut game = setup_two_player_game();
     let bear = place_bare(&mut game, vanilla_creature(2, 2, &[]), 0);
-    add_counters(&mut game, bear, CounterType::Finality, 1);
+    add_counters(&mut game, bear, CounterKind::Finality, 1);
 
     game.change_zone(bear, Zone::Graveyard, ZoneChangeAct::Sacrificed, &test_ctx())
         .unwrap();
@@ -591,7 +591,7 @@ fn test_a_finality_counter_catches_a_destruction_through_the_inner_zone_change()
     let mut game = setup_two_player_game();
     let bear = place_bare(&mut game, vanilla_creature(2, 2, &[]), 0);
     let source = place_bare(&mut game, vanilla_creature(1, 1, &[]), 0);
-    add_counters(&mut game, bear, CounterType::Finality, 1);
+    add_counters(&mut game, bear, CounterKind::Finality, 1);
 
     game.execute_action(
         GameAction::Destroy { object: bear, cant_be_regenerated: false },
@@ -612,7 +612,7 @@ fn test_two_replacements_on_one_event_prompt_the_affected_controller() {
     // `DecisionProvider` is asked which replacement to apply.
     let mut game = setup_two_player_game();
     let probe = put_on_battlefield(&mut game, graveyard_probe("Graveyard Probe"), 0);
-    add_counters(&mut game, probe, CounterType::Finality, 1);
+    add_counters(&mut game, probe, CounterKind::Finality, 1);
 
     // The two are offered as what they are, the printed `Prevent` and the
     // finality counters' exile, and the script names the printed one.
@@ -635,12 +635,12 @@ fn test_choosing_the_other_replacement_takes_the_other_branch() {
     // hard-coded first candidate.
     let mut game = setup_two_player_game();
     let probe = put_on_battlefield(&mut game, graveyard_probe("Graveyard Probe"), 0);
-    add_counters(&mut game, probe, CounterType::Finality, 1);
+    add_counters(&mut game, probe, CounterKind::Finality, 1);
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_picks(
         Question::ChooseReplacementEffectToApply { affected_object: None },
-        vec![replacement_from_counter(&game, probe, CounterType::Finality)],
+        vec![replacement_from_counter(&game, probe, CounterKind::Finality)],
     );
     let ctx = ActionContext::new(&dp);
     game.change_zone(probe, Zone::Graveyard, ZoneChangeAct::Sacrificed, &ctx)
@@ -663,7 +663,7 @@ fn test_the_loop_re_gathers_and_the_second_effect_applies_to_the_modified_event(
     // counter has rewritten the destination.
     let mut game = setup_two_player_game();
     let probe = put_on_battlefield(&mut game, exile_watcher("Exile Watcher"), 0);
-    add_counters(&mut game, probe, CounterType::Finality, 1);
+    add_counters(&mut game, probe, CounterKind::Finality, 1);
 
     game.change_zone(probe, Zone::Graveyard, ZoneChangeAct::Sacrificed, &test_ctx())
         .unwrap();
@@ -675,7 +675,7 @@ fn test_the_loop_re_gathers_and_the_second_effect_applies_to_the_modified_event(
     );
     assert!(zone_changes(&game).is_empty());
     assert_eq!(
-        game.battlefield[&probe].counter_count(CounterType::Finality),
+        game.battlefield[&probe].counter_count(CounterKind::Finality),
         1,
         "122.1h removes no counter"
     );
@@ -719,7 +719,7 @@ fn exile_watcher(name: &str) -> Arc<CardData> {
                 change: ZoneChangePattern { from: Some(Zone::Battlefield), to: Some(Zone::Exile), act: None },
                 object: None,
             },
-            ObjectSet::SourceOnly,
+            ObjectSet::ThisObjectOnly,
             Rewrite::Prevent,
         ),
     )
@@ -738,7 +738,7 @@ fn self_matching_probe(name: &str) -> Arc<CardData> {
                 change: ZoneChangePattern { from: Some(Zone::Battlefield), to: None, act: None },
                 object: None,
             },
-            ObjectSet::SourceOnly,
+            ObjectSet::ThisObjectOnly,
             Rewrite::Instead(GameActionTemplate::ZoneChangeTo { to: Zone::Exile }),
         ),
     )
@@ -836,12 +836,12 @@ fn test_the_chooser_is_the_affected_objects_controller_not_the_active_player() {
     let mut game = setup_game(4);
     game.active_player = 0;
     let probe = put_on_battlefield(&mut game, graveyard_probe("Graveyard Probe"), 2);
-    add_counters(&mut game, probe, CounterType::Finality, 1);
+    add_counters(&mut game, probe, CounterKind::Finality, 1);
 
     let dp = ScriptedDecisionProvider::new();
     dp.expect_picks(
         Question::ChooseReplacementEffectToApply { affected_object: None },
-        vec![replacement_from_counter(&game, probe, CounterType::Finality)],
+        vec![replacement_from_counter(&game, probe, CounterKind::Finality)],
     );
     let asked = std::cell::RefCell::new(Vec::new());
     let recording = RecordingProvider { inner: &dp, asked: &asked };
@@ -870,7 +870,7 @@ fn test_simultaneous_choices_are_offered_in_apnap_order() {
     let mut probes = Vec::new();
     for owner in [3usize, 1, 2] {
         let id = put_on_battlefield(&mut game, graveyard_probe("Graveyard Probe"), owner);
-        add_counters(&mut game, id, CounterType::Finality, 1);
+        add_counters(&mut game, id, CounterKind::Finality, 1);
         probes.push(id);
     }
 
@@ -880,7 +880,7 @@ fn test_simultaneous_choices_are_offered_in_apnap_order() {
     for probe in [probes[1], probes[2], probes[0]] {
         dp.expect_picks(
             Question::ChooseReplacementEffectToApply { affected_object: None },
-            vec![replacement_from_counter(&game, probe, CounterType::Finality)],
+            vec![replacement_from_counter(&game, probe, CounterKind::Finality)],
         );
     }
     let asked = std::cell::RefCell::new(Vec::new());
@@ -1030,13 +1030,13 @@ fn test_a_stun_counter_survives_a_real_untap_step() {
     let free = place_bare(&mut game, vanilla_creature(2, 2, &[]), 0);
     game.battlefield.get_mut(&stunned).unwrap().tapped = true;
     game.battlefield.get_mut(&free).unwrap().tapped = true;
-    add_counters(&mut game, stunned, CounterType::Stun, 1);
+    add_counters(&mut game, stunned, CounterKind::Stun, 1);
 
     set_active_player(&mut game, 1);
     pass_turn(&mut game);
 
     assert!(game.battlefield[&stunned].tapped, "the stun counter ate the untap");
-    assert_eq!(game.battlefield[&stunned].counter_count(CounterType::Stun), 0);
+    assert_eq!(game.battlefield[&stunned].counter_count(CounterKind::Stun), 0);
     assert!(!game.battlefield[&free].tapped, "its neighbour untapped normally");
 
     // "Next untap step, creature will untap normally" — the atom's last clause,
@@ -1050,7 +1050,7 @@ fn test_a_stun_counter_survives_a_real_untap_step() {
 // Item 6 — consumer 2: regeneration (CR 701.19)
 // ---------------------------------------------------------------------------
 
-/// Resolve `Primitive::Regenerate` against one permanent, the way an activated
+/// Resolve `EffectPrimitive::Regenerate` against one permanent, the way an activated
 /// ability's resolution would.
 fn regenerate(game: &mut GameState, source: ObjectId, target: ObjectId) {
     let dp = ScriptedDecisionProvider::new();
@@ -1064,7 +1064,7 @@ fn regenerate(game: &mut GameState, source: ObjectId, target: ObjectId) {
         trigger: None,
     };
     game.resolve_effect(
-        &Effect::Atom(Primitive::Regenerate, any_permanent()),
+        &Effect::Instruction(EffectPrimitive::Regenerate, any_permanent()),
         &rctx,
         &dp,
     )
@@ -1073,7 +1073,7 @@ fn regenerate(game: &mut GameState, source: ObjectId, target: ObjectId) {
 
 fn any_permanent() -> EffectRecipient {
     EffectRecipient::Target(
-        SelectionFilter::Permanent(ObjectFilter::All),
+        ObjectOrPlayerFilter::Permanent(ObjectFilter::All),
         TargetCount::Exactly(1),
     )
 }
@@ -1081,7 +1081,7 @@ fn any_permanent() -> EffectRecipient {
 /// A creature whose printed static ability regenerates it every time
 /// (CR 701.19b) — Mossbridge Troll's shape, without the cost.
 ///
-/// **It carries the same rider `Primitive::Regenerate` builds**, and that is
+/// **It carries the same rider `EffectPrimitive::Regenerate` builds**, and that is
 /// not decoration: CR 701.19b states the same replacement text as 701.19a and
 /// the two differ in exactly one thing, `Uses::Static` versus `Uses::Once`. A
 /// fixture with a bare `Prevent` would have been a prevention effect wearing
@@ -1092,7 +1092,7 @@ fn static_regenerator(name: &str) -> Arc<CardData> {
         name,
         ReplacementDef::new(
             EventPattern::Destroy { source: None },
-            ObjectSet::SourceOnly,
+            ObjectSet::ThisObjectOnly,
             Rewrite::Prevent,
         )
         .regeneration()
@@ -1227,8 +1227,8 @@ fn test_static_regeneration_applies_every_time() {
 /// target creature. It can't be regenerated", is no restriction at all: CR
 /// 608.2c scopes it to the destruction it follows, and the destroy carries
 /// it (`GameAction::Destroy::cant_be_regenerated`).
-fn cant_be_regenerated_this_turn() -> Primitive {
-    Primitive::Restrict(
+fn cant_be_regenerated_this_turn() -> EffectPrimitive {
+    EffectPrimitive::Restrict(
         RestrictionDef::new(Restriction::ApplyReplacement {
             kind: ReplacementKindFilter::Regeneration,
             affected: AffectedSet::objects(ObjectSet::Fixed(Vec::new())),
@@ -1266,7 +1266,7 @@ fn test_cant_be_regenerated_withholds_the_shield_without_destroying_it() {
         trigger: None,
     };
     game.resolve_effect(
-        &Effect::Atom(cant_be_regenerated_this_turn(), any_permanent()),
+        &Effect::Instruction(cant_be_regenerated_this_turn(), any_permanent()),
         &rctx,
         &dp,
     )
@@ -1294,7 +1294,7 @@ fn test_cant_be_regenerated_does_not_withhold_other_replacements() {
     let mut game = setup_two_player_game();
     let bear = place_bare(&mut game, vanilla_creature(2, 2, &[]), 0);
     let killer = place_bare(&mut game, vanilla_creature(1, 1, &[]), 1);
-    add_counters(&mut game, bear, CounterType::Finality, 1);
+    add_counters(&mut game, bear, CounterKind::Finality, 1);
 
     let dp = ScriptedDecisionProvider::new();
     let rctx = ResolutionContext {
@@ -1307,7 +1307,7 @@ fn test_cant_be_regenerated_does_not_withhold_other_replacements() {
         trigger: None,
     };
     game.resolve_effect(
-        &Effect::Atom(cant_be_regenerated_this_turn(), any_permanent()),
+        &Effect::Instruction(cant_be_regenerated_this_turn(), any_permanent()),
         &rctx,
         &dp,
     )
@@ -1425,7 +1425,7 @@ fn test_kalitas_ignores_tokens() {
 #[test]
 fn test_kalitas_does_not_replace_its_own_death() {
     // `ObjectSet::Filter` is CR 614.12's "a general subset of permanents", and
-    // the subset is the *opponent's* creatures. `SourceOnly` would have made
+    // the subset is the *opponent's* creatures. `ThisObjectOnly` would have made
     // Kalitas immortal, which a test asserting only "the victim was exiled"
     // would never have noticed.
     let mut game = setup_two_player_game();
@@ -1543,7 +1543,7 @@ fn test_kalitas_and_a_finality_counter_are_one_choice_not_two_exiles() {
     let mut game = setup_two_player_game();
     let _kalitas = put_on_battlefield(&mut game, kalitas_traitor_of_ghet(), 0);
     let victim = place_bare(&mut game, vanilla_creature(2, 2, &[]), 1);
-    add_counters(&mut game, victim, CounterType::Finality, 1);
+    add_counters(&mut game, victim, CounterKind::Finality, 1);
 
     let dp = ScriptedDecisionProvider::new();
     // The finality counter, which is the victim's own.
@@ -2149,7 +2149,7 @@ fn library_tucker(name: &str) -> Arc<CardData> {
                 change: ZoneChangePattern { from: Some(Zone::Battlefield), to: Some(Zone::Graveyard), act: None },
                 object: None,
             },
-            ObjectSet::SourceOnly,
+            ObjectSet::ThisObjectOnly,
             Rewrite::Instead(GameActionTemplate::ZoneChangeTo { to: Zone::Library }),
         ),
     )
@@ -2159,7 +2159,7 @@ fn library_tucker(name: &str) -> Arc<CardData> {
 /// death and they disagree about where it goes.
 fn dying_creature_with_two_replacements(game: &mut GameState) -> ObjectId {
     let id = put_on_battlefield(game, library_tucker("Tucking Probe"), 0);
-    add_counters(game, id, CounterType::Finality, 1);
+    add_counters(game, id, CounterKind::Finality, 1);
     id
 }
 
@@ -2179,7 +2179,7 @@ fn test_choosing_exile_leaves_the_shuffle_inapplicable() {
     let dp = ScriptedDecisionProvider::new();
     dp.expect_picks(
         Question::ChooseReplacementEffectToApply { affected_object: None },
-        vec![replacement_from_counter(&game, probe, CounterType::Finality)],
+        vec![replacement_from_counter(&game, probe, CounterKind::Finality)],
     );
     let ctx = ActionContext::new(&dp);
     game.change_zone(probe, Zone::Graveyard, ZoneChangeAct::Sacrificed, &ctx)
@@ -2211,7 +2211,7 @@ fn test_choosing_the_shuffle_leaves_the_exile_inapplicable() {
 
     assert_eq!(game.get_object(probe).unwrap().zone, Zone::Library);
     assert_eq!(
-        game.battlefield.get(&probe).map(|e| e.counter_count(CounterType::Finality)),
+        game.battlefield.get(&probe).map(|e| e.counter_count(CounterKind::Finality)),
         None,
         "and the finality counter was never spent — it simply stopped applying"
     );
@@ -2343,7 +2343,7 @@ fn library_on_death(name: &str) -> Arc<CardData> {
                 change: ZoneChangePattern { from: Some(Zone::Battlefield), to: Some(Zone::Graveyard), act: None },
                 object: None,
             },
-            ObjectSet::SourceOnly,
+            ObjectSet::ThisObjectOnly,
             Rewrite::Instead(GameActionTemplate::ZoneChangeTo { to: Zone::Library }),
         ),
     )
@@ -2492,7 +2492,7 @@ fn test_rest_in_peace_exiles_a_card_headed_to_a_graveyard_from_hand() {
     // card that is not a permanent resolves it fine. The reachable origins today
     // are stack→graveyard (CR 608.2n's resolved spell, CR 608.3's fizzle) and
     // this one, the CR 514.1 cleanup discard. Milling would be the third and
-    // `Primitive::Mill` is unimplemented.
+    // `EffectPrimitive::Mill` is unimplemented.
     let mut game = setup_two_player_game();
     let _rip = put_on_battlefield(&mut game, rest_in_peace(), 0);
     let discarded = put_in_hand(&mut game, vanilla_creature(2, 2, &[]), 1);
@@ -2589,7 +2589,7 @@ mod kalitas_card {
     #[test]
     fn kalitas_shields_a_general_subset_rather_than_itself() {
         // CR 614.12's distinction, and §11 item 2's reason for reusing
-        // `ObjectSet`: `SourceOnly` would make Kalitas replace its *own*
+        // `ObjectSet`: `ThisObjectOnly` would make Kalitas replace its *own*
         // death, which is the opposite of what it does.
         let card = kalitas_traitor_of_ghet();
         let Effect::Replacement(def) = &card.abilities[0].effect else {

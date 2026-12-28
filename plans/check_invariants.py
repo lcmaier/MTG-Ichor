@@ -12,7 +12,7 @@ Each has a shape a grep can see, and this reads those shapes
     python plans/check_invariants.py      # exit 1 on an untagged site
 
 **printed.** A read of a printed characteristic, `card_data.` followed by
-`types`, `subtypes`, `supertypes`, `colors`, `keyword_flags` or `abilities`,
+`types`, `subtypes`, `supertypes`, `colors`, `flag_keywords` or `abilities`,
 directly or through a local bound to a whole `card_data`. Allowed in `PRINTED`'s
 files: the route itself and the cards that write what is printed. Anywhere else
 the effective value comes through `oracle::characteristics`.
@@ -96,7 +96,7 @@ TAGS = {
 
 # --- printed -----------------------------------------------------------------
 
-PRINTED_FIELD = r"(types|subtypes|supertypes|colors|keyword_flags|abilities)"
+PRINTED_FIELD = r"(types|subtypes|supertypes|colors|flag_keywords|abilities)"
 DIRECT_READ = re.compile(r"\bcard_data\s*\.\s*" + PRINTED_FIELD + r"\b")
 #: A local bound to a whole card, `let card = &obj.card_data;` or `let Some(card)
 #: = ...map(|o| Arc::clone(&o.card_data)) else`, whose `card.types` is the same read.

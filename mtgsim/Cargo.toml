@@ -42,7 +42,7 @@ too_many_arguments = "allow"
 # 7 sites (2026-10-22). `Effect` is the one whose size costs anything: every
 # ability atom is one, and a push copies its def's tree, so boxing the big
 # variant would add an allocation to every copy. `Rewrite`,
-# `GameActionTemplate`, `CopyException`, `CharacteristicEdit`,
+# `GameActionTemplate`, `CopyException`, `CharacteristicChange`,
 # `explain::StepResult` and the harness's `GameOutcome` have dozens of live
 # values per game, so their size is nothing.
 large_enum_variant = "allow"

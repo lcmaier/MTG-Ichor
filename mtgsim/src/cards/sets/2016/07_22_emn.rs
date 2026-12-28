@@ -6,7 +6,7 @@ use crate::cards::authoring::{attacks, static_replacement, triggered_ability, wh
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
-use crate::types::effects::{ObjectFilter, ObjectSet, PlayerRef, TokenDef};
+use crate::types::effects::{ObjectFilter, ObjectSet, PlayerRef, TokenDefinition};
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::replacement::{EventPattern, GameActionTemplate, ReplacementDef, Rewrite};
 use crate::types::restriction::SourceFilter;
@@ -43,7 +43,7 @@ use crate::types::zones::{Zone, ZoneChangeAct, ZoneChangePattern, ZoneSet};
 pub fn hanweir_garrison() -> Arc<CardData> {
     let text = "Whenever this creature attacks, create two 1/1 red Human creature tokens that are tapped and attacking.";
     let two_humans =
-        you().create_tokens(2, TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Human]).tapped_and_attacking());
+        you().create_tokens(2, TokenDefinition::creature(1, 1, &[Color::Red], &[CreatureType::Human]).tapped_and_attacking());
     CardDataBuilder::new("Hanweir Garrison")
         .mana_cost(ManaCost::build(&[ManaType::Red], 2))
         .color(Color::Red)
@@ -84,7 +84,7 @@ pub fn hanweir_garrison() -> Arc<CardData> {
 ///   affected player rather than a forced redirection.
 /// - **`to: Zone::Library`** is "on top of your library": a library is a
 ///   `Vec` whose last element is its top, and `add_to_zone_collection` pushes,
-///   so a card moved there arrives on top. `Primitive::Mill` reads the same
+///   so a card moved there arrives on top. `EffectPrimitive::Mill` reads the same
 ///   end.
 ///
 /// **"You may reveal that card" is not modeled, and nothing is lost today.**

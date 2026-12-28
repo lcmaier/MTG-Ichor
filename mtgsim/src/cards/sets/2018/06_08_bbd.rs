@@ -17,7 +17,7 @@ use crate::types::replacement::{EventPattern, ReplacementDef, Rewrite};
 /// > and your life total becomes 1.
 /// > Exile Stunning Reversal.
 ///
-/// A `Primitive::CreateReplacement` row — `PlayerLoses`, `You`, `Uses::Once`,
+/// An `EffectPrimitive::CreateReplacement` row — `PlayerLoses`, `You`, `Uses::Once`,
 /// `UntilEndOfTurn`, `Prevent` with the two-atom rider — and then the spell
 /// exiling itself as CR 608.2c's second instruction, which is not part of the
 /// row: the row outlives the card, and CR 608.2m lets the spell finish

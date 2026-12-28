@@ -1,7 +1,7 @@
 //! Named token definitions: a token printed as a card of its own, which the
 //! registry deals like one. A creature token an effect describes ("a 1/1
 //! white Soldier creature token") is no definition of its own: its maker
-//! writes it with `TokenDef::creature`, since a token's characteristics are
+//! writes it with `TokenDefinition::creature`, since a token's characteristics are
 //! that effect's (CR 111.3).
 
 use std::sync::Arc;

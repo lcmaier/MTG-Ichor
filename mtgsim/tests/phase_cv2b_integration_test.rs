@@ -49,12 +49,12 @@ use mtgsim::test_support::{
 use mtgsim::types::card_types::{CardType, CardTypes, CreatureType, PlaneswalkerType, Subtype, Supertype};
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{
-    AffectedSet, AmountExpr, Characteristic, CharacteristicEdit, Condition, CopyException, CounterType,
-    Duration, Effect, EffectRecipient, ObjectFilter, ObjectSet, PlayerRef, Primitive,
-    SelectionFilter, TokenDef, TypeChange,
+    AffectedSet, AmountExpr, Characteristic, CharacteristicChange, Condition, CopyException, CounterKind,
+    Duration, Effect, EffectRecipient, ObjectFilter, ObjectSet, PlayerRef, EffectPrimitive,
+    ObjectOrPlayerFilter, TokenDefinition, TypeChange,
 };
 use mtgsim::types::ids::{AbilityId, ObjectId, PlayerId};
-use mtgsim::types::keywords::KeywordFlag;
+use mtgsim::types::keywords::FlagKeyword;
 use mtgsim::types::mana::{ManaCost, ManaSymbol, ManaType};
 use mtgsim::types::replacement::{
     CopyDonor, EnterMods, EnterModsTemplate, EntryCopyTemplate, EventPattern, ReplacementDef, Rewrite,
@@ -211,7 +211,7 @@ fn is_legendary(game: &GameState, id: ObjectId) -> bool {
 fn enters_with(template: EnterModsTemplate) -> AbilityDef {
     textless_static(Effect::Replacement(Box::new(ReplacementDef::new(
         EventPattern::EnterBattlefield { cast: None },
-        ObjectSet::SourceOnly,
+        ObjectSet::ThisObjectOnly,
         Rewrite::EnterWith(template),
     ))))
 }
@@ -219,10 +219,10 @@ fn enters_with(template: EnterModsTemplate) -> AbilityDef {
 /// A creature that "may enter as a copy of any creature on the battlefield,
 /// except ...": Clone's replacement with `except`.
 fn copier(name: &str, color: Color, except: Vec<CopyException>) -> Arc<CardData> {
-    copier_of(name, color, SelectionFilter::Creature, except)
+    copier_of(name, color, ObjectOrPlayerFilter::Creature, except)
 }
 
-fn copier_of(name: &str, color: Color, donor: SelectionFilter, except: Vec<CopyException>) -> Arc<CardData> {
+fn copier_of(name: &str, color: Color, donor: ObjectOrPlayerFilter, except: Vec<CopyException>) -> Arc<CardData> {
     CardDataBuilder::new(name)
         .card_type(CardType::Creature)
         .subtype(Subtype::Creature(CreatureType::Shapeshifter))
@@ -233,7 +233,7 @@ fn copier_of(name: &str, color: Color, donor: SelectionFilter, except: Vec<CopyE
             optional: true,
             ..ReplacementDef::new(
                 EventPattern::EnterBattlefield { cast: None },
-                ObjectSet::SourceOnly,
+                ObjectSet::ThisObjectOnly,
                 Rewrite::EnterAsCopy(EntryCopyTemplate { donor: CopyDonor::Chosen(donor), except }),
             )
         }))))
@@ -241,7 +241,7 @@ fn copier_of(name: &str, color: Color, donor: SelectionFilter, except: Vec<CopyE
 }
 
 fn adding(change: TypeChange) -> CopyException {
-    CopyException::Modifies(CharacteristicEdit::Types(change))
+    CopyException::Modifies(CharacteristicChange::Types(change))
 }
 
 fn with_subtypes(subtypes: &[CreatureType]) -> TypeChange {
@@ -262,7 +262,7 @@ fn oath_of_gideon_shaped() -> Arc<CardData> {
         .ability(textless_static(Effect::Replacement(Box::new(ReplacementDef::new(
             EventPattern::EnterBattlefield { cast: None },
             ObjectSet::battlefield_filter(ObjectFilter::ByType(CardType::Planeswalker).and(ObjectFilter::ByController(PlayerRef::You))),
-            Rewrite::EnterWith(EnterModsTemplate::with_counters(CounterType::Loyalty, 1)),
+            Rewrite::EnterWith(EnterModsTemplate::with_counters(CounterKind::Loyalty, 1)),
         )))))
         .build()
 }
@@ -298,9 +298,9 @@ fn gideon_blackblade_shaped() -> Arc<CardData> {
         .subtype(Subtype::Planeswalker(PlaneswalkerType::Gideon))
         .loyalty(4)
         .ability(textless_static(Effect::Sequence(vec![
-            Effect::Atom(Primitive::ChangeType(creature, Duration::WhileSourceOnBattlefield), EffectRecipient::ThisObject),
-            Effect::Atom(
-                Primitive::SetPowerToughness(AmountExpr::Fixed(4), AmountExpr::Fixed(4), Duration::WhileSourceOnBattlefield),
+            Effect::Instruction(EffectPrimitive::ChangeType(creature, Duration::WhileThisObjectOnBattlefield), EffectRecipient::ThisObject),
+            Effect::Instruction(
+                EffectPrimitive::SetPowerToughness(AmountExpr::Fixed(4), AmountExpr::Fixed(4), Duration::WhileThisObjectOnBattlefield),
                 EffectRecipient::ThisObject,
             ),
         ])))
@@ -316,8 +316,8 @@ fn sliver_by_cda() -> Arc<CardData> {
         .mana_cost(ManaCost::build(&[ManaType::Green], 1))
         .power_toughness(2, 2)
         .ability(
-            textless_static(Effect::Atom(
-                Primitive::ChangeType(with_subtypes(&[CreatureType::Sliver]), Duration::WhileSourceOnBattlefield),
+            textless_static(Effect::Instruction(
+                EffectPrimitive::ChangeType(with_subtypes(&[CreatureType::Sliver]), Duration::WhileThisObjectOnBattlefield),
                 EffectRecipient::ThisObject,
             ))
             .characteristic_defining(),
@@ -332,7 +332,7 @@ fn no_plus_counters_on_your_creatures() -> Arc<CardData> {
         .mana_cost(ManaCost::build(&[ManaType::Black], 1))
         .card_type(CardType::Enchantment)
         .ability(textless_static(Effect::Restriction(Box::new(RestrictionDef::new(Restriction::Event {
-            pattern: EventPattern::AddCounters { counter: Some(CounterType::PlusOnePlusOne), by: None },
+            pattern: EventPattern::AddCounters { counter: Some(CounterKind::PlusOnePlusOne), by: None },
             affected: AffectedSet::objects(ObjectSet::battlefield_filter(creatures_you_control())),
             by: None,
         })))))
@@ -372,8 +372,8 @@ fn spark_double_cast_from_hand_copies_a_legend_with_a_counter_and_no_legend_rule
     assert_eq!(dp.inner().asked(), vec![(0, "ChooseObjectToCopy".to_string(), vec![isamaru])]);
 
     assert_eq!(get_effective_name(&game, spark), "Isamaru, Hound of Konda");
-    assert_eq!(counters(&game, spark, CounterType::PlusOnePlusOne), 1);
-    assert_eq!(counters(&game, spark, CounterType::Loyalty), 0);
+    assert_eq!(counters(&game, spark, CounterKind::PlusOnePlusOne), 1);
+    assert_eq!(counters(&game, spark, CounterKind::Loyalty), 0);
     assert_eq!(power_toughness(&game, spark), (Some(3), Some(3)));
     assert!(!is_legendary(&game, spark));
     assert!(is_legendary(&game, isamaru));
@@ -395,7 +395,7 @@ fn a_clone_of_spark_double_is_not_legendary_either() {
 
     assert_eq!(get_effective_name(&game, clone), "Isamaru, Hound of Konda");
     assert!(!is_legendary(&game, clone));
-    assert_eq!(counters(&game, clone, CounterType::PlusOnePlusOne), 0, "the counter was an entry's, not a value");
+    assert_eq!(counters(&game, clone, CounterKind::PlusOnePlusOne), 0, "the counter was an entry's, not a value");
     resolve_all(&mut game, &Scripted::new());
     for id in [isamaru, spark, clone] {
         assert_eq!(zone(&game, id), Zone::Battlefield);
@@ -415,7 +415,7 @@ fn spark_double_copying_an_animated_artifact_gets_no_counter() {
 
     let spark = spark_of(&mut game, 0, myr);
     assert_eq!(get_effective_types(&game, spark), CardTypes::from([CardType::Artifact]));
-    assert_eq!(counters(&game, spark, CounterType::PlusOnePlusOne), 0);
+    assert_eq!(counters(&game, spark, CounterKind::PlusOnePlusOne), 0);
     assert_eq!(get_effective_name(&game, spark), "Sol Ring");
 }
 
@@ -436,14 +436,14 @@ fn a_later_copy_takes_back_spark_doubles_counter() {
     let dp = Scripted::new().then(0, "ChooseObjectToCopy", &[empty_clone]).then(0, "ChooseObjectToCopy", &[bears]);
     let spark = reanimate_answering(&mut game, spark_double(), 0, &dp);
     assert_eq!(get_effective_name(&game, spark), "Grizzly Bears");
-    assert_eq!(counters(&game, spark, CounterType::PlusOnePlusOne), 0);
+    assert_eq!(counters(&game, spark, CounterKind::PlusOnePlusOne), 0);
     assert_eq!(power_toughness(&game, spark), (Some(3), Some(3)), "2/2 and the Anthem");
 
     // Declining the Clone's ability keeps the first copy and its counter.
     let dp = Scripted::new().then(0, "ChooseObjectToCopy", &[empty_clone]).then(0, "ChooseObjectToCopy", &[]);
     let spark = reanimate_answering(&mut game, spark_double(), 0, &dp);
     assert_eq!(get_effective_name(&game, spark), "Clone");
-    assert_eq!(counters(&game, spark, CounterType::PlusOnePlusOne), 1);
+    assert_eq!(counters(&game, spark, CounterKind::PlusOnePlusOne), 1);
 }
 
 /// Declined, Spark Double enters as the 0/0 Illusion its card is, and CR
@@ -454,7 +454,7 @@ fn a_spark_double_that_copies_nothing_dies() {
     put_on_battlefield(&mut game, grizzly_bears(), 0);
     let spark = reanimate_answering(&mut game, spark_double(), 0, &Scripted::new().then(0, "ChooseObjectToCopy", &[]));
     assert!(has_subtype(&game, spark, &Subtype::Creature(CreatureType::Illusion)));
-    assert_eq!(counters(&game, spark, CounterType::PlusOnePlusOne), 0);
+    assert_eq!(counters(&game, spark, CounterKind::PlusOnePlusOne), 0);
     resolve_all(&mut game, &Scripted::new());
     assert_eq!(zone(&game, spark), Zone::Graveyard);
 }
@@ -488,10 +488,10 @@ fn spark_double_copying_a_planeswalker_gets_printed_loyalty_plus_one() {
     for card in [loyalty_probe(), grist_insect_clause()] {
         let mut game = setup_two_player_game();
         let walker = put_on_battlefield(&mut game, card, 0);
-        assert_eq!(counters(&game, walker, CounterType::Loyalty), 3);
+        assert_eq!(counters(&game, walker, CounterKind::Loyalty), 3);
         let spark = spark_of(&mut game, 0, walker);
-        assert_eq!(counters(&game, spark, CounterType::Loyalty), 4);
-        assert_eq!(counters(&game, spark, CounterType::PlusOnePlusOne), 0);
+        assert_eq!(counters(&game, spark, CounterKind::Loyalty), 4);
+        assert_eq!(counters(&game, spark, CounterKind::PlusOnePlusOne), 0);
         assert_eq!(get_effective_types(&game, spark), CardTypes::from([CardType::Planeswalker]));
         assert!(!is_legendary(&game, spark));
     }
@@ -512,7 +512,7 @@ fn beside_doubling_season_a_copied_planeswalkers_loyalty_is_an_order() {
             .then(0, "ChooseObjectToCopy", &[probe])
             .then(0, "ChooseReplacementEffectToApply", &[first]);
         try_enter(&mut game, spark, &dp).expect("the entry is proposed");
-        assert_eq!(counters(&game, spark, CounterType::Loyalty), expected);
+        assert_eq!(counters(&game, spark, CounterKind::Loyalty), expected);
     }
 }
 
@@ -530,8 +530,8 @@ fn spark_double_copying_an_animated_gideon_is_a_noncreature_planeswalker() {
 
     let spark = spark_of(&mut game, 0, gideon);
     assert_eq!(get_effective_types(&game, spark), CardTypes::from([CardType::Planeswalker]));
-    assert_eq!(counters(&game, spark, CounterType::PlusOnePlusOne), 0);
-    assert_eq!(counters(&game, spark, CounterType::Loyalty), 7);
+    assert_eq!(counters(&game, spark, CounterKind::PlusOnePlusOne), 0);
+    assert_eq!(counters(&game, spark, CounterKind::Loyalty), 7);
 }
 
 // RULING: Spark Double #8 - "if Spark Double copies Gideon Blackblade during your turn,
@@ -546,8 +546,8 @@ fn spark_double_copying_a_planeswalker_creature_gets_both_counters() {
     let spark = spark_of(&mut game, 0, gideon);
     let types = get_effective_types(&game, spark);
     assert!(types.contains(&CardType::Creature) && types.contains(&CardType::Planeswalker));
-    assert_eq!(counters(&game, spark, CounterType::PlusOnePlusOne), 1);
-    assert_eq!(counters(&game, spark, CounterType::Loyalty), 5);
+    assert_eq!(counters(&game, spark, CounterKind::PlusOnePlusOne), 1);
+    assert_eq!(counters(&game, spark, CounterKind::Loyalty), 5);
     assert_eq!(power_toughness(&game, spark), (Some(5), Some(5)));
 }
 
@@ -580,8 +580,8 @@ fn spark_double_copying_kaito_gets_one_loyalty_counter_and_a_plus_one() {
         game.resolve_top_of_stack(&dp).expect("Spark Double resolves");
 
         assert_eq!(dp.inner().asked(), vec![(0, "ChooseObjectToCopy".to_string(), vec![kaito])]);
-        assert_eq!(counters(&game, spark, CounterType::Loyalty), 1);
-        assert_eq!(counters(&game, spark, CounterType::PlusOnePlusOne), 1);
+        assert_eq!(counters(&game, spark, CounterKind::Loyalty), 1);
+        assert_eq!(counters(&game, spark, CounterKind::PlusOnePlusOne), 1);
         assert_eq!(get_effective_types(&game, spark), CardTypes::from([CardType::Creature]));
         assert_eq!(power_toughness(&game, spark), (Some(4), Some(5)));
         assert!(!is_legendary(&game, spark));
@@ -601,7 +601,7 @@ fn spark_double_copying_kaito_gets_one_loyalty_counter_and_a_plus_one() {
 fn spark_double_copies_only_what_was_printed() {
     let mut game = setup_two_player_game();
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
-    game.add_counters(bears, CounterType::PlusOnePlusOne, 3);
+    game.add_counters(bears, CounterKind::PlusOnePlusOne, 3);
     game.battlefield.get_mut(&bears).unwrap().tapped = true;
     add_continuous_effect(&mut game, bears, Layer::Layer7cModifyPT, EffectModification::ModifyPowerToughness {
         power: PtValue::Fixed(2),
@@ -610,7 +610,7 @@ fn spark_double_copies_only_what_was_printed() {
     add_continuous_effect(&mut game, bears, Layer::Layer5Color, EffectModification::SetColors([Color::Black].into_iter().collect()));
 
     let spark = spark_of(&mut game, 0, bears);
-    assert_eq!(counters(&game, spark, CounterType::PlusOnePlusOne), 1);
+    assert_eq!(counters(&game, spark, CounterKind::PlusOnePlusOne), 1);
     assert_eq!(power_toughness(&game, spark), (Some(3), Some(3)));
     assert!(!game.battlefield[&spark].tapped);
     assert_eq!(compute_characteristics(&game, spark).unwrap().colors, [Color::Green].into_iter().collect());
@@ -656,7 +656,7 @@ fn spark_double_copying_a_clone_enters_as_what_the_clone_copied() {
 #[test]
 fn spark_double_copying_a_token_is_not_a_token() {
     let mut game = setup_two_player_game();
-    let soldier = TokenDef {
+    let soldier = TokenDefinition {
         name: None,
         colors: vec![Color::White],
         types: vec![CardType::Creature],
@@ -664,7 +664,7 @@ fn spark_double_copying_a_token_is_not_a_token() {
         supertypes: Vec::new(),
         power: Some(1),
         toughness: Some(1),
-        keyword_flags: Vec::new(),
+        flag_keywords: Vec::new(),
         abilities: Vec::new(),
         rules_text: String::new(),
         enchant_filter: None,
@@ -672,7 +672,7 @@ fn spark_double_copying_a_token_is_not_a_token() {
         enters_attacking: None,
     };
     let source = put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 0);
-    let create = Effect::Atom(Primitive::CreateToken(soldier, AmountExpr::Fixed(1)), EffectRecipient::Controller);
+    let create = Effect::Instruction(EffectPrimitive::CreateTokens(soldier, AmountExpr::Fixed(1)), EffectRecipient::Controller);
     game.resolve_effect(&create, &ResolutionContext::untargeted(source, 0, mtgsim::events::cause::GeneratedBy::Spell), &Scripted::new()).expect("created");
     let token = game.battlefield_ids().into_iter().find(|id| game.get_object(*id).unwrap().is_token).unwrap();
 
@@ -691,9 +691,9 @@ fn spark_double_copying_a_token_is_not_a_token() {
 fn spark_double_brings_the_copied_enters_abilities() {
     let mut game = setup_two_player_game();
     let shimmerer = reanimate_answering(&mut game, adaptive_shimmerer(), 0, &Scripted::new());
-    assert_eq!(counters(&game, shimmerer, CounterType::PlusOnePlusOne), 3);
+    assert_eq!(counters(&game, shimmerer, CounterKind::PlusOnePlusOne), 3);
     let spark = spark_of(&mut game, 0, shimmerer);
-    assert_eq!(counters(&game, spark, CounterType::PlusOnePlusOne), 4);
+    assert_eq!(counters(&game, spark, CounterKind::PlusOnePlusOne), 4);
 
     let mut game = setup_two_player_game();
     fill_library(&mut game, 0, 5);
@@ -716,7 +716,7 @@ fn spark_double_gets_its_counter_beside_copied_and_other_entry_counters() {
     let shimmerer = reanimate_answering(&mut game, adaptive_shimmerer(), 0, &Scripted::new());
     put_on_battlefield(&mut game, master_biomancer(), 0);
     let spark = spark_of(&mut game, 0, shimmerer);
-    assert_eq!(counters(&game, spark, CounterType::PlusOnePlusOne), 6);
+    assert_eq!(counters(&game, spark, CounterKind::PlusOnePlusOne), 6);
     assert!(has_subtype(&game, spark, &Subtype::Creature(CreatureType::Mutant)));
 }
 
@@ -732,7 +732,7 @@ fn spark_double_copying_sol_ring_under_march_of_the_machines_gets_the_counter() 
     let ring = put_on_battlefield(&mut game, sol_ring(), 0);
     assert!(get_effective_types(&game, ring).contains(&CardType::Creature));
     let spark = spark_of(&mut game, 0, ring);
-    assert_eq!(counters(&game, spark, CounterType::PlusOnePlusOne), 1);
+    assert_eq!(counters(&game, spark, CounterKind::PlusOnePlusOne), 1);
     assert_eq!(power_toughness(&game, spark), (Some(2), Some(2)));
 }
 
@@ -776,9 +776,9 @@ fn copy_artifact_shaped() -> Arc<CardData> {
             optional: true,
             ..ReplacementDef::new(
                 EventPattern::EnterBattlefield { cast: None },
-                ObjectSet::SourceOnly,
+                ObjectSet::ThisObjectOnly,
                 Rewrite::EnterAsCopy(EntryCopyTemplate {
-                    donor: CopyDonor::Chosen(SelectionFilter::Permanent(ObjectFilter::ByType(CardType::Artifact))),
+                    donor: CopyDonor::Chosen(ObjectOrPlayerFilter::Permanent(ObjectFilter::ByType(CardType::Artifact))),
                     except: vec![adding(TypeChange { add_types: vec![CardType::Enchantment], ..TypeChange::NONE })],
                 }),
             )
@@ -797,7 +797,7 @@ fn a_copy_artifact_of_a_myr_is_an_enchantment_and_so_is_a_clone_of_it() {
     let copy = copy_of(&mut game, copy_artifact_shaped(), 0, myr);
     let all_three = CardTypes::from([CardType::Artifact, CardType::Creature, CardType::Enchantment]);
     assert_eq!(get_effective_types(&game, copy), all_three);
-    assert!(has_keyword(&game, copy, KeywordFlag::Indestructible));
+    assert!(has_keyword(&game, copy, FlagKeyword::Indestructible));
 
     let clone = copy_of(&mut game, printings::clone(), 0, copy);
     assert_eq!(get_effective_types(&game, clone), all_three);
@@ -815,7 +815,7 @@ fn a_gargantuan_of_tarmogoyf_is_a_seven_seven_with_no_cda() {
     put_in_graveyard(&mut game, grizzly_bears(), 1);
     assert_eq!(power_toughness(&game, goyf), (Some(1), Some(2)));
 
-    let except = vec![CopyException::Modifies(CharacteristicEdit::PowerToughness(7, 7))];
+    let except = vec![CopyException::Modifies(CharacteristicChange::PowerToughness(7, 7))];
     let gargantuan = copy_of(&mut game, copier("Quicksilver Gargantuan-shaped", Color::Blue, except), 0, goyf);
     assert_eq!(get_effective_name(&game, gargantuan), "Tarmogoyf");
     assert_eq!(power_toughness(&game, gargantuan), (Some(7), Some(7)));
@@ -869,9 +869,9 @@ fn an_in_addition_exception_keeps_a_subtype_cda_and_a_setting_one_drops_it() {
 fn a_gained_ability_is_copiable_and_works() {
     let mut anthem = glorious_anthem().abilities[0].clone();
     anthem.id = AbilityId::UNASSIGNED;
-    let except = vec![CopyException::Modifies(CharacteristicEdit::GainsAbility(anthem))];
+    let except = vec![CopyException::Modifies(CharacteristicChange::GainsAbility(anthem))];
     let card = copier("Anthem copier", Color::Blue, except);
-    let CopyException::Modifies(CharacteristicEdit::GainsAbility(stamped)) = gained_of(&card) else {
+    let CopyException::Modifies(CharacteristicChange::GainsAbility(stamped)) = gained_of(&card) else {
         panic!("the fixture's one exception")
     };
     assert_ne!(stamped.id, AbilityId::UNASSIGNED);
@@ -924,7 +924,7 @@ fn a_name_exception_is_the_copys_name_and_a_clone_of_it_takes_it() {
     let mut game = setup_two_player_game();
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
     let except = vec![
-        CopyException::Modifies(CharacteristicEdit::Name("Sakashima the Impostor".to_string())),
+        CopyException::Modifies(CharacteristicChange::Name("Sakashima the Impostor".to_string())),
         adding(TypeChange { add_supertypes: vec![Supertype::Legendary], ..TypeChange::NONE }),
     ];
     let sakashima = copy_of(&mut game, copier("Sakashima-shaped", Color::Blue, except), 0, bears);
@@ -944,10 +944,10 @@ fn a_keyword_exception_gives_the_copy_flying() {
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
     let except = vec![
         adding(with_subtypes(&[CreatureType::Bird])),
-        CopyException::Modifies(CharacteristicEdit::GainsKeyword(KeywordFlag::Flying)),
+        CopyException::Modifies(CharacteristicChange::GainsFlagKeyword(FlagKeyword::Flying)),
     ];
     let bird = copy_of(&mut game, copier("Mockingbird-shaped", Color::Blue, except), 0, bears);
-    assert!(has_keyword(&game, bird, KeywordFlag::Flying));
+    assert!(has_keyword(&game, bird, FlagKeyword::Flying));
     assert!(has_subtype(&game, bird, &Subtype::Creature(CreatureType::Bird)));
     assert_eq!(get_effective_name(&game, bird), "Grizzly Bears");
 }
@@ -962,7 +962,7 @@ fn a_cant_have_counters_refuses_spark_doubles_counter() {
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let spark = spark_of(&mut game, 0, bears);
     assert_eq!(get_effective_name(&game, spark), "Grizzly Bears");
-    assert_eq!(counters(&game, spark, CounterType::PlusOnePlusOne), 0);
+    assert_eq!(counters(&game, spark, CounterKind::PlusOnePlusOne), 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -997,7 +997,7 @@ fn an_untapped_grant_is_ordered_against_the_copied_enters_tapped() {
         let copied = get_effective_abilities(&game, sentinel)[0].clone();
         let grant = enters_with(EnterModsTemplate::untapped());
         let gained = grant.clone();
-        let except = vec![CopyException::Modifies(CharacteristicEdit::GainsAbility(grant))];
+        let except = vec![CopyException::Modifies(CharacteristicChange::GainsAbility(grant))];
         let entering = put_in_graveyard(&mut game, copier("Untapped Grant copier", Color::Blue, except), 0);
         let (ability, ability_index) = if untapped_first { (gained, 1) } else { (copied, 0) };
         let first = DecisionOption::Replacement(ReplacementEffectFrom::StaticAbility {
@@ -1052,11 +1052,11 @@ fn tapped_animus() -> Arc<CardData> {
         .mana_cost(ManaCost::build(&[], 2))
         .ability(enters_with(EnterModsTemplate::tapped()))
         .ability(textless_static(Effect::Conditional(
-            Condition::SourceTapped,
+            Condition::ThisObjectTapped,
             Box::new(Effect::Sequence(vec![
-                Effect::Atom(Primitive::ChangeType(creature, Duration::WhileSourceOnBattlefield), EffectRecipient::ThisObject),
-                Effect::Atom(
-                    Primitive::SetPowerToughness(AmountExpr::Fixed(2), AmountExpr::Fixed(2), Duration::WhileSourceOnBattlefield),
+                Effect::Instruction(EffectPrimitive::ChangeType(creature, Duration::WhileThisObjectOnBattlefield), EffectRecipient::ThisObject),
+                Effect::Instruction(
+                    EffectPrimitive::SetPowerToughness(AmountExpr::Fixed(2), AmountExpr::Fixed(2), Duration::WhileThisObjectOnBattlefield),
                     EffectRecipient::ThisObject,
                 ),
             ])),
@@ -1098,7 +1098,7 @@ fn a_later_copy_does_not_restore_over_a_status_set_after_the_addition() {
 /// guessed at.
 #[test]
 fn an_edit_as_an_addition_and_a_nested_condition_are_refused() {
-    let as_a_mutant = CharacteristicEdit::Types(with_subtypes(&[CreatureType::Mutant]));
+    let as_a_mutant = CharacteristicChange::Types(with_subtypes(&[CreatureType::Mutant]));
     let edit_as_addition = CopyException::Additionally(EnterModsTemplate {
         status: None,
         counters: Vec::new(),
@@ -1126,7 +1126,7 @@ fn an_entry_edit_with_no_entry_placement_is_refused() {
     let grants_flying = EnterModsTemplate {
         status: None,
         counters: Vec::new(),
-        edits: vec![CharacteristicEdit::GainsKeyword(KeywordFlag::Flying)],
+        edits: vec![CharacteristicChange::GainsFlagKeyword(FlagKeyword::Flying)],
         unless_paid: None,
     };
     let card = put_in_graveyard(

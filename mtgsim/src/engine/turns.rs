@@ -460,7 +460,7 @@ impl GameState {
                 );
                 // ... and the CR 101.2 "can't"s, whose durations are the card's rather
                 // than the engine's: the scope is a `Duration` argument on
-                // `Primitive::Restrict`, where CR 608.2c can be applied per card.
+                // `EffectPrimitive::Restrict`, where CR 608.2c can be applied per card.
                 self.restrictions.remove_expired_at_cleanup(
                     self.active_player,
                     self.turn_number,
@@ -512,7 +512,7 @@ impl GameState {
     /// turn-based action over "enough cards", so the choice is made once and
     /// the cards move as one batch — which is what CR 603.2c's "whenever one
     /// or more cards are discarded" will read, and the same shape
-    /// `Primitive::Discard` builds for Mind Rot.
+    /// `EffectPrimitive::Discard` builds for Mind Rot.
     fn discard_to_maximum_hand_size(&mut self, dp: &dyn DecisionProvider) -> Result<(), String> {
         let active = self.active_player;
         // CR 800.4j: a turn with no active player has nobody to discard.

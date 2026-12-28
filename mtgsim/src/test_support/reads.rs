@@ -1,7 +1,7 @@
 use crate::state::game_state::{GameState, PhaseType, StepType};
 use crate::decision::question::Question;
 use crate::types::ids::{PlayerId, ObjectId};
-use crate::types::effects::{ModeIndex, CounterType};
+use crate::types::effects::{ModeIndex, CounterKind};
 use crate::types::replacement::Uses;
 use crate::oracle::characteristics::{get_effective_power, get_effective_toughness};
 use crate::types::zones::Zone;
@@ -62,7 +62,7 @@ pub fn pending_trigger_count(game: &GameState) -> usize {
 
 /// The +1/+1 counters on `id`, and 0 once it has left the battlefield.
 pub fn plus_one_counters(game: &GameState, id: ObjectId) -> u32 {
-    counters(game, id, CounterType::PlusOnePlusOne)
+    counters(game, id, CounterKind::PlusOnePlusOne)
 }
 
 /// The +1/+1 counters on each of `ids`, in order.
@@ -71,7 +71,7 @@ pub fn plus_one_counters_on_each(game: &GameState, ids: &[ObjectId]) -> Vec<u32>
 }
 
 /// The counters of `kind` on `id`, and 0 once it has left the battlefield.
-pub fn counters(game: &GameState, id: ObjectId, kind: CounterType) -> u32 {
+pub fn counters(game: &GameState, id: ObjectId, kind: CounterKind) -> u32 {
     game.battlefield.get(&id).map_or(0, |entry| entry.counter_count(kind))
 }
 

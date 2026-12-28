@@ -33,7 +33,7 @@ pub fn timid_golem() -> Arc<CardData> {
                 change: ZoneChangePattern { from: None, to: Some(Zone::Graveyard), act: None },
                 object: None,
             },
-            ObjectSet::SourceOnly,
+            ObjectSet::ThisObjectOnly,
             Rewrite::Instead(GameActionTemplate::ZoneChangeTo { to: Zone::Exile }),
         )))
         .build()

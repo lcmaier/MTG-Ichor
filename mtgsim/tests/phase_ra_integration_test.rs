@@ -26,7 +26,7 @@ use mtgsim::test_support::{
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{
-    AmountExpr, Duration, Effect, EffectRecipient, ObjectFilter, PlayerRef, Primitive,
+    AmountExpr, Duration, Effect, EffectRecipient, ObjectFilter, PlayerRef, EffectPrimitive,
 };
 use mtgsim::types::ids::{new_ability_id, ObjectId};
 use mtgsim::types::mana::{ManaCost, ManaType};
@@ -54,11 +54,11 @@ fn self_anthem_creature() -> Arc<CardData> {
         .power_toughness(2, 2)
         .ability(static_ability(
             "",
-            Effect::Atom(
-                Primitive::ModifyPowerToughness(
+            Effect::Instruction(
+                EffectPrimitive::ModifyPowerToughness(
                     AmountExpr::Fixed(1),
                     AmountExpr::Fixed(1),
-                    Duration::WhileSourceOnBattlefield,
+                    Duration::WhileThisObjectOnBattlefield,
                 ),
                 EffectRecipient::FilteredPermanents(ObjectFilter::And(
                     Box::new(ObjectFilter::ByType(CardType::Creature)),
@@ -776,12 +776,12 @@ fn test_a_multi_target_destroy_is_one_event() {
     let dp = ScriptedDecisionProvider::new();
     // One instance of "target" holding three objects — "destroy three target
     // creatures" rather than three clauses, which is what makes the deaths one
-    // batch. `Implicit` would declare no instance at all and read nothing.
+    // batch. `NoneNamed` would declare no instance at all and read nothing.
     game.resolve_effect(
-        &Effect::Atom(
-            Primitive::Destroy { cant_be_regenerated: false },
+        &Effect::Instruction(
+            EffectPrimitive::Destroy { cant_be_regenerated: false },
             EffectRecipient::Target(
-                mtgsim::types::effects::SelectionFilter::Creature,
+                mtgsim::types::effects::ObjectOrPlayerFilter::Creature,
                 mtgsim::types::effects::TargetCount::Exactly(3),
             ),
         ),

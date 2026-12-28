@@ -8,7 +8,7 @@ use crate::cards::authoring::{
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType};
 use crate::types::colors::Color;
-use crate::types::effects::{CounterType, Effect, ObjectSet, TargetCount, TokenDef};
+use crate::types::effects::{CounterKind, Effect, ObjectSet, TargetCount, TokenDefinition};
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::replacement::{AmountRewrite, EventPattern, ReplacementDef, Rewrite};
 
@@ -86,7 +86,7 @@ pub fn hardened_scales() -> Arc<CardData> {
              plus one +1/+1 counters are put on it instead.",
         )
         .ability(static_replacement("If one or more +1/+1 counters would be put on a creature you control, that many plus one +1/+1 counters are put on it instead.", ReplacementDef::new(
-            EventPattern::AddCounters { counter: Some(CounterType::PlusOnePlusOne), by: None },
+            EventPattern::AddCounters { counter: Some(CounterKind::PlusOnePlusOne), by: None },
             ObjectSet::battlefield_filter(creature().and(you_control())),
             Rewrite::Amount(AmountRewrite::Plus(1)),
         )))
@@ -112,7 +112,7 @@ pub fn hordeling_outburst() -> Arc<CardData> {
         .card_type(CardType::Sorcery)
         .rules_text("Create three 1/1 red Goblin creature tokens.")
         .ability(spell_ability("Create three 1/1 red Goblin creature tokens.",
-            you().create_tokens(3, TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Goblin])),
+            you().create_tokens(3, TokenDefinition::creature(1, 1, &[Color::Red], &[CreatureType::Goblin])),
         ))
         .build()
 }

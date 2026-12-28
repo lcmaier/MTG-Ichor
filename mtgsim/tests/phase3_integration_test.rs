@@ -12,7 +12,7 @@ use mtgsim::cards::printings;
 use mtgsim::events::event::GameEvent;
 use mtgsim::state::game_state::{GameState, Phase};
 use mtgsim::test_support::{put_on_battlefield, set_attacking, setup_two_player_game, vanilla_creature, test_dp};
-use mtgsim::types::keywords::KeywordFlag;
+use mtgsim::types::keywords::FlagKeyword;
 use mtgsim::cards::registry::CardRegistry;
 use mtgsim::objects::card_data::CardData;
 use mtgsim::state::game::{Deck, Game};
@@ -646,7 +646,7 @@ fn test_damage_clears_at_cleanup_bolt_next_turn_survives() {
 
 /// Player 0's 2/2 attacking with `keywords`, after blockers are declared:
 /// the steps that begin as the turn moves on, up to the next one.
-fn steps_after_blocks(keywords: &[KeywordFlag]) -> Vec<StepType> {
+fn steps_after_blocks(keywords: &[FlagKeyword]) -> Vec<StepType> {
     let mut game: GameState = setup_two_player_game();
     let attacker = put_on_battlefield(&mut game, vanilla_creature(2, 2, keywords), 0);
     set_attacking(&mut game, attacker, 1);
@@ -677,5 +677,5 @@ fn combat_without_a_first_striker_has_one_combat_damage_step() {
 // COVERS-PARTIAL: ATOM-506.1-002
 #[test]
 fn a_first_striker_in_combat_brings_the_first_strike_damage_step() {
-    assert_eq!(steps_after_blocks(&[KeywordFlag::FirstStrike]), [StepType::FirstStrikeDamage]);
+    assert_eq!(steps_after_blocks(&[FlagKeyword::FirstStrike]), [StepType::FirstStrikeDamage]);
 }

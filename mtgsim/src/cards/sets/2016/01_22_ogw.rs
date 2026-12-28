@@ -6,8 +6,8 @@ use crate::cards::authoring::{an_opponent_controls, creature, non, static_replac
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype, Supertype};
 use crate::types::colors::Color;
-use crate::types::effects::{ObjectSet, TokenDef};
-use crate::types::keywords::KeywordFlag;
+use crate::types::effects::{ObjectSet, TokenDefinition};
+use crate::types::keywords::FlagKeyword;
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::replacement::{EventPattern, GameActionTemplate, ReplacementDef, Rewrite};
 use crate::types::zones::{Zone, ZoneChangePattern};
@@ -31,7 +31,7 @@ use crate::types::zones::{Zone, ZoneChangePattern};
 ///   `from: Battlefield, to: Graveyard` and **no cause**.
 /// - **"a nontoken creature an opponent controls"** is the shield's boundary,
 ///   not the pattern: `ObjectSet::Filter`, which is CR 614.12's "a general
-///   subset of permanents" as opposed to `SourceOnly`'s "only that permanent".
+///   subset of permanents" as opposed to `ThisObjectOnly`'s "only that permanent".
 ///   `PlayerRef::Opponent` resolves as "controlled by someone who isn't you",
 ///   which is CR 102.2 in a two-player game and CR 102.3's *set* in
 ///   multiplayer, with no `bool` anywhere.
@@ -75,7 +75,7 @@ pub fn kalitas_traitor_of_ghet() -> Arc<CardData> {
         .subtype(Subtype::Creature(CreatureType::Vampire))
         .subtype(Subtype::Creature(CreatureType::Warrior))
         .power_toughness(3, 4)
-        .keyword_flag(KeywordFlag::Lifelink)
+        .flag_keyword(FlagKeyword::Lifelink)
         .rules_text("Lifelink\nIf a nontoken creature an opponent controls would die, instead exile that card and create a 2/2 black Zombie creature token.\n{2}{B}, Sacrifice another Vampire or Zombie: Put two +1/+1 counters on Kalitas.")
         .ability(static_replacement(
             "If a nontoken creature an opponent controls would die, instead exile that card and create a 2/2 black Zombie creature token.",
@@ -91,7 +91,7 @@ pub fn kalitas_traitor_of_ghet() -> Arc<CardData> {
             // Kalitas's controller, not the dying creature's. The rider
             // resolves against a context whose source is Kalitas, so `you`
             // is CR 109.5's "you" for this ability.
-            .with_then(you().create_tokens(1, TokenDef::creature(2, 2, &[Color::Black], &[CreatureType::Zombie]))),
+            .with_then(you().create_tokens(1, TokenDefinition::creature(2, 2, &[Color::Black], &[CreatureType::Zombie]))),
         ))
         .build()
     // The {2}{B} sacrifice ability is deliberately absent: it needs

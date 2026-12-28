@@ -40,7 +40,7 @@ pub fn scarwood_treefolk() -> Arc<CardData> {
             "This creature enters tapped.",
             crate::types::replacement::ReplacementDef::new(
                 crate::types::replacement::EventPattern::EnterBattlefield { cast: None },
-                crate::types::effects::ObjectSet::SourceOnly,
+                crate::types::effects::ObjectSet::ThisObjectOnly,
                 crate::types::replacement::Rewrite::EnterWith(
                     crate::types::replacement::EnterModsTemplate::tapped(),
                 ),

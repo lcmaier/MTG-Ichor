@@ -10,8 +10,8 @@ use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{ArtifactType, CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
 use crate::types::costs::Cost;
-use crate::types::effects::{AffectedSet, AmountExpr, CounterType, Effect, PlayerSet, TokenDef, TypeChange};
-use crate::types::keywords::KeywordFlag;
+use crate::types::effects::{AffectedSet, AmountExpr, CounterKind, Effect, PlayerSet, TokenDefinition, TypeChange};
+use crate::types::keywords::FlagKeyword;
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::replacement::EventPattern;
 use crate::types::restriction::{Restriction, RestrictionDef};
@@ -50,7 +50,7 @@ use crate::types::restriction::{Restriction, RestrictionDef};
 ///
 /// # The engine path it opens, which is why it is in `PERFORMANCE_POOL`
 ///
-/// `Primitive::AddCounters` had **no reader anywhere** — not in a registered
+/// `EffectPrimitive::AddCounters` had **no reader anywhere** — not in a registered
 /// card, not in a test. Chainbreaker's counters arrive through `EnterMods` and
 /// `GameState::add_counters`, which is a direct write inside the entry
 /// performer and deliberately not a proposal (CR 122.6a). So
@@ -73,7 +73,7 @@ pub fn battlegrowth() -> Arc<CardData> {
         .rules_text("Put a +1/+1 counter on target creature.")
         .ability(spell_ability(
             "Put a +1/+1 counter on target creature.",
-            put_counters(target_permanent(creature()), CounterType::PlusOnePlusOne, 1),
+            put_counters(target_permanent(creature()), CounterKind::PlusOnePlusOne, 1),
         ))
         .build()
 }
@@ -88,7 +88,7 @@ pub fn battlegrowth() -> Arc<CardData> {
 ///
 /// # Why this one
 ///
-/// The first registered Equipment, and the consumer of `Primitive::Attach`,
+/// The first registered Equipment, and the consumer of `EffectPrimitive::Attach`,
 /// `GameAction::Attach` and `ActivationRestriction::OnlyAsSorcery` — the
 /// reattachment path that makes CR 613.7e observable at all, since an Aura
 /// attaches once. **Asymmetric** for the reason Holy Strength's doc gives:
@@ -178,7 +178,7 @@ pub fn loxodon_warhammer() -> Arc<CardData> {
         .rules_text("Equipped creature gets +3/+0 and has trample and lifelink.\nEquip {3}")
         .ability(static_ability(
             "Equipped creature gets +3/+0 and has trample and lifelink.",
-            host().gets(3, 0).and_gains_keyword(KeywordFlag::Trample).and_gains_keyword(KeywordFlag::Lifelink),
+            host().gets(3, 0).and_gains_keyword(FlagKeyword::Trample).and_gains_keyword(FlagKeyword::Lifelink),
         ))
         .ability(equip("Equip {3}", vec![Cost::Mana(ManaCost::build(&[], 3))]))
         .build()
@@ -282,7 +282,7 @@ pub fn myr_enforcer() -> Arc<CardData> {
 ///   no harness offers.
 /// - *"Effects that say the game is a draw, such as the Legends card Divine
 ///   Intervention, are not affected by Platinum Angel. They'll still work."* →
-///   **not expressible**: CR 104.4c has no producer (`Primitive` has no
+///   **not expressible**: CR 104.4c has no producer (`EffectPrimitive` has no
 ///   "the game is a draw"), recorded in `replacement-architecture.md` §9's
 ///   "Out of RE".
 /// - *"You can concede a game while Platinum Angel on the battlefield. A
@@ -295,7 +295,7 @@ pub fn platinum_angel() -> Arc<CardData> {
         .card_type(CardType::Creature)
         .subtype(Subtype::Creature(CreatureType::Angel))
         .power_toughness(4, 4)
-        .keyword_flag(KeywordFlag::Flying)
+        .flag_keyword(FlagKeyword::Flying)
         .rules_text("Flying\nYou can't lose the game and your opponents can't win the game.")
         // One paragraph, one ability (CR 113.2c), making two "can't"s.
         .ability(static_ability(
@@ -323,7 +323,7 @@ pub fn platinum_angel() -> Arc<CardData> {
 ///
 /// **The first plural creation in the crate**, and so the first
 /// `GameAction::CreateTokens` whose performer proposes a batch of more than
-/// one entry — `codebase-state.md` item 46's producer. One `Primitive`, one
+/// one entry — `codebase-state.md` item 46's producer. One `EffectPrimitive`, one
 /// proposal carrying the def twice, two entries decided against the board
 /// before either Soldier entered (CR 614.12).
 ///
@@ -340,7 +340,7 @@ pub fn raise_the_alarm() -> Arc<CardData> {
         .card_type(CardType::Instant)
         .rules_text("Create two 1/1 white Soldier creature tokens.")
         .ability(spell_ability("Create two 1/1 white Soldier creature tokens.",
-            you().create_tokens(2, TokenDef::creature(1, 1, &[Color::White], &[CreatureType::Soldier])),
+            you().create_tokens(2, TokenDefinition::creature(1, 1, &[Color::White], &[CreatureType::Soldier])),
         ))
         .build()
 }

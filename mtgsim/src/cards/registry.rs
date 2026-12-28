@@ -869,7 +869,7 @@ impl CardRegistry {
         // dependency and pooled; Ashaya is the applies-to dependency on a
         // printed card, with a CR-derived answer; Opalescence is the CR 613.6
         // test with the Humility rulings' answers, and the first "each other"
-        // (`ObjectFilter::NotSource`). The Rootpath Purifier ruling's board is
+        // (`ObjectFilter::NotThisObject`). The Rootpath Purifier ruling's board is
         // `fixtures::purifier_clause`, a fixture registered nowhere.
         registry.register("Urborg, Tomb of Yawgmoth", plc::urborg_tomb_of_yawgmoth);
         registry.register("Opalescence", uds::opalescence);
@@ -1503,7 +1503,7 @@ mod tests {
 
     /// CR 113.6b's statement of where a static ability functions wraps the
     /// ability's whole effect, so every reader finds it by one peel
-    /// (`Effect::with_its_condition`): an `Effect::FunctionsIn` anywhere but
+    /// (`Effect::condition_and_body`): an `Effect::FunctionsIn` anywhere but
     /// the root of an ability's effect would be read by none of them.
     #[test]
     fn every_zone_statement_is_at_its_abilitys_root() {
@@ -1527,7 +1527,7 @@ mod tests {
                     | Effect::ForEach(_, inner)
                     | Effect::Repeat(_, inner) => stack.push(inner),
                     Effect::Triggered(def) => stack.push(&def.effect),
-                    Effect::Atom(..)
+                    Effect::Instruction(..)
                     | Effect::Replacement(_)
                     | Effect::Restriction(_)
                     | Effect::CostModification(_)
@@ -1567,7 +1567,7 @@ mod tests {
     /// inside a mode would be announced in one order and resolved in another.
     /// A spell is asked as a whole, since its paragraphs are one effect.
     #[test]
-    fn every_modal_node_is_at_its_abilitys_root() {
+    fn every_mode_list_is_at_its_abilitys_root() {
         use crate::objects::card_data::AbilityDef;
         use crate::types::effects::Effect;
 
@@ -1588,7 +1588,7 @@ mod tests {
                     | Effect::ForEach(_, inner)
                     | Effect::Repeat(_, inner) => stack.push(inner),
                     Effect::Triggered(def) => stack.push(&def.effect),
-                    Effect::Atom(..)
+                    Effect::Instruction(..)
                     | Effect::Replacement(_)
                     | Effect::Restriction(_)
                     | Effect::CostModification(_)
@@ -1632,7 +1632,7 @@ mod tests {
     }
 
     /// A client shows each mode by its line of the ability's text, cut as the
-    /// ability is made (`ModalNode::take_words_from`): every modal ability of
+    /// ability is made (`ModeList::take_words_from`): every modal ability of
     /// a registered card or a castable fixture has a line for each mode, its
     /// bullet dropped, so none falls back to its place alone.
     #[test]
@@ -1654,7 +1654,7 @@ mod tests {
         }
         assert!(modal >= 12, "only {modal} modal abilities found");
         let cryptic = crate::cards::printings::cryptic_command();
-        let words = cryptic.abilities[0].effect.modal().map(crate::types::effects::ModalNode::words);
+        let words = cryptic.abilities[0].effect.modal().map(crate::types::effects::ModeList::words);
         let first = words.as_deref().and_then(<[_]>::first).map(|(_, words)| *words);
         assert_eq!(first, Some("Counter target spell."));
     }
@@ -1667,7 +1667,7 @@ mod tests {
     #[test]
     fn every_trigger_names_event_roles_its_arms_have() {
         use crate::objects::card_data::AbilityDef;
-        use crate::types::effects::{Effect, Primitive};
+        use crate::types::effects::{Effect, EffectPrimitive};
         use crate::types::triggers::TriggerDef;
 
         fn check(what: &str, def: &TriggerDef) {
@@ -1688,7 +1688,7 @@ mod tests {
                     check(what, def);
                     walk(what, &def.effect);
                 }
-                Effect::Atom(Primitive::CreateDelayedTrigger(template), _) => {
+                Effect::Instruction(EffectPrimitive::CreateDelayedTrigger(template), _) => {
                     check(&format!("{what}, its delayed trigger"), &template.def);
                     walk(what, &template.def.effect);
                 }
@@ -1700,7 +1700,7 @@ mod tests {
                 | Effect::Remember(inner)
                 | Effect::ForEach(_, inner)
                 | Effect::Repeat(_, inner) => walk(what, inner),
-                Effect::Atom(..)
+                Effect::Instruction(..)
                 | Effect::Replacement(_)
                 | Effect::Restriction(_)
                 | Effect::CostModification(_)
@@ -1794,29 +1794,29 @@ mod instance_references {
     use crate::cards::authoring::Chooser;
     use crate::types::effects::{Effect, EffectRecipient};
 
-    /// Every `EffectRecipient::SameInstanceAs(ix)` a registered card writes names an
+    /// Every `EffectRecipient::SameTargetInstanceAs(ix)` a registered card writes names an
     /// instance of "target" that the same effect declares (CR 115.3).
     ///
     /// **An authoring check, not a rules one.** A card that writes
     /// `Instance(1)` where its effect declares one clause resolves to an error
     /// deep inside `resolve_effect` — at the moment the spell is already on the
     /// stack and paid for. Caught here it is a typo; caught there it is a game
-    /// that cannot finish. The walk is `Effect::instances`' own, so the two
+    /// that cannot finish. The walk is `Effect::target_instances`' own, so the two
     /// cannot disagree about what counts as a declaration.
     #[test]
     fn every_instance_back_reference_names_a_declared_clause() {
         fn check(what: &str, effect: &Effect) {
             // A mode is its own instance scope, and a modal node is all of its
-            // ability (`every_modal_node_is_at_its_abilitys_root`).
+            // ability (`every_mode_list_is_at_its_abilitys_root`).
             if let Some(node) = effect.modal() {
                 for (place, mode) in node.indexed_modes() {
                     check(&format!("{what}, mode {place}"), &mode.effect);
                 }
                 return;
             }
-            let declared = effect.instances().len();
+            let declared = effect.target_instances().len();
             for_each_atom(effect, &mut |_, recipient| {
-                if let EffectRecipient::SameInstanceAs(ix) = recipient {
+                if let EffectRecipient::SameTargetInstanceAs(ix) = recipient {
                     assert!(*ix < declared, "{what} refers to instance {ix} of \"target\" but declares {declared}");
                 }
             });
@@ -1842,11 +1842,11 @@ mod instance_references {
     }
 
     /// Every instruction of `effect`, with its recipient.
-    fn for_each_atom<'a>(effect: &'a Effect, f: &mut impl FnMut(&'a crate::types::effects::Primitive, &'a EffectRecipient)) {
+    fn for_each_atom<'a>(effect: &'a Effect, f: &mut impl FnMut(&'a crate::types::effects::EffectPrimitive, &'a EffectRecipient)) {
         let mut stack = vec![effect];
         while let Some(e) = stack.pop() {
             match e {
-                Effect::Atom(primitive, recipient) => f(primitive, recipient),
+                Effect::Instruction(primitive, recipient) => f(primitive, recipient),
                 Effect::Sequence(subs) => stack.extend(subs.iter()),
                 Effect::Modal(node) => stack.extend(node.modes.iter().map(|mode| &mode.effect)),
                 Effect::Conditional(_, inner)
@@ -1862,47 +1862,47 @@ mod instance_references {
     }
 
     /// The verbs that act on one player: a draw, a discard, a life change.
-    fn acts_on_one_player(primitive: &crate::types::effects::Primitive) -> bool {
-        use crate::types::effects::Primitive;
+    fn acts_on_one_player(primitive: &crate::types::effects::EffectPrimitive) -> bool {
+        use crate::types::effects::EffectPrimitive;
         matches!(
             primitive,
-            Primitive::DrawCards(_)
-                | Primitive::LoseLife(_)
-                | Primitive::Mill(_)
-                | Primitive::PutTopCardsIntoHand(_)
-                | Primitive::Discard(..)
-                | Primitive::Scry(_)
-                | Primitive::GainLife(_)
-                | Primitive::SetLifeTotal(_)
-                | Primitive::LoseGame
-                | Primitive::WinGame
-                | Primitive::ExtraTurn
-                | Primitive::CreateToken(..)
-                | Primitive::GetCounters { .. }
+            EffectPrimitive::DrawCards(_)
+                | EffectPrimitive::LoseLife(_)
+                | EffectPrimitive::Mill(_)
+                | EffectPrimitive::PutTopCardsIntoHand(_)
+                | EffectPrimitive::Discard(..)
+                | EffectPrimitive::Scry(_)
+                | EffectPrimitive::GainLife(_)
+                | EffectPrimitive::SetLifeTotal(_)
+                | EffectPrimitive::LoseGame
+                | EffectPrimitive::WinGame
+                | EffectPrimitive::TakeExtraTurn
+                | EffectPrimitive::CreateTokens(..)
+                | EffectPrimitive::GetCounters { .. }
         )
     }
 
     /// Whether `recipient` can hand a verb, or a choose step, a player.
     fn can_name_a_player(recipient: &EffectRecipient, whole: &Effect) -> bool {
-        use crate::types::effects::SelectionFilter;
+        use crate::types::effects::ObjectOrPlayerFilter;
         match recipient {
-            EffectRecipient::Implicit
+            EffectRecipient::NoneNamed
             | EffectRecipient::Controller
-            | EffectRecipient::TriggeringPlayer
-            | EffectRecipient::Referred
+            | EffectRecipient::TriggerEventPlayer
+            | EffectRecipient::Referenced
             | EffectRecipient::DefendingPlayer(_)
             | EffectRecipient::AttackedBy(_)
             | EffectRecipient::EachOf(_) => true,
             EffectRecipient::TheChosen(kept) | EffectRecipient::ChosenThisWay(kept) => *kept == crate::types::effects::ChoiceKind::Player,
-            EffectRecipient::Target(filter, _) => matches!(filter.without_another(), SelectionFilter::Player(_) | SelectionFilter::Any),
-            EffectRecipient::SameInstanceAs(ix) => whole.instance(*ix).is_some_and(|clause| can_name_a_player(clause, whole)),
+            EffectRecipient::Target(filter, _) => matches!(filter.without_another(), ObjectOrPlayerFilter::Player(_) | ObjectOrPlayerFilter::Any),
+            EffectRecipient::SameTargetInstanceAs(ix) => whole.target_instance(*ix).is_some_and(|clause| can_name_a_player(clause, whole)),
             EffectRecipient::ThisObject
             | EffectRecipient::Choose(..)
-            | EffectRecipient::Triggering(_)
+            | EffectRecipient::TriggerEventObject(_)
             | EffectRecipient::FilteredPermanents(_)
             | EffectRecipient::FilteredObjectsIn(..)
             | EffectRecipient::Host
-            | EffectRecipient::Group(_)
+            | EffectRecipient::AllOf(_)
             | EffectRecipient::ChosenBy(_) => false,
         }
     }
@@ -1982,7 +1982,7 @@ mod instance_references {
     fn chosen_name_problems(effect: &Effect) -> (Vec<String>, usize) {
         use crate::engine::choice_dependencies::{amount_reads, atom_reads, condition_reads, object_set_reads, player_ref_reads, ChoiceDependencies};
         use crate::state::kept_choices::AnswerScope;
-        use crate::types::effects::{AnsweredBy, ChoiceKind, NamedPlayers, PlayerSet, Primitive, TargetCount, ValueChoice, ValueIs};
+        use crate::types::effects::{AnsweredBy, ChoiceKind, NamedPlayers, PlayerSet, EffectPrimitive, TargetCount, ValueChoice, ValueIs};
 
         /// Every read of what a choose step kept, by the name its arm prints
         /// as: the scan below finds a read inside a definition by it, so a
@@ -2068,20 +2068,20 @@ mod instance_references {
             /// `effect`, with `kept` the choices made before it.
             fn step(&mut self, effect: &'a Effect, kept: &mut Vec<Kept>) {
                 match effect {
-                    Effect::Atom(primitive, recipient) => {
+                    Effect::Instruction(primitive, recipient) => {
                         // What the step creates that outlasts it: the whole
                         // instruction, a token's definition, or a copy's
                         // exceptions. Its other words are read as it runs.
                         let outlasting: Option<&dyn std::fmt::Debug> = match primitive {
-                            Primitive::GrantAbility(..)
-                            | Primitive::CreateReplacement(..)
-                            | Primitive::Restrict(..)
-                            | Primitive::CreateDelayedTrigger(_) => Some(primitive),
+                            EffectPrimitive::GrantAbility(..)
+                            | EffectPrimitive::CreateReplacement(..)
+                            | EffectPrimitive::Restrict(..)
+                            | EffectPrimitive::CreateDelayedTrigger(_) => Some(primitive),
                             // The event it waits for; the object it names
                             // beside the one it exiles is read as it runs.
-                            Primitive::ExileUntil { until, .. } => Some(until),
-                            Primitive::CreateToken(token, _) => Some(token),
-                            Primitive::Copy { except, .. } => Some(except),
+                            EffectPrimitive::ExileUntil { until, .. } => Some(until),
+                            EffectPrimitive::CreateTokens(token, _) => Some(token),
+                            EffectPrimitive::Copy { except, .. } => Some(except),
                             _ => None,
                         };
                         if let Some(definition) = outlasting {
@@ -2091,19 +2091,19 @@ mod instance_references {
                         if matches!(recipient, EffectRecipient::Choose(..)) {
                             self.problems.push(format!("{recipient:?} is a question's label: a card chooses with a choose step"));
                         }
-                        if let Primitive::ChooseValue { value, how, excludes_previous_choices, .. } = primitive {
-                            if *recipient != EffectRecipient::Implicit {
+                        if let EffectPrimitive::Choose { value, choosers, excludes_previous_choices, .. } = primitive {
+                            if *recipient != EffectRecipient::NoneNamed {
                                 self.problems.push(format!("a choose step acts on nothing, and is written on {recipient:?}"));
                             }
                             if let ValueChoice::Objects { count, total: Some(total), .. } = value {
                                 if matches!(total.is, ValueIs::Exactly(_)) {
                                     self.problems.push(format!("a pick whose total is exactly a number is not built: {total:?}"));
                                 }
-                                if matches!(count, TargetCount::Divided(_)) || how.answered_by == AnsweredBy::AtRandom {
+                                if matches!(count, TargetCount::Divided(_)) || choosers.answered_by == AnsweredBy::AtRandom {
                                     self.problems.push(format!("a pick under a total is neither divided nor drawn at random: {value:?}"));
                                 }
                             }
-                            match (&how.in_turn_order, &how.answered_by) {
+                            match (&choosers.in_turn_order, &choosers.answered_by) {
                                 (_, AnsweredBy::Player(chooser)) if !can_name_a_player(chooser, self.whole) => {
                                     self.problems.push(format!("{chooser:?} names no player to make the choice"));
                                 }
@@ -2117,7 +2117,7 @@ mod instance_references {
                                 }
                                 _ => {}
                             }
-                            let asked_in_turn_order = how.in_turn_order.is_some();
+                            let asked_in_turn_order = choosers.in_turn_order.is_some();
                             keep(kept, Kept { kind: value.kind(), asked_in_turn_order, excludes_previous_choices: *excludes_previous_choices });
                         }
                     }
@@ -2215,8 +2215,8 @@ mod instance_references {
             objects_with_the_most_votes, the_number_of_answers,
         };
         use crate::types::effects::{
-            AmountExpr, AnsweredBy, ChoiceKind, ChosenHow, ManaOutput, ObjectValue, PickTotal, PlayerGroup, PlayerRef, PlayerSet,
-            PlayersInTurnOrder, Primitive, SelectionFilter, TargetCount, TokenDef, TurnOrderStart, ValueChoice, ValueIs,
+            AmountExpr, AnsweredBy, ChoiceKind, Choosers, ManaOutput, ObjectValue, ChoiceTotalBound, Players, PlayerRef, PlayerSet,
+            PlayersInTurnOrder, EffectPrimitive, ObjectOrPlayerFilter, TargetCount, TokenDefinition, TurnOrderStart, ValueChoice, ValueIs,
         };
         use crate::types::mana::ManaType;
 
@@ -2247,35 +2247,35 @@ mod instance_references {
         let lasting = each(creature()).gains_ability(spell_ability("", you().draw_cards(the_chosen_number()))).until_end_of_turn();
         assert_eq!(problems(Effect::Sequence(vec![you().choose_a_number(0, 3), lasting])).len(), 1, "read by an ability that outlasts it");
         let on_a_recipient =
-            Effect::Atom(Primitive::ChooseValue { value: ValueChoice::Color, how: you().into(), excludes_previous_choices: false, is_secret_choice: false }, you());
+            Effect::Instruction(EffectPrimitive::Choose { value: ValueChoice::Color, choosers: you().into(), excludes_previous_choices: false, is_secret_choice: false }, you());
         assert_eq!(problems(on_a_recipient).len(), 1, "a choose step on a recipient");
-        let on_the_label = destroy(EffectRecipient::Choose(SelectionFilter::Creature, TargetCount::Exactly(1)));
+        let on_the_label = destroy(EffectRecipient::Choose(ObjectOrPlayerFilter::Creature, TargetCount::Exactly(1)));
         assert_eq!(problems(on_the_label).len(), 1, "a verb on the question's label");
 
         // Players in turn order: each player of a group answers for themselves, or one
         // player answers for each, from a player the card names or the
         // active player.
-        let chooses_a_color = |how: ChosenHow| {
-            let step = Primitive::ChooseValue { value: ValueChoice::Color, how, excludes_previous_choices: false, is_secret_choice: false };
-            Effect::Atom(step, EffectRecipient::Implicit)
+        let chooses_a_color = |choosers: Choosers| {
+            let step = EffectPrimitive::Choose { value: ValueChoice::Color, choosers, excludes_previous_choices: false, is_secret_choice: false };
+            Effect::Instruction(step, EffectRecipient::NoneNamed)
         };
         let players_in_turn_order = |players: PlayerSet| {
-            Some(PlayersInTurnOrder { players: PlayerGroup::set(players), starting_with: TurnOrderStart::ActivePlayer, is_a_vote: false })
+            Some(PlayersInTurnOrder { players: Players::set(players), starting_with: TurnOrderStart::ActivePlayer, is_a_vote: false })
         };
         assert!(problems(each_player().choose_a_color()).is_empty(), "each player chooses");
-        let no_players = ChosenHow { in_turn_order: None, answered_by: AnsweredBy::EachPlayerForThemselves };
+        let no_players = Choosers { in_turn_order: None, answered_by: AnsweredBy::EachPlayerForThemselves };
         assert_eq!(problems(chooses_a_color(no_players)).len(), 1, "each for themselves, and no players asked");
         assert!(problems(chooses_a_color(you_answering_for_each_player())).is_empty(), "one player answering for each");
         assert!(problems(chooses_a_color(each_player_starting_with(you()).into())).is_empty(), "each player, starting with you");
-        let at_random_for_each = ChosenHow { in_turn_order: players_in_turn_order(PlayerSet::Everyone), answered_by: AnsweredBy::AtRandom };
-        let chooses_a_player = Primitive::ChooseValue {
+        let at_random_for_each = Choosers { in_turn_order: players_in_turn_order(PlayerSet::Everyone), answered_by: AnsweredBy::AtRandom };
+        let chooses_a_player = EffectPrimitive::Choose {
             value: ValueChoice::Player { among: PlayerSet::Everyone },
-            how: at_random_for_each,
+            choosers: at_random_for_each,
             excludes_previous_choices: false,
             is_secret_choice: false,
         };
-        assert!(problems(Effect::Atom(chooses_a_player, EffectRecipient::Implicit)).is_empty(), "a player drawn at random for each player");
-        let nobody = ChosenHow { in_turn_order: players_in_turn_order(PlayerSet::Nobody), answered_by: AnsweredBy::EachPlayerForThemselves };
+        assert!(problems(Effect::Instruction(chooses_a_player, EffectRecipient::NoneNamed)).is_empty(), "a player drawn at random for each player");
+        let nobody = Choosers { in_turn_order: players_in_turn_order(PlayerSet::Nobody), answered_by: AnsweredBy::EachPlayerForThemselves };
         assert_eq!(problems(chooses_a_color(nobody)).len(), 1, "players in turn order from nobody");
 
         // A vote keeps its answers as any step asking in turn order does.
@@ -2294,16 +2294,16 @@ mod instance_references {
 
         // "With total power 4 or less": the engine decides whether any pick
         // is inside an "or less" or an "or greater", and no other.
-        let under_a_total = |count: TargetCount, is: ValueIs, how: ChosenHow| {
-            let total = Some(PickTotal { of: ObjectValue::Power, is });
-            let value = ValueChoice::Objects { among: SelectionFilter::Creature, count, total };
-            Effect::Atom(Primitive::ChooseValue { value, how, excludes_previous_choices: false, is_secret_choice: false }, EffectRecipient::Implicit)
+        let under_a_total = |count: TargetCount, is: ValueIs, choosers: Choosers| {
+            let total = Some(ChoiceTotalBound { value: ObjectValue::Power, is });
+            let value = ValueChoice::Objects { among: ObjectOrPlayerFilter::Creature, count, total };
+            Effect::Instruction(EffectPrimitive::Choose { value, choosers, excludes_previous_choices: false, is_secret_choice: false }, EffectRecipient::NoneNamed)
         };
         let four = || AmountExpr::Fixed(4);
         assert!(problems(under_a_total(TargetCount::AnyNumber, ValueIs::AtMost(four()), you().into())).is_empty(), "or less");
         assert_eq!(problems(under_a_total(TargetCount::AnyNumber, ValueIs::Exactly(four()), you().into())).len(), 1, "exactly a number");
         assert_eq!(
-            problems(under_a_total(TargetCount::AnyNumber, ValueIs::AtMost(four()), ChosenHow::at_random())).len(),
+            problems(under_a_total(TargetCount::AnyNumber, ValueIs::AtMost(four()), Choosers::at_random())).len(),
             1,
             "drawn at random under a total"
         );
@@ -2344,14 +2344,14 @@ mod instance_references {
         // outlasts the step that makes it.
         let that_much_red = add_mana(ManaOutput { mana: vec![(ManaType::Red, the_chosen_number())], special: vec![] });
         assert_eq!(problems(that_much_red).len(), 1, "mana of a number never kept");
-        let mut token = TokenDef::creature(1, 1, &[], &[]);
+        let mut token = TokenDefinition::creature(1, 1, &[], &[]);
         token.abilities.push(spell_ability("", that_many()));
         assert_eq!(
             problems(Effect::Sequence(vec![you().choose_a_number(0, 3), you().create_tokens(1, token)])).len(),
             1,
             "read by a token's ability"
         );
-        let that_many_tokens = you().create_tokens(the_chosen_number(), TokenDef::creature(1, 1, &[], &[]));
+        let that_many_tokens = you().create_tokens(the_chosen_number(), TokenDefinition::creature(1, 1, &[], &[]));
         assert!(problems(Effect::Sequence(vec![you().choose_a_number(0, 3), that_many_tokens])).is_empty(), "that many tokens");
         // "Chosen this way" inside what outlasts the resolution is seen as
         // "the chosen" is: each read's printed name is scanned for.
@@ -2400,7 +2400,7 @@ mod instance_references {
     /// regenerated this turn" is the lasting restriction and no mark.
     #[test]
     fn a_card_that_prints_cant_be_regenerated_marks_a_destroy() {
-        use crate::types::effects::Primitive;
+        use crate::types::effects::EffectPrimitive;
         let pool = CardRegistry::fixture_pool();
         let mut names: Vec<String> = pool.cards.keys().cloned().collect();
         names.sort();
@@ -2411,7 +2411,7 @@ mod instance_references {
             let mut marked = false;
             for ability in card.abilities.iter() {
                 for_each_atom(&ability.effect, &mut |primitive, _| {
-                    marked |= matches!(primitive, Primitive::Destroy { cant_be_regenerated: true });
+                    marked |= matches!(primitive, EffectPrimitive::Destroy { cant_be_regenerated: true });
                 });
             }
             assert_eq!(prints, marked, "{name}: its text and its destroy disagree on \"can't be regenerated\"");
@@ -2438,7 +2438,7 @@ mod instance_references {
     /// each row's count being its target's share.
     #[test]
     fn every_divided_atom_prints_what_its_clause_divides() {
-        use crate::types::effects::{AmountExpr, ChoiceKind, Primitive, TargetCount, ValueChoice};
+        use crate::types::effects::{AmountExpr, ChoiceKind, EffectPrimitive, TargetCount, ValueChoice};
         let pool = CardRegistry::fixture_pool();
         let mut names: Vec<String> = pool.cards.keys().cloned().collect();
         names.sort();
@@ -2449,7 +2449,7 @@ mod instance_references {
                 // it keeps the objects and their shares under.
                 let mut kept_divisions: Vec<(ChoiceKind, &AmountExpr)> = Vec::new();
                 for_each_atom(&ability.effect, &mut |primitive, _| {
-                    if let Primitive::ChooseValue { value: value @ ValueChoice::Objects { count: TargetCount::Divided(clause), .. }, .. } = primitive {
+                    if let EffectPrimitive::Choose { value: value @ ValueChoice::Objects { count: TargetCount::Divided(clause), .. }, .. } = primitive {
                         kept_divisions.push((value.kind(), &clause.total));
                     }
                 });
@@ -2463,10 +2463,10 @@ mod instance_references {
                         _ => return,
                     };
                     match primitive {
-                        Primitive::DealDamage { amount, .. } | Primitive::AddCounters { amount, .. } => {
+                        EffectPrimitive::DealDamage { amount, .. } | EffectPrimitive::AddCounters { amount, .. } => {
                             assert_eq!(amount, total, "{name} prints one amount and divides another");
                         }
-                        Primitive::CreateReplacement(..) => {}
+                        EffectPrimitive::CreateReplacement(..) => {}
                         // A verb that reads no share acts alike on each
                         // object a choose step divided among.
                         _ if kept => return,
@@ -2489,19 +2489,19 @@ mod instance_references {
     /// `every_instance_back_reference_names_a_declared_clause` passes it:
     /// this one reads the shape the chain leaves, a
     /// declaring change and then a change of the same duration on
-    /// `SameInstanceAs`, and asks that the reference is to the instance the
+    /// `SameTargetInstanceAs`, and asks that the reference is to the instance the
     /// change before it declared.
     #[test]
     fn a_chained_change_refers_to_the_target_its_first_change_declared() {
         fn check(what: &str, whole: &Effect, effect: &Effect, chains: &mut usize) {
             let declared_at = |recipient: &EffectRecipient| {
-                (0..).map_while(|ix| whole.instance(ix).map(|r| (ix, r))).find(|(_, r)| std::ptr::eq(*r, recipient)).map(|(ix, _)| ix)
+                (0..).map_while(|ix| whole.target_instance(ix).map(|r| (ix, r))).find(|(_, r)| std::ptr::eq(*r, recipient)).map(|(ix, _)| ix)
             };
             match effect {
                 Effect::Sequence(subs) => {
                     for pair in subs.windows(2) {
 
-                        if let [Effect::Atom(first, recipient), Effect::Atom(second, EffectRecipient::SameInstanceAs(ix))] = pair
+                        if let [Effect::Instruction(first, recipient), Effect::Instruction(second, EffectRecipient::SameTargetInstanceAs(ix))] = pair
                             && let Some(own) = declared_at(recipient)
                             && continuous_effect_duration(first).is_some()
                             && continuous_effect_duration(first) == continuous_effect_duration(second)
@@ -2542,32 +2542,32 @@ mod instance_references {
 
     /// How long the continuous change a primitive makes lasts; `None` for a
     /// primitive that makes none.
-    fn continuous_effect_duration(primitive: &crate::types::effects::Primitive) -> Option<crate::types::effects::Duration> {
-        use crate::types::effects::Primitive;
+    fn continuous_effect_duration(primitive: &crate::types::effects::EffectPrimitive) -> Option<crate::types::effects::Duration> {
+        use crate::types::effects::EffectPrimitive;
         match primitive {
-            Primitive::SetPowerToughness(_, _, d)
-            | Primitive::ModifyPowerToughness(_, _, d)
-            | Primitive::SwitchPowerToughness(d)
-            | Primitive::GrantKeywordFlag(_, d)
-            | Primitive::RemoveKeywordFlag(_, d)
-            | Primitive::GrantAbility(_, d)
-            | Primitive::LoseAbility(_, d)
-            | Primitive::LoseAllAbilities(d)
-            | Primitive::ChangeColor(_, d)
-            | Primitive::ChangeType(_, d)
-            | Primitive::GainControl { duration: d, .. }
-            | Primitive::Copy { duration: d, .. }
-            | Primitive::Restrict(_, d)
-            | Primitive::CreateReplacement(_, d, _) => Some(*d),
+            EffectPrimitive::SetPowerToughness(_, _, d)
+            | EffectPrimitive::ModifyPowerToughness(_, _, d)
+            | EffectPrimitive::SwitchPowerToughness(d)
+            | EffectPrimitive::GrantFlagKeyword(_, d)
+            | EffectPrimitive::LoseFlagKeyword(_, d)
+            | EffectPrimitive::GrantAbility(_, d)
+            | EffectPrimitive::LoseAbility(_, d)
+            | EffectPrimitive::LoseAllAbilities(d)
+            | EffectPrimitive::ChangeColor(_, d)
+            | EffectPrimitive::ChangeType(_, d)
+            | EffectPrimitive::GainControl { duration: d, .. }
+            | EffectPrimitive::Copy { duration: d, .. }
+            | EffectPrimitive::Restrict(_, d)
+            | EffectPrimitive::CreateReplacement(_, d, _) => Some(*d),
             _ => None,
         }
     }
 
     /// For every registered card, the stored lists of instances of "target"
-    /// (CR 115.3) — `AbilityDef::instances` on each def, `CardData::spell_instances`
-    /// on the card — equal what `Effect::instances` derives from the effect tree.
+    /// (CR 115.3) — `AbilityDef::target_instances` on each def, `CardData::spell_instances`
+    /// on the card — equal what `Effect::target_instances` derives from the effect tree.
     ///
-    /// **The gate on a derived field.** `AbilityDef::instances` and
+    /// **The gate on a derived field.** `AbilityDef::target_instances` and
     /// `CardData::spell_instances` are written once by `CardDataBuilder::build`
     /// and read on every castability check; a def that reached a card by some
     /// route the builder does not walk would carry an empty list and announce
@@ -2580,12 +2580,12 @@ mod instance_references {
 
         fn check(what: &str, def: &crate::objects::card_data::AbilityDef) {
             assert_eq!(
-                def.instances(),
-                def.effect.instances(),
+                def.target_instances(),
+                def.effect.target_instances(),
                 "{what}: the stored instance list is not the walk's"
             );
             for (place, mode) in def.effect.modal().into_iter().flat_map(|node| node.indexed_modes()) {
-                assert_eq!(mode.instances, mode.effect.instances(), "{what}, mode {place}: the stored instance list is not the walk's");
+                assert_eq!(mode.target_instances, mode.effect.target_instances(), "{what}, mode {place}: the stored instance list is not the walk's");
             }
         }
 
@@ -2613,7 +2613,7 @@ mod instance_references {
                     vec![EffectRecipient::Target(filter.clone(), TargetCount::Exactly(1))]
                 }
                 None => crate::objects::card_data::spell_effect(&card.abilities)
-                    .map(|effect| effect.instances())
+                    .map(|effect| effect.target_instances())
                     .unwrap_or_default(),
             };
             assert_eq!(

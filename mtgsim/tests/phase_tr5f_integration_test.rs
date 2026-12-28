@@ -30,12 +30,12 @@ use mtgsim::types::history::ObjectFact;
 use mtgsim::types::colors::Color;
 use mtgsim::oracle::characteristics::get_effective_controller;
 use mtgsim::types::effects::{
-    AmountExpr, Antecedent, Condition, CounterType, Duration, Effect, EffectRecipient, EntersAttacking, ObjectFilter, PlayerFact,
-    PlayerRef, PlayerSet, Primitive, TypeChange,
-    ReturnUnder, SelectionFilter, TargetCount, TokenDef,
+    AmountExpr, ObjectAntecedent, Condition, CounterKind, Duration, Effect, EffectRecipient, EntersAttacking, ObjectFilter, PlayerFact,
+    PlayerRef, PlayerSet, EffectPrimitive, TypeChange,
+    ReturnUnder, ObjectOrPlayerFilter, TargetCount, TokenDefinition,
 };
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
-use mtgsim::types::keywords::KeywordFlag;
+use mtgsim::types::keywords::FlagKeyword;
 use mtgsim::types::triggers::{DefenderFilter, TriggerEvent, TriggerSubject};
 use mtgsim::types::zones::Zone;
 use mtgsim::decision::question::{Question, DecisionOption};
@@ -46,16 +46,16 @@ use mtgsim::words::display::{format_event_log, format_record, log_lines};
 // Helpers
 // ---------------------------------------------------------------------------
 
-/// "[Primitive] target creature".
-fn at_target_creature(primitive: Primitive) -> Effect {
-    Effect::Atom(primitive, EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)))
+/// "[EffectPrimitive] target creature".
+fn at_target_creature(primitive: EffectPrimitive) -> Effect {
+    Effect::Instruction(primitive, EffectRecipient::Target(ObjectOrPlayerFilter::Creature, TargetCount::Exactly(1)))
 }
 
 /// A regeneration shield on `creature`, then its destruction, which the
 /// shield replaces (CR 701.19a).
 fn regenerate(game: &mut GameState, player: PlayerId, creature: ObjectId) {
-    resolve_for_then_place_triggers(game, player, &at_target_creature(Primitive::Regenerate), vec![ObjectOrPlayerId::Object(creature)], &test_dp());
-    resolve_for_then_place_triggers(game, player, &at_target_creature(Primitive::Destroy { cant_be_regenerated: false }), vec![ObjectOrPlayerId::Object(creature)], &test_dp());
+    resolve_for_then_place_triggers(game, player, &at_target_creature(EffectPrimitive::Regenerate), vec![ObjectOrPlayerId::Object(creature)], &test_dp());
+    resolve_for_then_place_triggers(game, player, &at_target_creature(EffectPrimitive::Destroy { cant_be_regenerated: false }), vec![ObjectOrPlayerId::Object(creature)], &test_dp());
 }
 
 /// Every `RemovedFromCombat` record, in order.
@@ -88,7 +88,7 @@ fn on_its_attack(name: &str, effect: Effect) -> Arc<CardData> {
         .card_type(CardType::Creature)
         .color(Color::Red)
         .power_toughness(2, 2)
-        .keyword_flag(KeywordFlag::Haste)
+        .flag_keyword(FlagKeyword::Haste)
         .ability(triggered_ability("", whenever(attacks(TriggerSubject::ThisObject), effect)))
         .build()
 }
@@ -106,7 +106,7 @@ fn an_effect_announces_what_it_removed_from_combat() {
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     declare_attackers(&mut game, &[(bears, 1)]);
 
-    resolve_for_then_place_triggers(&mut game, 1, &at_target_creature(Primitive::RemoveFromCombat), vec![ObjectOrPlayerId::Object(bears)], &test_dp());
+    resolve_for_then_place_triggers(&mut game, 1, &at_target_creature(EffectPrimitive::RemoveFromCombat), vec![ObjectOrPlayerId::Object(bears)], &test_dp());
     assert!(game.battlefield[&bears].attacking.is_none());
     assert_eq!(removals(&game), vec![vec![attacking(&game, bears, 1)]]);
     let line = format!("RemovedFromCombat: [Grizzly Bears ({bears}) attacking P1]");
@@ -188,7 +188,7 @@ fn leaving_the_battlefield_removes_it_with_no_removal_record() {
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     declare_attackers(&mut game, &[(bears, 1)]);
 
-    resolve_for_then_place_triggers(&mut game, 1, &at_target_creature(Primitive::ReturnToHand), vec![ObjectOrPlayerId::Object(bears)], &test_dp());
+    resolve_for_then_place_triggers(&mut game, 1, &at_target_creature(EffectPrimitive::ReturnToHand), vec![ObjectOrPlayerId::Object(bears)], &test_dp());
     assert_eq!(game.objects[&bears].zone, Zone::Hand);
     assert!(removals(&game).is_empty());
     let records = game.recorded_events();
@@ -212,7 +212,7 @@ fn leaving_the_battlefield_removes_it_with_no_removal_record() {
 fn warcaller() -> Arc<CardData> {
     on_its_attack(
         "Fixture Warcaller",
-        Effect::Atom(Primitive::LoseLife(AmountExpr::Fixed(1)), EffectRecipient::DefendingPlayer(Antecedent::ThisObject)),
+        Effect::Instruction(EffectPrimitive::LoseLife(AmountExpr::Fixed(1)), EffectRecipient::DefendingPlayer(ObjectAntecedent::ThisObject)),
     )
 }
 
@@ -240,7 +240,7 @@ fn warcaller_leaves_combat(leave: impl Fn(&mut GameState, ObjectId)) -> [i64; 3]
 fn defending_player_after_a_removal_is_the_player_it_was_attacking() {
     let stolen = warcaller_leaves_combat(|game, warcaller| steal_then_place_triggers(game, 2, warcaller));
     let removed = warcaller_leaves_combat(|game, warcaller| {
-        resolve_for_then_place_triggers(game, 1, &at_target_creature(Primitive::RemoveFromCombat), vec![ObjectOrPlayerId::Object(warcaller)], &test_dp())
+        resolve_for_then_place_triggers(game, 1, &at_target_creature(EffectPrimitive::RemoveFromCombat), vec![ObjectOrPlayerId::Object(warcaller)], &test_dp())
     });
     let regenerated = warcaller_leaves_combat(|game, warcaller| regenerate(game, 0, warcaller));
     assert_eq!([stolen, removed, regenerated], [[0, 0, 1]; 3]);
@@ -253,7 +253,7 @@ fn defending_player_after_a_removal_is_the_player_it_was_attacking() {
 fn a_creature_stolen_then_killed_still_names_its_former_defender() {
     let lost = warcaller_leaves_combat(|game, warcaller| {
         steal_then_place_triggers(game, 2, warcaller);
-        resolve_for_then_place_triggers(game, 1, &at_target_creature(Primitive::Destroy { cant_be_regenerated: false }), vec![ObjectOrPlayerId::Object(warcaller)], &test_dp());
+        resolve_for_then_place_triggers(game, 1, &at_target_creature(EffectPrimitive::Destroy { cant_be_regenerated: false }), vec![ObjectOrPlayerId::Object(warcaller)], &test_dp());
         assert_eq!(game.objects[&warcaller].zone, Zone::Graveyard);
     });
     assert_eq!(lost, [0, 0, 1]);
@@ -264,8 +264,8 @@ fn a_creature_stolen_then_killed_still_names_its_former_defender() {
 // ---------------------------------------------------------------------------
 
 fn destroy_target_enchantment() -> Effect {
-    let enchantment = SelectionFilter::Permanent(ObjectFilter::ByType(CardType::Enchantment));
-    Effect::Atom(Primitive::Destroy { cant_be_regenerated: false }, EffectRecipient::Target(enchantment, TargetCount::Exactly(1)))
+    let enchantment = ObjectOrPlayerFilter::Permanent(ObjectFilter::ByType(CardType::Enchantment));
+    Effect::Instruction(EffectPrimitive::Destroy { cant_be_regenerated: false }, EffectRecipient::Target(enchantment, TargetCount::Exactly(1)))
 }
 
 /// The first record in `window` that `is`, and the batch it was performed in.
@@ -362,13 +362,13 @@ fn a_change_of_control_a_batch_causes_is_announced_in_its_window() {
         replaced_event: None,
         trigger: None,
     };
-    let take = at_target_creature(Primitive::GainControl { to: PlayerRef::You, duration: Duration::WhileSourceOnBattlefield });
+    let take = at_target_creature(EffectPrimitive::GainControl { new_controller: PlayerRef::You, duration: Duration::WhileThisObjectOnBattlefield });
     game.resolve_effect(&take, &ctx, &test_dp()).unwrap();
     game.perform_sba_and_triggers(&test_dp()).unwrap();
     assert_eq!(get_effective_controller(&game, bears), Some(0));
     let before = game.recorded_events().len();
 
-    resolve_for_then_place_triggers(&mut game, 1, &at_target_creature(Primitive::Destroy { cant_be_regenerated: false }), vec![ObjectOrPlayerId::Object(sower)], &test_dp());
+    resolve_for_then_place_triggers(&mut game, 1, &at_target_creature(EffectPrimitive::Destroy { cant_be_regenerated: false }), vec![ObjectOrPlayerId::Object(sower)], &test_dp());
     assert_eq!(get_effective_controller(&game, bears), Some(1));
     let records = game.recorded_events();
     let window = records.records_from(before);
@@ -386,13 +386,13 @@ fn attack_of(game: &GameState, id: ObjectId) -> Option<AttackTarget> {
 }
 
 /// A 1/1 created tapped and attacking as `entering` says.
-fn a_human(entering: EntersAttacking) -> TokenDef {
-    TokenDef { enters_attacking: Some(entering), ..TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Human]).tapped_and_attacking() }
+fn a_human(entering: EntersAttacking) -> TokenDefinition {
+    TokenDefinition { enters_attacking: Some(entering), ..TokenDefinition::creature(1, 1, &[Color::Red], &[CreatureType::Human]).tapped_and_attacking() }
 }
 
 /// `n` of `def` created by `player`'s effect, its prompts answered by `dp`.
-fn create(game: &mut GameState, player: PlayerId, def: TokenDef, n: u64, dp: &dyn DecisionProvider) {
-    let effect = Effect::Atom(Primitive::CreateToken(def, AmountExpr::Fixed(n)), EffectRecipient::Controller);
+fn create(game: &mut GameState, player: PlayerId, def: TokenDefinition, n: u64, dp: &dyn DecisionProvider) {
+    let effect = Effect::Instruction(EffectPrimitive::CreateTokens(def, AmountExpr::Fixed(n)), EffectRecipient::Controller);
     let source = put_in_graveyard(game, act_of_treason(), player);
     let ctx = ResolutionContext::untargeted(source, player, GeneratedBy::Spell);
     game.resolve_effect(&effect, &ctx, dp).unwrap();
@@ -415,15 +415,15 @@ fn a_card_from_hand_tapped_and_attacking(game: &mut GameState, player: PlayerId)
         .power_toughness(1, 1)
         .build();
     let card = put_in_hand(game, soldier, player);
-    let puts = Effect::Atom(
-        Primitive::ReturnToBattlefield {
+    let puts = Effect::Instruction(
+        EffectPrimitive::ReturnToBattlefield {
             under: ReturnUnder::Owner,
             counters: Vec::new(),
             tapped: true,
             attacking: Some(EntersAttacking::Chosen),
         },
         // The card from the hand, staged as the instance the resolution reads.
-        EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
+        EffectRecipient::Target(ObjectOrPlayerFilter::Creature, TargetCount::Exactly(1)),
     );
     resolve_for_then_place_triggers(game, player, &puts, vec![ObjectOrPlayerId::Object(card)], &test_dp());
     assert_eq!(game.objects[&card].zone, Zone::Battlefield);
@@ -537,7 +537,7 @@ fn each_token_chooses_what_it_attacks_at_four_seats() {
 fn a_noncreature_token_enters_and_does_not_attack() {
     let mut game = game_with_stocked_libraries(2);
     jump_to_combat_step(&mut game, StepType::DeclareAttackers);
-    let artifact = TokenDef {
+    let artifact = TokenDefinition {
         types: vec![CardType::Artifact],
         subtypes: Vec::new(),
         power: None,
@@ -576,8 +576,8 @@ fn a_token_whose_player_has_left_the_game_does_not_attack() {
     game.perform_sba_and_triggers(&test_dp()).unwrap();
     assert!(!game.in_game(3));
 
-    let effect = Effect::Atom(
-        Primitive::CreateToken(a_human(EntersAttacking::SameAs(Antecedent::ThisObject)), AmountExpr::Fixed(1)),
+    let effect = Effect::Instruction(
+        EffectPrimitive::CreateTokens(a_human(EntersAttacking::SameAs(ObjectAntecedent::ThisObject)), AmountExpr::Fixed(1)),
         EffectRecipient::Controller,
     );
     let ctx = ResolutionContext {
@@ -637,14 +637,14 @@ fn a_creature_put_onto_the_battlefield_attacking_makes_combat_happen() {
 #[test]
 fn a_token_attacking_that_player_attacks_the_player_named() {
     let defending = EntersAttacking::Player {
-        player: EffectRecipient::DefendingPlayer(Antecedent::ThisObject),
+        player: EffectRecipient::DefendingPlayer(ObjectAntecedent::ThisObject),
         among: DefenderFilter::Player(None),
     };
-    let same = EntersAttacking::SameAs(Antecedent::ThisObject);
+    let same = EntersAttacking::SameAs(ObjectAntecedent::ThisObject);
     for entering in [defending, same] {
         let mut game = game_with_stocked_libraries(4);
         let effect =
-            Effect::Atom(Primitive::CreateToken(a_human(entering.clone()), AmountExpr::Fixed(1)), EffectRecipient::Controller);
+            Effect::Instruction(EffectPrimitive::CreateTokens(a_human(entering.clone()), AmountExpr::Fixed(1)), EffectRecipient::Controller);
         let leader = put_on_battlefield(&mut game, on_its_attack("Fixture Vanguard", effect), 0);
         declare_attackers(&mut game, &[(leader, 2)]);
         resolve_all(&mut game, &test_dp());
@@ -698,9 +698,9 @@ fn a_card_returned_tapped_and_attacking_is_tapped_and_attacking() {
     let mut game = game_with_stocked_libraries(2);
     let bears = put_in_graveyard(&mut game, grizzly_bears(), 0);
     jump_to_combat_step(&mut game, StepType::DeclareAttackers);
-    let returns = Effect::Atom(
-        Primitive::ReturnToBattlefield { under: ReturnUnder::Owner, counters: Vec::new(), tapped: true, attacking: Some(EntersAttacking::Chosen) },
-        EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
+    let returns = Effect::Instruction(
+        EffectPrimitive::ReturnToBattlefield { under: ReturnUnder::Owner, counters: Vec::new(), tapped: true, attacking: Some(EntersAttacking::Chosen) },
+        EffectRecipient::Target(ObjectOrPlayerFilter::Creature, TargetCount::Exactly(1)),
     );
     resolve_for_then_place_triggers(&mut game, 0, &returns, vec![ObjectOrPlayerId::Object(bears)], &test_dp());
     assert_eq!(attack_of(&game, bears), Some(AttackTarget::Player(1)));
@@ -718,9 +718,9 @@ fn a_card_returned_tapped_and_attacking_is_tapped_and_attacking() {
 fn an_attack_trigger_beside_it_cannot_target_the_tokens() {
     for order in [0, 1] {
         let mut game = game_with_stocked_libraries(2);
-        let counter_on_target = Effect::Atom(
-            Primitive::AddCounters { counter: CounterType::PlusOnePlusOne, amount: AmountExpr::Fixed(1), by: PlayerRef::You },
-            EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
+        let counter_on_target = Effect::Instruction(
+            EffectPrimitive::AddCounters { kind: CounterKind::PlusOnePlusOne, amount: AmountExpr::Fixed(1), put_by: PlayerRef::You },
+            EffectRecipient::Target(ObjectOrPlayerFilter::Creature, TargetCount::Exactly(1)),
         );
         let captain = put_on_battlefield(&mut game, on_its_attack("Fixture Captain", counter_on_target), 0);
         let garrison = put_on_battlefield(&mut game, hanweir_garrison(), 0);
@@ -728,7 +728,7 @@ fn an_attack_trigger_beside_it_cannot_target_the_tokens() {
         resolve_all(&mut game, &RecordingDecisionProvider::picking(order));
         let humans = tokens(&game);
         assert_eq!(humans.len(), 2);
-        let counters = |id| game.battlefield[&id].counter_count(CounterType::PlusOnePlusOne);
+        let counters = |id| game.battlefield[&id].counter_count(CounterKind::PlusOnePlusOne);
         assert!(humans.iter().all(|&human| counters(human) == 0), "order {order}");
         assert_eq!(counters(captain) + counters(garrison), 1);
     }
@@ -887,18 +887,18 @@ fn relentless_assault_on_an_opponents_turn_is_that_players_combat() {
 // ---------------------------------------------------------------------------
 
 /// A 1/1 creature with "as long as [condition], [effect on itself]".
-fn while_it(name: &str, condition: Condition, effect: Primitive) -> Arc<CardData> {
+fn while_it(name: &str, condition: Condition, effect: EffectPrimitive) -> Arc<CardData> {
     CardDataBuilder::new(name)
         .card_type(CardType::Creature)
         .color(Color::Green)
         .power_toughness(1, 1)
-        .ability(textless_static(Effect::Conditional(condition, Box::new(Effect::Atom(effect, EffectRecipient::ThisObject)))))
+        .ability(textless_static(Effect::Conditional(condition, Box::new(Effect::Instruction(effect, EffectRecipient::ThisObject)))))
         .build()
 }
 
 /// +1/+1 while the static's condition holds.
-fn plus_one() -> Primitive {
-    Primitive::ModifyPowerToughness(AmountExpr::Fixed(1), AmountExpr::Fixed(1), Duration::WhileSourceOnBattlefield)
+fn plus_one() -> EffectPrimitive {
+    EffectPrimitive::ModifyPowerToughness(AmountExpr::Fixed(1), AmountExpr::Fixed(1), Duration::WhileThisObjectOnBattlefield)
 }
 
 fn power(game: &GameState, id: ObjectId) -> Option<i32> {
@@ -941,7 +941,7 @@ fn a_life_change_no_static_reads_keeps_every_frame() {
 #[test]
 fn a_static_reading_its_tapped_status_answers_anew_as_it_taps() {
     let mut game = game_with_stocked_libraries(2);
-    let creature = put_on_battlefield(&mut game, while_it("Fixture Bowed Head", Condition::SourceTapped, plus_one()), 0);
+    let creature = put_on_battlefield(&mut game, while_it("Fixture Bowed Head", Condition::ThisObjectTapped, plus_one()), 0);
     assert_eq!(power(&game, creature), Some(1));
     game.execute_action(GameAction::Tap { object: creature }, &test_ctx()).unwrap();
     assert_eq!(power(&game, creature), Some(2));
@@ -953,7 +953,7 @@ fn a_static_reading_its_tapped_status_answers_anew_as_it_taps() {
 fn a_static_reading_its_defending_player_answers_anew_as_it_attacks() {
     let mut game = game_with_stocked_libraries(2);
     let condition = Condition::DefendingPlayer {
-        of: Antecedent::ThisObject,
+        attacker: ObjectAntecedent::ThisObject,
         fact: PlayerFact::ControlsPermanent(ObjectFilter::All),
     };
     let creature = put_on_battlefield(&mut game, while_it("Fixture Raider", condition, plus_one()), 0);
@@ -971,8 +971,8 @@ fn a_static_naming_what_attacked_this_turn_answers_anew_as_it_attacks() {
     let attacked = ObjectFilter::And(Box::new(ObjectFilter::ByType(CardType::Creature)), Box::new(ObjectFilter::ThisTurn(ObjectFact::Attacked)));
     let banner = CardDataBuilder::new("Fixture War Banner")
         .card_type(CardType::Enchantment)
-        .ability(textless_static(Effect::Atom(
-            Primitive::ModifyPowerToughness(AmountExpr::Fixed(1), AmountExpr::Fixed(0), Duration::WhileSourceOnBattlefield),
+        .ability(textless_static(Effect::Instruction(
+            EffectPrimitive::ModifyPowerToughness(AmountExpr::Fixed(1), AmountExpr::Fixed(0), Duration::WhileThisObjectOnBattlefield),
             EffectRecipient::FilteredPermanents(attacked),
         )))
         .build();
@@ -989,9 +989,9 @@ fn a_static_naming_what_attacked_this_turn_answers_anew_as_it_attacks() {
 #[test]
 fn a_life_loss_that_ends_an_attackers_creature_type_removes_it_from_combat() {
     let mut game = game_with_stocked_libraries(2);
-    let not_a_creature = Primitive::ChangeType(
+    let not_a_creature = EffectPrimitive::ChangeType(
         TypeChange { remove_types: vec![CardType::Creature], ..TypeChange::NONE },
-        Duration::WhileSourceOnBattlefield,
+        Duration::WhileThisObjectOnBattlefield,
     );
     let creature = put_on_battlefield(&mut game, while_it("Fixture Fading Spirit", at_most_ten_life(), not_a_creature), 0);
     declare_attackers(&mut game, &[(creature, 1)]);

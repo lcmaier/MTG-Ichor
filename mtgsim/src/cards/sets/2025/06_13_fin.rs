@@ -6,7 +6,7 @@ use crate::cards::authoring::{creatures_you_control, put_counters, spell_ability
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::CardType;
 use crate::types::colors::Color;
-use crate::types::effects::{CounterType, Effect, EffectRecipient, SelectionFilter, TargetCount};
+use crate::types::effects::{CounterKind, Effect, EffectRecipient, ObjectOrPlayerFilter, TargetCount};
 use crate::types::mana::{ManaCost, ManaType};
 
 /// Combat Tutorial — {2}{U}
@@ -28,7 +28,7 @@ use crate::types::mana::{ManaCost, ManaType};
 /// and `a_draw_goes_to_its_target_player`.
 pub fn combat_tutorial() -> Arc<CardData> {
     let text = "Target player draws two cards. Put a +1/+1 counter on up to one target creature you control.";
-    let up_to_one_creature_you_control = EffectRecipient::Target(SelectionFilter::Permanent(creatures_you_control()), TargetCount::UpTo(1));
+    let up_to_one_creature_you_control = EffectRecipient::Target(ObjectOrPlayerFilter::Permanent(creatures_you_control()), TargetCount::UpTo(1));
     CardDataBuilder::new("Combat Tutorial")
         .mana_cost(ManaCost::build(&[ManaType::Blue], 2))
         .color(Color::Blue)
@@ -38,7 +38,7 @@ pub fn combat_tutorial() -> Arc<CardData> {
             text,
             Effect::Sequence(vec![
                 target_player().draw_cards(2),
-                put_counters(up_to_one_creature_you_control, CounterType::PlusOnePlusOne, 1),
+                put_counters(up_to_one_creature_you_control, CounterKind::PlusOnePlusOne, 1),
             ]),
         ))
         .build()

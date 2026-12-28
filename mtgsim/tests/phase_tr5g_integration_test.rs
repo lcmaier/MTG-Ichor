@@ -32,8 +32,8 @@ use mtgsim::events::event::GameEvent;
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype, Supertype};
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{
-    AmountExpr, Condition, CounterType, Duration, Effect, EffectRecipient, ObjectFilter, ObjectSet, PlayerFact, PlayerRef, PlayerSet, Primitive,
-    SelectionFilter, TargetCount, TokenDef,
+    AmountExpr, Condition, CounterKind, Duration, Effect, EffectRecipient, ObjectFilter, ObjectSet, PlayerFact, PlayerRef, PlayerSet, EffectPrimitive,
+    ObjectOrPlayerFilter, TargetCount, TokenDefinition,
 };
 use mtgsim::types::history::CountIs;
 use mtgsim::types::ids::{new_ability_id, ObjectId, ObjectOrPlayerId, PlayerId};
@@ -181,7 +181,7 @@ fn panharmonicon_adds_no_counter_a_creature_enters_with() {
     let mut game = game_with_audit_enabled(2);
     put_on_battlefield(&mut game, panharmonicon(), 0);
     let chainbreaker = reanimate(&mut game, chainbreaker(), 0);
-    assert_eq!(game.battlefield[&chainbreaker].counter_count(CounterType::MinusOneMinusOne), 2);
+    assert_eq!(game.battlefield[&chainbreaker].counter_count(CounterKind::MinusOneMinusOne), 2);
 }
 
 // RULING: Panharmonicon #4 - you don't need to control the entering permanent, only the permanent with the triggered ability.
@@ -305,8 +305,8 @@ fn a_do_this_only_once_trigger_doubled_acts_once() {
     put_on_battlefield(&mut game, panharmonicon(), 0);
     let grow = Effect::Optional {
         chooser: PlayerRef::You,
-        effect: Box::new(Effect::Atom(
-            Primitive::AddCounters { counter: CounterType::PlusOnePlusOne, amount: AmountExpr::Fixed(1), by: PlayerRef::You },
+        effect: Box::new(Effect::Instruction(
+            EffectPrimitive::AddCounters { kind: CounterKind::PlusOnePlusOne, amount: AmountExpr::Fixed(1), put_by: PlayerRef::You },
             EffectRecipient::ThisObject,
         )),
     };
@@ -318,7 +318,7 @@ fn a_do_this_only_once_trigger_doubled_acts_once() {
     let dp = ScriptedDecisionProvider::new();
     dp.expect_yes(Question::ApplyOptionalEffect { source: grower });
     resolve_all(&mut game, &dp);
-    assert_eq!(game.battlefield[&grower].counter_count(CounterType::PlusOnePlusOne), 1, "the second does nothing, and asks nothing");
+    assert_eq!(game.battlefield[&grower].counter_count(CounterKind::PlusOnePlusOne), 1, "the second does nothing, and asks nothing");
 }
 
 /// CR 603.2d's last sentence: a delayed trigger an ability of the permanent
@@ -334,7 +334,7 @@ fn a_delayed_trigger_is_never_doubled() {
         turn: DelayedTurn::NoneNamed,
         rules_text: "".into(),
     };
-    let create = Effect::Atom(Primitive::CreateDelayedTrigger(Box::new(template)), EffectRecipient::Controller);
+    let create = Effect::Instruction(EffectPrimitive::CreateDelayedTrigger(Box::new(template)), EffectRecipient::Controller);
     let ctx = ResolutionContext::untargeted(creator, 0, GeneratedBy::ActivatedAbility);
     game.resolve_effect(&create, &ctx, &test_dp()).unwrap();
     reanimate(&mut game, vanilla_creature(2, 2, &[]), 0);
@@ -467,8 +467,8 @@ fn gandalf_leaves_a_sacrifice_trigger_alone() {
 // ---------------------------------------------------------------------------
 
 /// "A 2/1 white Cat Warrior creature token."
-fn cat_warrior() -> TokenDef {
-    TokenDef {
+fn cat_warrior() -> TokenDefinition {
+    TokenDefinition {
         name: None,
         colors: vec![Color::White],
         types: vec![CardType::Creature],
@@ -476,7 +476,7 @@ fn cat_warrior() -> TokenDef {
         supertypes: Vec::new(),
         power: Some(2),
         toughness: Some(1),
-        keyword_flags: Vec::new(),
+        flag_keywords: Vec::new(),
         abilities: Vec::new(),
         rules_text: String::new(),
         enchant_filter: None,
@@ -490,17 +490,17 @@ fn cat_warrior() -> TokenDef {
 /// do, if you control a red permanent other than Ajani, he deals damage
 /// equal to the number of creatures you control to any target."
 fn ajanis_zero() -> Effect {
-    let damage = Effect::Atom(
-        Primitive::DealDamage { amount: AmountExpr::CountOf(ObjectSet::battlefield_filter(ObjectFilter::And(Box::new(ObjectFilter::ByType(CardType::Creature)), Box::new(ObjectFilter::ByController(PlayerRef::You))))), unpreventable: false },
-        EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
+    let damage = Effect::Instruction(
+        EffectPrimitive::DealDamage { amount: AmountExpr::CountOf(ObjectSet::battlefield_filter(ObjectFilter::And(Box::new(ObjectFilter::ByType(CardType::Creature)), Box::new(ObjectFilter::ByController(PlayerRef::You))))), unpreventable: false },
+        EffectRecipient::Target(ObjectOrPlayerFilter::Any, TargetCount::Exactly(1)),
     );
     let mut when_you_do = when_you_do(creates_a_token(Whose::Yours, Some(cat_warrior())), damage, "");
-    let red_other = ObjectFilter::And(Box::new(ObjectFilter::ByColor(Color::Red)), Box::new(ObjectFilter::NotSource));
+    let red_other = ObjectFilter::And(Box::new(ObjectFilter::ByColor(Color::Red)), Box::new(ObjectFilter::NotThisObject));
     Arc::make_mut(&mut when_you_do.def).intervening_if =
         Some(Condition::Player { players: PlayerSet::You, fact: PlayerFact::ControlsPermanent(red_other) });
     Effect::Sequence(vec![
-        Effect::Atom(Primitive::CreateToken(cat_warrior(), AmountExpr::Fixed(1)), EffectRecipient::Controller),
-        Effect::Atom(Primitive::CreateDelayedTrigger(Box::new(when_you_do)), EffectRecipient::Controller),
+        Effect::Instruction(EffectPrimitive::CreateTokens(cat_warrior(), AmountExpr::Fixed(1)), EffectRecipient::Controller),
+        Effect::Instruction(EffectPrimitive::CreateDelayedTrigger(Box::new(when_you_do)), EffectRecipient::Controller),
     ])
 }
 
@@ -591,7 +591,7 @@ fn one_or_more_tokens_triggers_once_for_a_creation_of_several() {
     let once = put_on_battlefield(&mut game, creature_with_trigger("Once", once), 0);
     let each = put_on_battlefield(&mut game, creature_with_trigger("Each", whenever(creates_a_token(Whose::Yours, None), you().gain_life(1))), 0);
     resolve_all(&mut game, &test_dp());
-    let three = Effect::Atom(Primitive::CreateToken(cat_warrior(), AmountExpr::Fixed(3)), EffectRecipient::Controller);
+    let three = Effect::Instruction(EffectPrimitive::CreateTokens(cat_warrior(), AmountExpr::Fixed(3)), EffectRecipient::Controller);
     game.resolve_effect(&three, &ResolutionContext::untargeted(once, 0, GeneratedBy::Spell), &test_dp()).unwrap();
     assert_eq!((pending_trigger_count_from(&game, once), pending_trigger_count_from(&game, each)), (1, 3));
     game.pending_triggers.clear();
@@ -609,22 +609,22 @@ fn one_or_more_tokens_triggers_once_for_a_creation_of_several() {
 /// control with a +1/+1 counter on it becomes the target of a spell or
 /// ability an opponent controls, you may draw a card."
 fn elrond_master_of_healing() -> Arc<CardData> {
-    let up_to_x = EffectRecipient::Target(SelectionFilter::Creature, TargetCount::UpToAmount(AmountExpr::TriggeringAmount));
-    let counter = Primitive::AddCounters { counter: CounterType::PlusOnePlusOne, amount: AmountExpr::Fixed(1), by: PlayerRef::You };
+    let up_to_x = EffectRecipient::Target(ObjectOrPlayerFilter::Creature, TargetCount::UpToAmount(AmountExpr::TriggerEventAmount));
+    let counter = EffectPrimitive::AddCounters { kind: CounterKind::PlusOnePlusOne, amount: AmountExpr::Fixed(1), put_by: PlayerRef::You };
     let yours_with_a_counter = ObjectFilter::And(
         Box::new(ObjectFilter::And(Box::new(creature()), Box::new(ObjectFilter::ByController(PlayerRef::You)))),
-        Box::new(ObjectFilter::WithCounters { kind: Some(CounterType::PlusOnePlusOne), count: CountIs::AtLeast(1) }),
+        Box::new(ObjectFilter::WithCounters { kind: Some(CounterKind::PlusOnePlusOne), count: CountIs::AtLeast(1) }),
     );
     let draw = Effect::Optional {
         chooser: PlayerRef::You,
-        effect: Box::new(Effect::Atom(Primitive::DrawCards(AmountExpr::Fixed(1)), EffectRecipient::Controller)),
+        effect: Box::new(Effect::Instruction(EffectPrimitive::DrawCards(AmountExpr::Fixed(1)), EffectRecipient::Controller)),
     };
     let targeted = becomes_the_target_of(TriggerSubject::Filter(yours_with_a_counter), TargetedBy::SpellOrAbility, Some(PlayerRef::Opponent));
     CardDataBuilder::new("Elrond, Master of Healing")
         .card_type(CardType::Creature)
         .supertype(Supertype::Legendary)
         .power_toughness(4, 4)
-        .ability(triggered_ability("", whenever(scries(Whose::Yours), Effect::Atom(counter, up_to_x))))
+        .ability(triggered_ability("", whenever(scries(Whose::Yours), Effect::Instruction(counter, up_to_x))))
         .ability(triggered_ability("", whenever(targeted, draw)))
         .build()
 }
@@ -721,7 +721,7 @@ fn a_scry_zero_triggers_nothing() {
     let mut game = game_with_audit_enabled(2);
     let elrond = put_on_battlefield(&mut game, elrond_master_of_healing(), 0);
     fill_library(&mut game, 0, 3);
-    let effect = Effect::Atom(Primitive::Scry(AmountExpr::Fixed(0)), EffectRecipient::Controller);
+    let effect = Effect::Instruction(EffectPrimitive::Scry(AmountExpr::Fixed(0)), EffectRecipient::Controller);
     game.resolve_effect(&effect, &ResolutionContext::untargeted(elrond, 0, GeneratedBy::Spell), &test_dp()).unwrap();
     assert_eq!(pending_trigger_count_from(&game, elrond), 0);
 }
@@ -744,12 +744,12 @@ fn two_of_elronds_creatures_targeted_by_one_ability_trigger_it_twice() {
     let bears: Vec<ObjectId> = (0..2).map(|_| put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0)).collect();
     let plain = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     for &bear in &bears {
-        game.add_counters(bear, CounterType::PlusOnePlusOne, 1);
+        game.add_counters(bear, CounterKind::PlusOnePlusOne, 1);
     }
     let tap_two = activated_ability(
         "",
         Vec::new(),
-        Effect::Atom(Primitive::Tap, EffectRecipient::Target(SelectionFilter::Creature, TargetCount::UpTo(3))),
+        Effect::Instruction(EffectPrimitive::Tap, EffectRecipient::Target(ObjectOrPlayerFilter::Creature, TargetCount::UpTo(3))),
     );
     let wand = put_on_battlefield(&mut game, CardDataBuilder::new("Wand").card_type(CardType::Artifact).ability(tap_two).build(), 1);
     resolve_all(&mut game, &test_dp());
@@ -775,7 +775,7 @@ fn a_count_of_other_creatures_leaves_out_the_abilitys_own_permanent() {
     let ping = activated_ability(
         "",
         Vec::new(),
-        Effect::Atom(Primitive::LoseLife(others), EffectRecipient::Target(SelectionFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1))),
+        Effect::Instruction(EffectPrimitive::LoseLife(others), EffectRecipient::Target(ObjectOrPlayerFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1))),
     );
     let pinger = put_on_battlefield(&mut game, creature_with_abilities("Counter", 1, 1, vec![ping]), 0);
     put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
@@ -807,7 +807,7 @@ fn a_granted_multiplier_counts_on_the_board_before_its_granter_left() {
     gandalfs.id = new_ability_id();
     let ts = game.allocate_timestamp();
     game.continuous_effects.add(ContinuousEffect {
-        duration: Duration::WhileSourceOnBattlefield,
+        duration: Duration::WhileThisObjectOnBattlefield,
         affected_objects: ObjectSet::Fixed(vec![carrier]),
         ..continuous_effect_on(granter, Layer::Layer6Ability, ts, EffectModification::GrantAbility(Arc::new(gandalfs)))
     });
@@ -987,7 +987,7 @@ fn two_teysas_make_three_as_the_legend_rule_kills_one() {
 fn tap_x() -> Arc<CardData> {
     let spell = spell_ability(
         "",
-        Effect::Atom(Primitive::Tap, EffectRecipient::Target(SelectionFilter::Creature, TargetCount::ExactAmount(AmountExpr::X))),
+        Effect::Instruction(EffectPrimitive::Tap, EffectRecipient::Target(ObjectOrPlayerFilter::Creature, TargetCount::ExactAmount(AmountExpr::X))),
     );
     CardDataBuilder::new("Tap X")
         .mana_cost(ManaCost::from_symbols(vec![ManaSymbol::X, ManaSymbol::Colored(ManaType::Blue)]))

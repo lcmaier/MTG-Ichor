@@ -48,7 +48,7 @@ impl StaticBody for Effect {
 
 impl StaticBody for ContinuousChange {
     fn into_static_body(self) -> Effect {
-        self.lasting(Duration::WhileSourceOnBattlefield)
+        self.lasting(Duration::WhileThisObjectOnBattlefield)
     }
 }
 

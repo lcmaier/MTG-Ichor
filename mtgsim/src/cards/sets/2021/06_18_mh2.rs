@@ -6,7 +6,7 @@ use crate::cards::authoring::{creatures_you_control, each, put_counters, trigger
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
-use crate::types::effects::{AmountExpr, CounterType, Effect, PlayerRef};
+use crate::types::effects::{AmountExpr, CounterKind, Effect, PlayerRef};
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::triggers::{Multiplicity, TriggerCondition, TriggerDef, TriggerEvent, TriggerLimit};
 
@@ -68,7 +68,7 @@ pub fn nykthos_paragon() -> Arc<CardData> {
             limit: Some(TriggerLimit::DoThisOnlyOnceEachTurn),
             effect: Effect::Optional {
                 chooser: PlayerRef::You,
-                effect: Box::new(put_counters(each_creature_you_control, CounterType::PlusOnePlusOne, AmountExpr::TriggeringAmount)),
+                effect: Box::new(put_counters(each_creature_you_control, CounterKind::PlusOnePlusOne, AmountExpr::TriggerEventAmount)),
             },
         }))
         .build()

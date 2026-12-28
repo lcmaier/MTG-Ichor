@@ -23,7 +23,7 @@ use crate::types::replacement::EventPattern;
 /// makes a row on anybody else watch nothing.
 ///
 /// The affected set is authored empty in both halves, which
-/// `Primitive::CreateReplacement`'s `Target` arm requires: the shape is the
+/// `EffectPrimitive::CreateReplacement`'s `Target` arm requires: the shape is the
 /// card's and the player is the resolution's.
 /// # The rulings, and where each is tested
 ///

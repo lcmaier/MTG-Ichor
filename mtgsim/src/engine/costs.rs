@@ -362,7 +362,7 @@ impl GameState {
 
     /// [`Self::plan_payment`] for a cost paid as an effect resolves (CR
     /// 118.12): its mana, then its other parts in the order written (CR
-    /// 608.2c), as `Primitive::Pay` holds them, so none is ranked and no
+    /// 608.2c), as `EffectPrimitive::Pay` holds them, so none is ranked and no
     /// order is asked. `source_id` is the object whose text
     /// asks, its costs' "this" (CR 113.7a); `paying_for` the resolving
     /// spell or ability, which the prompts name.
@@ -706,14 +706,14 @@ mod tests {
 
     // --- Cost::UntapSelf ({Q}) and summoning sickness ---
 
-    fn setup_creature_on_turn(turn: u32, keywords: Vec<crate::types::keywords::KeywordFlag>) -> (GameState, crate::types::ids::ObjectId) {
+    fn setup_creature_on_turn(turn: u32, keywords: Vec<crate::types::keywords::FlagKeyword>) -> (GameState, crate::types::ids::ObjectId) {
         let mut game = GameState::new(2, 20);
         game.begin_turn(turn, 0);
         let mut builder = CardDataBuilder::new("Test Creature")
             .card_type(CardType::Creature)
             .power_toughness(2, 2);
         for kw in keywords {
-            builder = builder.keyword_flag(kw);
+            builder = builder.flag_keyword(kw);
         }
         let data = builder.build();
         let obj = GameObject::new(data, 0, Zone::Battlefield);
@@ -738,7 +738,7 @@ mod tests {
     #[test]
     fn test_untap_cost_allowed_with_haste() {
         // Creature with haste enters on turn 1, game is on turn 1 → haste bypasses sickness
-        let (mut game, creature_id) = setup_creature_on_turn(1, vec![crate::types::keywords::KeywordFlag::Haste]);
+        let (mut game, creature_id) = setup_creature_on_turn(1, vec![crate::types::keywords::FlagKeyword::Haste]);
         plan_and_pay(&mut game, &[Cost::UntapSelf], 0, creature_id, &test_ctx()).unwrap();
         assert!(!game.battlefield.get(&creature_id).unwrap().tapped);
     }
@@ -779,7 +779,7 @@ mod tests {
     #[test]
     fn test_untap_cost_allowed_with_haste_on_the_turn_its_clock_starts() {
         // The same clock, and haste bypasses it for {Q} (CR 702.10c)
-        let (mut game, creature_id) = setup_creature_on_turn(1, vec![crate::types::keywords::KeywordFlag::Haste]);
+        let (mut game, creature_id) = setup_creature_on_turn(1, vec![crate::types::keywords::FlagKeyword::Haste]);
         game.begin_turn(3, 0);
         game.battlefield.get_mut(&creature_id).unwrap().entered_battlefield_turn = 3;
         game.battlefield.get_mut(&creature_id).unwrap().control_began_turn = 3;

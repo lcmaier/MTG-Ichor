@@ -7,7 +7,7 @@
 use crate::oracle::characteristics::ObjectInformation;
 use crate::state::game_state::GameState;
 use crate::types::ids::{ObjectId, ObjectOrPlayerId};
-use crate::types::keywords::KeywordFlag;
+use crate::types::keywords::FlagKeyword;
 use crate::types::triggers::Lki;
 
 /// Whether `source` deals damage with `keyword`: as it last existed when
@@ -17,9 +17,9 @@ pub(crate) fn deals_damage_with_keyword(
     game: &GameState,
     source: ObjectId,
     lki: Option<&Lki>,
-    keyword: KeywordFlag,
+    keyword: FlagKeyword,
 ) -> bool {
-    ObjectInformation::of(source, lki).characteristics(game).is_some_and(|chars| chars.keyword_flags.contains(&keyword))
+    ObjectInformation::of(source, lki).characteristics(game).is_some_and(|chars| chars.flag_keywords.contains(&keyword))
 }
 
 /// Apply the deathtouch flag to a damage target if the source has deathtouch.
@@ -38,7 +38,7 @@ pub fn apply_deathtouch_flag(
     target: &ObjectOrPlayerId,
 ) {
     // Pre-check before mutable borrow (borrow checker: the read borrows objects)
-    if !deals_damage_with_keyword(game, source, lki, KeywordFlag::Deathtouch) {
+    if !deals_damage_with_keyword(game, source, lki, FlagKeyword::Deathtouch) {
         return;
     }
     // NOT REPLACEABLE: CR 704.5h's memory of the damage, which `DealDamage`
@@ -73,7 +73,7 @@ pub fn add_lifelink_gain(
     lki: Option<&Lki>,
     amount: u64,
 ) {
-    if !deals_damage_with_keyword(game, source, lki, KeywordFlag::Lifelink) {
+    if !deals_damage_with_keyword(game, source, lki, FlagKeyword::Lifelink) {
         return;
     }
     let controller = match lki {
@@ -102,13 +102,13 @@ mod tests {
     use crate::types::mana::{ManaCost, ManaType};
     use crate::types::zones::Zone;
 
-    fn setup_creature(game: &mut GameState, keywords: &[KeywordFlag]) -> ObjectId {
+    fn setup_creature(game: &mut GameState, keywords: &[FlagKeyword]) -> ObjectId {
         let mut builder = CardDataBuilder::new("Test Creature")
             .card_type(CardType::Creature)
             .mana_cost(ManaCost::build(&[ManaType::Green], 1))
             .power_toughness(2, 3);
         for kw in keywords {
-            builder = builder.keyword_flag(*kw);
+            builder = builder.flag_keyword(*kw);
         }
         let data = builder.build();
         let obj = GameObject::new(data, 0, Zone::Battlefield);
@@ -123,7 +123,7 @@ mod tests {
     #[test]
     fn test_deathtouch_flag_set_on_creature_target() {
         let mut game = GameState::new(2, 20);
-        let source = setup_creature(&mut game, &[KeywordFlag::Deathtouch]);
+        let source = setup_creature(&mut game, &[FlagKeyword::Deathtouch]);
         let target = setup_creature(&mut game, &[]);
 
         apply_deathtouch_flag(&mut game, source, None, &ObjectOrPlayerId::Object(target));
@@ -143,7 +143,7 @@ mod tests {
     #[test]
     fn test_deathtouch_flag_ignored_for_player_target() {
         let mut game = GameState::new(2, 20);
-        let source = setup_creature(&mut game, &[KeywordFlag::Deathtouch]);
+        let source = setup_creature(&mut game, &[FlagKeyword::Deathtouch]);
 
         // Should not panic or error — just does nothing for player targets
         apply_deathtouch_flag(&mut game, source, None, &ObjectOrPlayerId::Player(1));
@@ -170,7 +170,7 @@ mod tests {
     #[test]
     fn test_lifelink_gains_life() {
         let mut game = GameState::new(2, 20);
-        let source = setup_creature(&mut game, &[KeywordFlag::Lifelink]);
+        let source = setup_creature(&mut game, &[FlagKeyword::Lifelink]);
 
         deal_to_player_one(&mut game, source, 3);
         assert_eq!(game.players[0].life_total, 23);
@@ -189,7 +189,7 @@ mod tests {
     fn test_lifelink_gain_is_attributed_to_the_source() {
         let mut game = GameState::new(2, 20);
         game.record_events();
-        let source = setup_creature(&mut game, &[KeywordFlag::Lifelink]);
+        let source = setup_creature(&mut game, &[FlagKeyword::Lifelink]);
 
         deal_to_player_one(&mut game, source, 2);
 
@@ -219,7 +219,7 @@ mod tests {
         let mut game = GameState::new(2, 20);
         game.record_events();
         let source = crate::test_support::place_vanilla_creature(
-            &mut game, 0, 2, 2, &[KeywordFlag::Lifelink]);
+            &mut game, 0, 2, 2, &[FlagKeyword::Lifelink]);
 
         game.execute_action(
             crate::engine::actions::GameAction::DealDamage {

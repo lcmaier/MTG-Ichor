@@ -19,8 +19,8 @@ use mtgsim::test_support::{
 };
 use mtgsim::types::card_types::{CardType, Supertype};
 use mtgsim::types::effects::{
-    AffectedSet, AmountExpr, CounterType, Duration, Effect, EffectRecipient, ObjectFilter, ObjectSet, PatternFill, PlayerRef, PlayerSet,
-    Primitive, SelectionFilter, TargetCount,
+    AffectedSet, AmountExpr, CounterKind, Duration, Effect, EffectRecipient, ObjectFilter, ObjectSet, PatternFill, PlayerRef, PlayerSet,
+    EffectPrimitive, ObjectOrPlayerFilter, TargetCount,
 };
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId};
 use mtgsim::types::replacement::{EventPattern, ReplacementDef, Rewrite};
@@ -32,7 +32,7 @@ use mtgsim::decision::provider::ScriptedDecisionProvider;
 
 fn an_opponents_creature() -> EffectRecipient {
     EffectRecipient::Target(
-        SelectionFilter::Permanent(ObjectFilter::And(
+        ObjectOrPlayerFilter::Permanent(ObjectFilter::And(
             Box::new(ObjectFilter::ByType(CardType::Creature)),
             Box::new(ObjectFilter::ByController(PlayerRef::Opponent)),
         )),
@@ -41,13 +41,13 @@ fn an_opponents_creature() -> EffectRecipient {
 }
 
 /// A 2/2 whose entry does `effect` to target creature an opponent controls.
-fn on_entry(name: &str, text: &'static str, effect: Primitive) -> Arc<CardData> {
+fn on_entry(name: &str, text: &'static str, effect: EffectPrimitive) -> Arc<CardData> {
     CardDataBuilder::new(name)
         .card_type(CardType::Creature)
         .power_toughness(2, 2)
         .ability(triggered_ability(
             text,
-            whenever(enters(TriggerSubject::ThisObject), Effect::Atom(effect, an_opponents_creature())),
+            whenever(enters(TriggerSubject::ThisObject), Effect::Instruction(effect, an_opponents_creature())),
         ))
         .build()
 }
@@ -57,7 +57,7 @@ fn tempter() -> Arc<CardData> {
     on_entry(
         "Fixture Tempter",
         "When this creature enters, gain control of target creature an opponent controls for as long as this creature remains on the battlefield.",
-        Primitive::GainControl { to: PlayerRef::You, duration: Duration::WhileSourceOnBattlefield },
+        EffectPrimitive::GainControl { new_controller: PlayerRef::You, duration: Duration::WhileThisObjectOnBattlefield },
     )
 }
 
@@ -66,7 +66,7 @@ fn dragonlord() -> Arc<CardData> {
     on_entry(
         "Fixture Dragonlord",
         "When this creature enters, gain control of target creature an opponent controls for as long as you control this creature.",
-        Primitive::GainControl { to: PlayerRef::You, duration: Duration::WhileYouControlSource },
+        EffectPrimitive::GainControl { new_controller: PlayerRef::You, duration: Duration::WhileYouControlThisObject },
     )
 }
 
@@ -83,7 +83,7 @@ fn cleanser() -> Arc<CardData> {
     on_entry(
         "Fixture Cleanser",
         "When this creature enters, target creature an opponent controls can't have counters put on it for as long as this creature remains on the battlefield.",
-        Primitive::Restrict(cant, Duration::WhileSourceOnBattlefield),
+        EffectPrimitive::Restrict(cant, Duration::WhileThisObjectOnBattlefield),
     )
 }
 
@@ -96,7 +96,7 @@ fn guardian() -> Arc<CardData> {
     on_entry(
         "Fixture Guardian",
         "When this creature enters, prevent all damage that would be dealt to target creature an opponent controls for as long as this creature remains on the battlefield.",
-        Primitive::CreateReplacement(Box::new(shield), Duration::WhileSourceOnBattlefield, PatternFill::Authored),
+        EffectPrimitive::CreateReplacement(Box::new(shield), Duration::WhileThisObjectOnBattlefield, PatternFill::Authored),
     )
 }
 
@@ -198,8 +198,8 @@ fn trojan_horse() -> Arc<CardData> {
             "When this creature enters, an opponent gains control of it.",
             whenever(
                 enters(TriggerSubject::ThisObject),
-                Effect::Atom(
-                    Primitive::GainControl { to: PlayerRef::Opponent, duration: Duration::Indefinite },
+                Effect::Instruction(
+                    EffectPrimitive::GainControl { new_controller: PlayerRef::Opponent, duration: Duration::Indefinite },
                     EffectRecipient::ThisObject,
                 ),
             ),
@@ -297,7 +297,7 @@ fn a_player_a_card_keeps_at_zero_life_still_loses_to_poison() {
     game.check_state_based_actions(&test_dp()).unwrap();
     assert!(game.result.is_none(), "CR 704.5a does not apply to player 0");
 
-    game.players[0].add_counters(CounterType::Poison, 10);
+    game.players[0].add_counters(CounterKind::Poison, 10);
     game.check_state_based_actions(&test_dp()).unwrap();
     assert_eq!(game.result, Some(GameResult::Winner(1)), "CR 704.5c does");
 }
@@ -342,8 +342,8 @@ fn each_player_gains_control_of_what_they_own_object_by_object() {
     let path = put_on_battlefield(&mut game, card_of_type("Fixture Homeward Path", CardType::Land), 0);
     let mine_with_them = put_on_battlefield_under(&mut game, grizzly_bears(), 0, 1);
     let theirs_with_me = put_on_battlefield_under(&mut game, grizzly_bears(), 1, 0);
-    let homecoming = Effect::Atom(
-        Primitive::GainControl { to: PlayerRef::Owner, duration: Duration::Indefinite },
+    let homecoming = Effect::Instruction(
+        EffectPrimitive::GainControl { new_controller: PlayerRef::Owner, duration: Duration::Indefinite },
         EffectRecipient::FilteredPermanents(ObjectFilter::ByType(CardType::Creature)),
     );
     let ctx = ResolutionContext {
@@ -369,9 +369,9 @@ fn an_opponent_putting_counters_on_is_chosen_among_two_opponents() {
     let mut game = setup_game(3);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let source = put_in_graveyard(&mut game, card_of_type("Fixture Gift of Growth", CardType::Sorcery), 0);
-    let gift = Effect::Atom(
-        Primitive::AddCounters { counter: CounterType::PlusOnePlusOne, amount: AmountExpr::Fixed(1), by: PlayerRef::Opponent },
-        EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
+    let gift = Effect::Instruction(
+        EffectPrimitive::AddCounters { kind: CounterKind::PlusOnePlusOne, amount: AmountExpr::Fixed(1), put_by: PlayerRef::Opponent },
+        EffectRecipient::Target(ObjectOrPlayerFilter::Creature, TargetCount::Exactly(1)),
     );
     let ctx = ResolutionContext {
         source,
@@ -386,7 +386,7 @@ fn an_opponent_putting_counters_on_is_chosen_among_two_opponents() {
     dp.expect_picks(Question::ChoosePlayer { source, is_secret_choice: false, choosing_for_player: 0 }, vec![DecisionOption::Player(2)]);
 
     game.resolve_effect(&gift, &ctx, &dp).unwrap();
-    assert_eq!(game.battlefield[&bears].counter_count(CounterType::PlusOnePlusOne), 1);
+    assert_eq!(game.battlefield[&bears].counter_count(CounterKind::PlusOnePlusOne), 1);
     assert!(matches!(dp.questions_asked().as_slice(), [Question::ChoosePlayer { source: asked_by, .. }] if *asked_by == source));
 }
 

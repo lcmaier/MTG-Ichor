@@ -11,7 +11,7 @@ use crate::state::game_state::StepType;
 use crate::types::card_types::CardType;
 use crate::types::colors::Color;
 use crate::types::costs::Cost;
-use crate::types::effects::{AmountExpr, Antecedent, Condition, CounterType};
+use crate::types::effects::{AmountExpr, ObjectAntecedent, Condition, CounterKind};
 use crate::types::history::CountIs;
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::triggers::{TriggerCondition, TriggerDef};
@@ -57,12 +57,12 @@ pub fn simic_ascendancy() -> Arc<CardData> {
     let growth_text = "Whenever one or more +1/+1 counters are put on a creature you control, put that many growth counters on this enchantment.";
     let win_text =
         "At the beginning of your upkeep, if this enchantment has twenty or more growth counters on it, you win the game.";
-    let growth = put_counters(this_object(), CounterType::Growth, AmountExpr::TriggeringAmount);
+    let growth = put_counters(this_object(), CounterKind::Growth, AmountExpr::TriggerEventAmount);
     let win = TriggerDef {
         condition: TriggerCondition::Event(at_beginning_of(StepType::Upkeep, Whose::Yours)),
         intervening_if: Some(Condition::CounterCount {
-            object: Antecedent::ThisObject,
-            kind: Some(CounterType::Growth),
+            object: ObjectAntecedent::ThisObject,
+            kind: Some(CounterKind::Growth),
             count: CountIs::AtLeast(20),
         }),
         limit: None,
@@ -77,11 +77,11 @@ pub fn simic_ascendancy() -> Arc<CardData> {
         .ability(activated_ability(
             activated_text,
             vec![Cost::Mana(ManaCost::build(&[ManaType::Green, ManaType::Blue], 1))],
-            put_counters(target_permanent(creature().and(you_control())), CounterType::PlusOnePlusOne, 1),
+            put_counters(target_permanent(creature().and(you_control())), CounterKind::PlusOnePlusOne, 1),
         ))
         .ability(triggered_ability(
             growth_text,
-            whenever(counters_put_on(creature().and(you_control()), CounterType::PlusOnePlusOne).once_per_object(), growth),
+            whenever(counters_put_on(creature().and(you_control()), CounterKind::PlusOnePlusOne).once_per_object(), growth),
         ))
         .ability(triggered_ability(win_text, win))
         .build()

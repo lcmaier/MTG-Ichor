@@ -9,7 +9,7 @@ use crate::engine::targeting::FilterIdentity;
 use crate::oracle::legality::enumerate_legal_selections_excluding;
 use crate::oracle::mana_helpers::every_instance_has_a_choice;
 use crate::state::game_state::{AbilityRef, GameState};
-use crate::types::effects::{EffectRecipient, ModalCount, ModalNode, ModeIndex};
+use crate::types::effects::{EffectRecipient, ModalCount, ModeList, ModeIndex};
 use crate::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 
 /// Every group of modes `node` lets its chooser announce now, in printed order
@@ -29,7 +29,7 @@ use crate::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 /// chosen before "that hasn't been chosen" leaves out (none for a spell).
 pub(crate) fn legal_mode_groups(
     game: &GameState,
-    node: &ModalNode,
+    node: &ModeList,
     player: PlayerId,
     this_object: ObjectId,
     named: ConditionReferents<'_>,
@@ -49,7 +49,7 @@ pub(crate) fn legal_mode_groups(
 /// Whether [`legal_mode_groups`] lists any: the same walk, stopped at the first.
 pub(crate) fn has_a_legal_mode_group(
     game: &GameState,
-    node: &ModalNode,
+    node: &ModeList,
     player: PlayerId,
     this_object: ObjectId,
     named: ConditionReferents<'_>,
@@ -70,7 +70,7 @@ pub(crate) fn has_a_legal_mode_group(
 /// only in `visit`: the list keeps every group, castability stops at the first.
 fn walk_legal_groups(
     game: &GameState,
-    node: &ModalNode,
+    node: &ModeList,
     player: PlayerId,
     this_object: ObjectId,
     named: ConditionReferents<'_>,
@@ -86,7 +86,7 @@ fn walk_legal_groups(
     let legal: Vec<ModeIndex> = node
         .indexed_modes()
         .filter(|(place, mode)| {
-            !chosen_before.contains(place) && every_instance_has_a_choice(game, &mode.instances, player, this_object, named)
+            !chosen_before.contains(place) && every_instance_has_a_choice(game, &mode.target_instances, player, this_object, named)
         })
         .map(|(place, _)| place)
         .collect();
@@ -178,7 +178,7 @@ fn current_count(
 /// other count, or one whose modes may repeat, which every X fills.
 pub(crate) fn most_modes_for_x(
     game: &GameState,
-    node: &ModalNode,
+    node: &ModeList,
     player: PlayerId,
     this_object: ObjectId,
     named: ConditionReferents<'_>,
@@ -186,7 +186,7 @@ pub(crate) fn most_modes_for_x(
     if node.count != ModalCount::X || node.rules.may_repeat {
         return None;
     }
-    let legal = node.modes.iter().filter(|mode| every_instance_has_a_choice(game, &mode.instances, player, this_object, named)).count();
+    let legal = node.modes.iter().filter(|mode| every_instance_has_a_choice(game, &mode.target_instances, player, this_object, named)).count();
     u64::try_from(legal).ok()
 }
 
@@ -200,7 +200,7 @@ pub(crate) fn most_modes_for_x(
 /// leaves to `resolution-recipients-and-amounts`.
 fn players_can_differ(
     game: &GameState,
-    node: &ModalNode,
+    node: &ModeList,
     group: &[ModeIndex],
     player: PlayerId,
     this_object: ObjectId,
@@ -209,7 +209,7 @@ fn players_can_differ(
     let identity = FilterIdentity::for_text_of(this_object, EarlierTargets::None).naming(named);
     let mut taken: Vec<PlayerId> = Vec::new();
     for mode in group.iter().filter_map(|&mode| node.mode(mode)) {
-        for (filter, count) in mode.instances.iter().filter_map(EffectRecipient::player_target) {
+        for (filter, count) in mode.target_instances.iter().filter_map(EffectRecipient::player_target) {
             let needed = count.fewest();
             let free: Vec<PlayerId> = enumerate_legal_selections_excluding(game, filter, None, player, identity)
                 .into_iter()

@@ -221,7 +221,7 @@ impl GameState {
         }
     }
 
-    /// The bound fact a `Triggering`, `TriggeringPlayer` or `Referred` atom
+    /// The bound fact a `TriggerEventObject`, `TriggerEventPlayer` or `Referenced` atom
     /// acts on, as the target slice every primitive already reads — empty when
     /// the object can no longer be found (CR 603.6, 603.7c), which is the
     /// primitive doing nothing. `Err` outside a trigger's resolution: a spell
@@ -238,15 +238,15 @@ impl GameState {
             )
         })?;
         Ok(match recipient {
-            EffectRecipient::Triggering(role) => {
+            EffectRecipient::TriggerEventObject(role) => {
                 self.note_binding_read(ctx, TriggerBindingReads::TRIGGERING_OBJECTS | TriggerBindingReads::event_role(*role));
                 self.bound_objects(binding, *role).into_iter().map(ObjectOrPlayerId::Object).collect()
             }
-            EffectRecipient::TriggeringPlayer => {
+            EffectRecipient::TriggerEventPlayer => {
                 self.note_binding_read(ctx, TriggerBindingReads::PLAYER);
                 self.bound_player(binding).map(ObjectOrPlayerId::Player).into_iter().collect()
             }
-            EffectRecipient::Referred => {
+            EffectRecipient::Referenced => {
                 self.note_binding_read(ctx, TriggerBindingReads::REFERRED);
                 let objects = binding.referred.objects.iter().filter_map(|r| r.found(self)).map(ObjectOrPlayerId::Object);
                 objects.chain(binding.referred.players.iter().map(|&p| ObjectOrPlayerId::Player(p))).collect()
@@ -270,7 +270,7 @@ mod tests {
     use crate::objects::card_data::CardDataBuilder;
     use crate::types::card_types::CardType;
     use crate::types::effects::{
-        AmountExpr, Duration, Effect, EffectRecipient, ObjectFilter, PlayerRef, Primitive, SelectionFilter, TargetCount,
+        AmountExpr, Duration, Effect, EffectRecipient, ObjectFilter, PlayerRef, EffectPrimitive, ObjectOrPlayerFilter, TargetCount,
     };
     use crate::types::triggers::{TriggerEvent, TriggerSubject};
 
@@ -282,8 +282,8 @@ mod tests {
         let mut game = setup_two_player_game();
         let anthem = CardDataBuilder::new("Fixture Anthem")
             .card_type(CardType::Enchantment)
-            .ability(textless_static(Effect::Atom(
-                Primitive::ModifyPowerToughness(AmountExpr::Fixed(1), AmountExpr::Fixed(1), Duration::WhileSourceOnBattlefield),
+            .ability(textless_static(Effect::Instruction(
+                EffectPrimitive::ModifyPowerToughness(AmountExpr::Fixed(1), AmountExpr::Fixed(1), Duration::WhileThisObjectOnBattlefield),
                 EffectRecipient::FilteredPermanents(ObjectFilter::And(
                     Box::new(ObjectFilter::ByType(CardType::Creature)),
                     Box::new(ObjectFilter::ByController(PlayerRef::You)),
@@ -304,9 +304,9 @@ mod tests {
             replaced_event: None,
             trigger: None,
         };
-        let threaten = Effect::Atom(
-            Primitive::GainControl { to: PlayerRef::You, duration: Duration::UntilEndOfTurn },
-            EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
+        let threaten = Effect::Instruction(
+            EffectPrimitive::GainControl { new_controller: PlayerRef::You, duration: Duration::UntilEndOfTurn },
+            EffectRecipient::Target(ObjectOrPlayerFilter::Creature, TargetCount::Exactly(1)),
         );
         game.resolve_effect(&threaten, &ctx, &test_dp()).expect("it resolves");
         game.perform_sba_and_triggers(&test_dp()).expect("the settlement");

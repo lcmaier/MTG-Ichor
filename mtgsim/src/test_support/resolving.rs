@@ -8,7 +8,7 @@ use crate::objects::object::GameObject;
 use crate::oracle::characteristics::get_effective_name;
 use crate::state::game_state::GameState;
 use crate::cards::printings::words_of_worship;
-use crate::types::effects::{AmountExpr, Effect, EffectRecipient, Primitive};
+use crate::types::effects::{AmountExpr, Effect, EffectRecipient, EffectPrimitive};
 use crate::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use crate::types::zones::Zone;
 use super::{fixture_object, put_in_hand, test_dp};
@@ -84,7 +84,7 @@ pub fn resolve_words_of_worship(game: &mut GameState, words: ObjectId, player: P
 
 /// `player` draws a card, the way a spell's "draw a card" would make them.
 pub fn draw_one(game: &mut GameState, player: PlayerId, dp: &dyn DecisionProvider) {
-    let effect = Effect::Atom(Primitive::DrawCards(AmountExpr::Fixed(1)), EffectRecipient::Controller);
+    let effect = Effect::Instruction(EffectPrimitive::DrawCards(AmountExpr::Fixed(1)), EffectRecipient::Controller);
     resolve_for(game, player, &effect, vec![], dp);
 }
 

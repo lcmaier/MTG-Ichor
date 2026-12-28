@@ -27,9 +27,9 @@ use crate::state::game_state::{AbilityRef, GameState, PhaseType, StepType};
 use crate::types::card_types::{CardType, CardTypes, Subtype, Subtypes, Supertype};
 use crate::types::colors::Color;
 use crate::types::costs::{AdditionalCost, AlternativeCost, Cost};
-use crate::types::effects::{ChosenValue, CounterType, ModeIndex, ObjectValue};
+use crate::types::effects::{ChosenValue, CounterKind, ModeIndex, ObjectValue};
 use crate::types::ids::{AbilityId, DelayedTriggerId, IdMap, ObjectId, ObjectOrPlayer, ObjectOrPlayerId, PlayerId, RowId};
-use crate::types::keywords::KeywordFlag;
+use crate::types::keywords::FlagKeyword;
 use crate::types::triggers::{DelayedDuration, ReflexiveForm};
 use crate::types::mana::{ManaSymbol, ManaType};
 use crate::decision::question::{
@@ -121,34 +121,34 @@ fn collect_keywords(game: &GameState, id: ObjectId) -> Vec<&'static str> {
     compute_characteristics(game, id).map_or_else(Vec::new, |chars| keyword_words(&chars))
 }
 
-/// A frame's keywords as words, in `KeywordFlag`'s order, since the effective
+/// A frame's keywords as words, in `FlagKeyword`'s order, since the effective
 /// set is a hash set: the board's text and the window's both print them so.
 pub fn keyword_words(chars: &EffectiveCharacteristics) -> Vec<&'static str> {
-    let mut flags: Vec<KeywordFlag> = chars.keyword_flags.iter().copied().collect();
+    let mut flags: Vec<FlagKeyword> = chars.flag_keywords.iter().copied().collect();
     flags.sort();
     flags.into_iter().map(keyword_name).collect()
 }
 
 /// A keyword as it prints, one arm per flag and no wildcard: a new flag does
 /// not compile until this says what it prints as.
-pub fn keyword_name(flag: KeywordFlag) -> &'static str {
+pub fn keyword_name(flag: FlagKeyword) -> &'static str {
     match flag {
-        KeywordFlag::Deathtouch => "deathtouch",
-        KeywordFlag::Defender => "defender",
-        KeywordFlag::DoubleStrike => "double strike",
-        KeywordFlag::FirstStrike => "first strike",
-        KeywordFlag::Flash => "flash",
-        KeywordFlag::Flying => "flying",
-        KeywordFlag::Haste => "haste",
-        KeywordFlag::Hexproof => "hexproof",
-        KeywordFlag::Indestructible => "indestructible",
-        KeywordFlag::Intimidate => "intimidate",
-        KeywordFlag::Lifelink => "lifelink",
-        KeywordFlag::Menace => "menace",
-        KeywordFlag::Reach => "reach",
-        KeywordFlag::Shroud => "shroud",
-        KeywordFlag::Trample => "trample",
-        KeywordFlag::Vigilance => "vigilance",
+        FlagKeyword::Deathtouch => "deathtouch",
+        FlagKeyword::Defender => "defender",
+        FlagKeyword::DoubleStrike => "double strike",
+        FlagKeyword::FirstStrike => "first strike",
+        FlagKeyword::Flash => "flash",
+        FlagKeyword::Flying => "flying",
+        FlagKeyword::Haste => "haste",
+        FlagKeyword::Hexproof => "hexproof",
+        FlagKeyword::Indestructible => "indestructible",
+        FlagKeyword::Intimidate => "intimidate",
+        FlagKeyword::Lifelink => "lifelink",
+        FlagKeyword::Menace => "menace",
+        FlagKeyword::Reach => "reach",
+        FlagKeyword::Shroud => "shroud",
+        FlagKeyword::Trample => "trample",
+        FlagKeyword::Vigilance => "vigilance",
     }
 }
 
@@ -598,7 +598,7 @@ pub fn option_label(game: &GameState, option: &DecisionOption) -> String {
         DecisionOption::Word(word) => word.to_string(),
         DecisionOption::Pile(pile) if pile.is_empty() => "The empty pile".to_string(),
         DecisionOption::Pile(pile) => format!("The pile of {}", listed(game, pile)),
-        DecisionOption::CounterType(counter) => counter.name().to_string(),
+        DecisionOption::CounterKind(counter) => counter.name().to_string(),
         DecisionOption::ManaTypeToPayGeneric(mana) => ManaSymbol::Colored(*mana).to_string(),
         DecisionOption::TriggerToOrder(TriggerToOrder { trigger_source, trigger_kind, objects_in_trigger_event }) => {
             let which = match trigger_kind {
@@ -650,14 +650,14 @@ pub fn mode_label(question: &Question, mode: ModeIndex) -> String {
 pub fn what_the_option_does(option: &DecisionOption) -> Option<&'static str> {
     let DecisionOption::Replacement(ReplacementEffectFrom::Counters { counter_type, effect, .. }) = option else { return None };
     match (counter_type, effect) {
-        (CounterType::Shield, CounterEffectKind::Replacement) => {
+        (CounterKind::Shield, CounterEffectKind::Replacement) => {
             Some("If this permanent would be destroyed as the result of an effect, instead remove a shield counter from it.")
         }
-        (CounterType::Shield, CounterEffectKind::Prevention) => {
+        (CounterKind::Shield, CounterEffectKind::Prevention) => {
             Some("If damage would be dealt to this permanent, prevent that damage and remove a shield counter from it.")
         }
-        (CounterType::Stun, _) => Some("If a permanent with a stun counter on it would become untapped, instead remove a stun counter from it."),
-        (CounterType::Finality, _) => Some("If this permanent would be put into a graveyard from the battlefield, exile it instead."),
+        (CounterKind::Stun, _) => Some("If a permanent with a stun counter on it would become untapped, instead remove a stun counter from it."),
+        (CounterKind::Finality, _) => Some("If this permanent would be put into a graveyard from the battlefield, exile it instead."),
         _ => None,
     }
 }
@@ -1575,7 +1575,7 @@ mod tests {
     use crate::state::battlefield::PermanentState;
     use crate::state::game_state::{GameState, Phase};
     use crate::types::card_types::{CardType, CreatureType};
-    use crate::types::effects::TokenDef;
+    use crate::types::effects::TokenDefinition;
     use crate::types::zones::Zone;
 
     #[test]
@@ -1603,14 +1603,14 @@ mod tests {
         let object = game.object_ref(bears).expect("the Bears are in the store");
         let counter = |counter_type, effect| DecisionOption::Replacement(ReplacementEffectFrom::Counters { object, counter_type, effect });
 
-        let finality = counter(CounterType::Finality, CounterEffectKind::Replacement);
+        let finality = counter(CounterKind::Finality, CounterEffectKind::Replacement);
         assert_eq!(option_label(&game, &finality), format!("Grizzly Bears ({bears}) · its finality counter"));
         assert_eq!(what_the_option_does(&finality), Some("If this permanent would be put into a graveyard from the battlefield, exile it instead."));
 
-        let shield = what_the_option_does(&counter(CounterType::Shield, CounterEffectKind::Replacement));
-        let its_prevention = what_the_option_does(&counter(CounterType::Shield, CounterEffectKind::Prevention));
+        let shield = what_the_option_does(&counter(CounterKind::Shield, CounterEffectKind::Replacement));
+        let its_prevention = what_the_option_does(&counter(CounterKind::Shield, CounterEffectKind::Prevention));
         assert_ne!(shield, its_prevention, "CR 122.1c's two effects are worded apart");
-        assert!(what_the_option_does(&counter(CounterType::Stun, CounterEffectKind::Replacement)).is_some());
+        assert!(what_the_option_does(&counter(CounterKind::Stun, CounterEffectKind::Replacement)).is_some());
         assert_eq!(what_the_option_does(&DecisionOption::Object(bears)), None, "an object's label says it all");
     }
 
@@ -1855,11 +1855,11 @@ mod tests {
     }
 
     #[test]
-    fn every_keyword_flag_prints_in_the_enums_order() {
+    fn every_flag_keyword_prints_in_the_enums_order() {
         use crate::test_support::{put_on_battlefield, setup_two_player_game, vanilla_creature};
 
         let mut game = setup_two_player_game();
-        let flags = [KeywordFlag::Shroud, KeywordFlag::Flying, KeywordFlag::Intimidate, KeywordFlag::Flash];
+        let flags = [FlagKeyword::Shroud, FlagKeyword::Flying, FlagKeyword::Intimidate, FlagKeyword::Flash];
         let id = put_on_battlefield(&mut game, vanilla_creature(1, 1, &flags), 0);
         assert_eq!(format_permanent(&game, id), "Test Creature 1/1 [flash, flying, intimidate, shroud]");
     }
@@ -1978,7 +1978,7 @@ mod tests {
         let bears = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
         let shield = |effect| {
             let object = game.object_ref(bears).unwrap();
-            option_label(&game, &DecisionOption::Replacement(ReplacementEffectFrom::Counters { object, counter_type: CounterType::Shield, effect }))
+            option_label(&game, &DecisionOption::Replacement(ReplacementEffectFrom::Counters { object, counter_type: CounterKind::Shield, effect }))
         };
         assert_eq!(shield(CounterEffectKind::Replacement), format!("Test Creature ({bears}) · its shield counter"));
         assert_eq!(shield(CounterEffectKind::Prevention), format!("Test Creature ({bears}) · its shield counter's prevention"));
@@ -2034,7 +2034,7 @@ mod tests {
         use crate::types::ids::ObjectOrPlayer;
         use crate::events::event::{CombatExit, EventId, UnattachRoute};
         use crate::state::game_state::{AbilityRef, StepType};
-        use crate::types::effects::CounterType;
+        use crate::types::effects::CounterKind;
         use crate::types::ids::{AbilityId, UntilReturnId};
         use crate::types::triggers::{DelayedDuration, TriggerOrigin, TriggerId};
         use crate::types::zones::ZoneChangeAct;
@@ -2122,8 +2122,8 @@ mod tests {
             GameEvent::ChoicesRevealed {
                 answers: vec![crate::types::effects::ChoiceAnswer { choosing_for_player: Some(1), value: ChosenValue::Objects(vec![reference(game, id())]) }],
             },
-            GameEvent::CountersPutOn { subject: ObjectOrPlayer::Object(reference(game, id())), counter_type: CounterType::PlusOnePlusOne, n: 1, by: 0, now: 1 },
-            GameEvent::CountersRemovedFrom { subject: ObjectOrPlayer::Object(reference(game, id())), counter_type: CounterType::PlusOnePlusOne, n: 1, by: None, now: 0 },
+            GameEvent::CountersPutOn { subject: ObjectOrPlayer::Object(reference(game, id())), counter_type: CounterKind::PlusOnePlusOne, n: 1, by: 0, now: 1 },
+            GameEvent::CountersRemovedFrom { subject: ObjectOrPlayer::Object(reference(game, id())), counter_type: CounterKind::PlusOnePlusOne, n: 1, by: None, now: 0 },
             GameEvent::Attached {
                 attachment: reference(game, attached),
                 host: reference(game, host),
@@ -2139,7 +2139,7 @@ mod tests {
             GameEvent::ControlChanged { to: 1, lki: lki(game, controlled) },
             GameEvent::LeftTheGame { departed: DepartedObject::WithoutLki { object: reference(game, id()), owner: 1 }, from: Zone::Battlefield },
             GameEvent::SameZoneMove { zone: Zone::Battlefield, act: ZoneChangeAct::Destroyed, applied: None, lki: lki(game, kept) },
-            GameEvent::TokenCreated { token: reference(game, id()), owner: 0, zone: Zone::Battlefield, definition: Arc::new(TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Goblin])) },
+            GameEvent::TokenCreated { token: reference(game, id()), owner: 0, zone: Zone::Battlefield, definition: Arc::new(TokenDefinition::creature(1, 1, &[Color::Red], &[CreatureType::Goblin])) },
             GameEvent::TokenCeasedToExist { token: reference(game, id()) },
             GameEvent::StateBasedActionPerformed,
         ]

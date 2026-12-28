@@ -14,7 +14,7 @@
 use std::sync::Arc;
 
 use crate::oracle::characteristics::{FrameContext, ObjectInformation};
-use crate::types::effects::{Antecedent, ObjectSet};
+use crate::types::effects::{ObjectAntecedent, ObjectSet};
 use crate::engine::layers::board::{
     compute_board, compute_board_to, is_dynamic, pass_membership, record_intrinsic, Board, PassMembership, RowNote,
     EffectMembershipTest,
@@ -28,7 +28,7 @@ use crate::objects::card_data::{AbilityDef, CardData};
 use crate::state::game_state::GameState;
 #[cfg(debug_assertions)]
 use crate::state::layer_memo::AuditOwed;
-use crate::types::effects::CounterType;
+use crate::types::effects::CounterKind;
 use crate::types::ids::{AbilityId, ObjectId, PlayerId};
 use crate::state::layer_memo::GatedWalkInput;
 use crate::types::zones::ZoneSet;
@@ -68,7 +68,7 @@ pub(crate) fn seed_frame(card: &CardData, controller: PlayerId, control_since_tu
         types: card.types,
         subtypes: card.subtypes.clone(),
         supertypes: card.supertypes.clone(),
-        keyword_flags: card.keyword_flags.clone(),
+        flag_keywords: card.flag_keywords.clone(),
         abilities: Arc::clone(&card.abilities),
         power: card.power,
         toughness: card.toughness,
@@ -573,7 +573,7 @@ pub(crate) fn base_controller(
 pub(super) struct FilterPlayers<'a, 'l> {
     effect: Option<&'a ContinuousEffect>,
     /// The object the filter is relative to — the row's source, or the
-    /// object whose CDA is counting — the source `ObjectFilter::NotSource`
+    /// object whose CDA is counting — the source `ObjectFilter::NotThisObject`
     /// excludes.
     source: ObjectId,
     game: &'a GameState,
@@ -607,7 +607,7 @@ impl<'a, 'l> FilterPlayers<'a, 'l> {
     /// through CR 109.5): "you" is `locked_you` when the asker fixed it — a
     /// triggered ability's controller as it triggered — or else the source's
     /// current controller off its live frame, exactly as a static row's is.
-    /// The source is the one `ObjectFilter::NotSource` excludes, and its owner
+    /// The source is the one `ObjectFilter::NotThisObject` excludes, and its owner
     /// is `owner_if_gone` once the store has lost it, off its last known
     /// information (CR 108.3). Both are resolved up front, since there is no
     /// row to re-derive them from.
@@ -704,16 +704,16 @@ impl FilterReferents for FilterPlayers<'_, '_> {
     }
 
     /// The source, now: a static ability has no triggering event.
-    fn defending_player(&self, game: &GameState, creature: Antecedent) -> Option<PlayerId> {
+    fn defending_player(&self, game: &GameState, creature: ObjectAntecedent) -> Option<PlayerId> {
         match creature {
-            Antecedent::ThisObject => {
+            ObjectAntecedent::ThisObject => {
                 ObjectInformation::Current(self.source).defending_player(game, &|input| self.board.note_gated_read(input))
             }
-            Antecedent::Triggering(_) | Antecedent::PaidWith(_) => None,
+            ObjectAntecedent::TriggerEventObject(_) | ObjectAntecedent::PaidWith(_) => None,
         }
     }
 
-    fn counters_on(&self, game: &GameState, id: ObjectId, kind: Option<CounterType>) -> u32 {
+    fn counters_on(&self, game: &GameState, id: ObjectId, kind: Option<CounterKind>) -> u32 {
         self.board.entity(game, id).map_or(0, |entity| entity.counters_of(kind))
     }
 }
@@ -782,12 +782,12 @@ fn resolve_set_controller(
         // CR 508.5: an attacking source's defending player. A static has no
         // triggering event, and "defending player" with no creature names no
         // one player.
-        PlayerRef::DefendingPlayer(Antecedent::ThisObject) => {
+        PlayerRef::DefendingPlayer(ObjectAntecedent::ThisObject) => {
             ObjectInformation::Current(effect.source)
                 .defending_player(game, &|input| board.note_gated_read(input))
                 .filter(|&p| still_playing(p))
         }
-        PlayerRef::DefendingPlayer(Antecedent::Triggering(_) | Antecedent::PaidWith(_))
+        PlayerRef::DefendingPlayer(ObjectAntecedent::TriggerEventObject(_) | ObjectAntecedent::PaidWith(_))
         | PlayerRef::AnyDefendingPlayer
         | PlayerRef::NamedBy(_)
         | PlayerRef::AnyPlayer
@@ -857,8 +857,8 @@ pub(super) fn evaluate_pt_value(
 ) -> Option<i32> {
     match value {
         PtValue::Fixed(n) => Some(*n),
-        PtValue::Dynamic(expr) => {
-            evaluate_amount(expr, game, chars, object_id, layer_index, board, origin)
+        PtValue::Dynamic(amount) => {
+            evaluate_amount(amount, game, chars, object_id, layer_index, board, origin)
         }
     }
 }
@@ -873,7 +873,7 @@ pub(super) fn evaluate_pt_value(
 /// `layer_index` is strictly below the ceiling of the walk that made it. A
 /// Tarmogoyf in a graveyard counting itself bottoms out for exactly that reason.
 pub(super) fn evaluate_amount(
-    expr: &crate::types::effects::AmountExpr,
+    amount: &crate::types::effects::AmountExpr,
     game: &GameState,
     chars: &EffectiveCharacteristics,
     object_id: ObjectId,
@@ -883,7 +883,7 @@ pub(super) fn evaluate_amount(
 ) -> Option<i32> {
     use crate::types::effects::{AmountExpr, ObjectFilter, PlayerRef};
 
-    match expr {
+    match amount {
         AmountExpr::Fixed(n) => Some(*n as i32),
 
         // CR 202.3b — an object with no mana cost has mana value 0.
@@ -1027,7 +1027,7 @@ fn amount_players<'a, 'l>(
 /// itself for `Itself`.
 ///
 /// **That identity is `codebase-state.md` item 57's answer.** The item warned
-/// that a cost evaluator for `SourcePower` would be a *third* evaluator whose
+/// that a cost evaluator for `ThisObjectsPower` would be a *third* evaluator whose
 /// entitlement nobody had argued. It is instead a third **caller** of the one
 /// leaf table, and the entitlement is argued once (`cost-architecture.md`
 /// §3.7): CR 613.11 applies cost effects after every other continuous effect,
@@ -1035,7 +1035,7 @@ fn amount_players<'a, 'l>(
 /// rule describes — the memo for a member's frame, the real battlefield for a
 /// count.
 ///
-/// **`SourcePower` is answered here and refused by [`evaluate_amount`]**, and
+/// **`ThisObjectsPower` is answered here and refused by [`evaluate_amount`]**, and
 /// that split is the whole point. `object` being the source means this caller
 /// reads its own `chars.power` — the *effective* one, so an anthem on the
 /// source moves the amount — and makes no cross-object read at all. The walk
@@ -1044,7 +1044,7 @@ fn amount_players<'a, 'l>(
 /// cross-object read mid-pass, which is the CR 613.8 dependency it refuses on
 /// purpose. Same leaf, two callers, one of which is entitled to it.
 pub fn settled_amount(
-    expr: &crate::types::effects::AmountExpr,
+    amount: &crate::types::effects::AmountExpr,
     game: &GameState,
     object: ObjectId,
 ) -> Option<i32> {
@@ -1053,10 +1053,10 @@ pub fn settled_amount(
     // power at all, an enchantment or a creature that stopped being one — is
     // "no amount", which every consumer reads as "reduce nothing" rather than
     // as zero-by-assumption.
-    if matches!(expr, crate::types::effects::AmountExpr::SourcePower) {
+    if matches!(amount, crate::types::effects::AmountExpr::ThisObjectsPower) {
         return chars.power;
     }
-    evaluate_amount(expr, game, &chars, object, LAYER_ORDER.len(), &Board::settled(), None)
+    evaluate_amount(amount, game, &chars, object, LAYER_ORDER.len(), &Board::settled(), None)
 }
 
 /// A modification with its reads already made, ready to be written to a
@@ -1249,11 +1249,11 @@ pub(super) fn apply_resolved(resolved: &Resolved<'_>, chars: &mut EffectiveChara
         EffectModification::RemoveAllColors => { chars.colors.clear(); }
 
         // Layer 6
-        EffectModification::GrantKeywordFlag(kw) => { chars.keyword_flags.insert(*kw); }
+        EffectModification::GrantFlagKeyword(kw) => { chars.flag_keywords.insert(*kw); }
         // CR 113.10b — "effects that remove an ability remove all instances of
         // it". For a keyword flag that is structural: a `HashSet` never held
         // more than one.
-        EffectModification::RemoveKeywordFlag(kw) => { chars.keyword_flags.remove(kw); }
+        EffectModification::LoseFlagKeyword(kw) => { chars.flag_keywords.remove(kw); }
         // CR 113.10b again, and here it is *not* structural: `abilities` is a
         // `Vec` and the same ability can genuinely appear twice — printed on
         // the card and granted on top of it. `retain`, never "remove the first
@@ -1263,7 +1263,7 @@ pub(super) fn apply_resolved(resolved: &Resolved<'_>, chars: &mut EffectiveChara
                 .retain(|a| a.id.definition() != ability_id.definition());
         }
         EffectModification::LoseAllAbilities => {
-            chars.keyword_flags.clear();
+            chars.flag_keywords.clear();
             chars.clear_abilities();
         }
 
@@ -1278,14 +1278,14 @@ pub(super) fn apply_resolved(resolved: &Resolved<'_>, chars: &mut EffectiveChara
 mod tests {
     use crate::test_support::place_on_battlefield;
     use super::*;
-    use crate::types::effects::CounterType;
+    use crate::types::effects::CounterKind;
     use crate::types::replacement::EnterMods;
     use crate::objects::card_data::CardDataBuilder;
     use crate::objects::object::GameObject;
     use crate::types::card_types::CardType;
     use crate::types::colors::Color;
     use crate::types::effects::PlayerRef;
-    use crate::types::keywords::KeywordFlag;
+    use crate::types::keywords::FlagKeyword;
     use crate::types::mana::{ManaCost, ManaType};
     use crate::types::zones::Zone;
     use crate::test_support::continuous_effect_on;
@@ -1411,7 +1411,7 @@ mod tests {
         let obj = GameObject::new(data, 0, Zone::Battlefield);
         let id = game.add_object(obj);
         place_on_battlefield(&mut game, id, 0, &EnterMods::NONE);
-        game.add_counters(id, CounterType::PlusOnePlusOne, 2);
+        game.add_counters(id, CounterKind::PlusOnePlusOne, 2);
 
         let chars = compute_characteristics(&game, id).unwrap();
         assert_eq!(chars.power, Some(4));
@@ -1425,7 +1425,7 @@ mod tests {
         let data = CardDataBuilder::new("Grizzly Bears").card_type(CardType::Creature).power_toughness(2, 2).build();
         let id = game.add_object(GameObject::new(data, 0, Zone::Battlefield));
         place_on_battlefield(&mut game, id, 0, &EnterMods::NONE);
-        game.add_counters(id, CounterType::PlusOnePlusOne, u32::MAX);
+        game.add_counters(id, CounterKind::PlusOnePlusOne, u32::MAX);
 
         let chars = compute_characteristics(&game, id).unwrap();
         assert_eq!((chars.power, chars.toughness), (Some(i32::MAX), Some(i32::MAX)));
@@ -1442,8 +1442,8 @@ mod tests {
         let obj = GameObject::new(data, 0, Zone::Battlefield);
         let id = game.add_object(obj);
         place_on_battlefield(&mut game, id, 0, &EnterMods::NONE);
-        game.add_counters(id, CounterType::PlusOnePlusOne, 3);
-        game.add_counters(id, CounterType::MinusOneMinusOne, 1);
+        game.add_counters(id, CounterKind::PlusOnePlusOne, 3);
+        game.add_counters(id, CounterKind::MinusOneMinusOne, 1);
 
         let chars = compute_characteristics(&game, id).unwrap();
         // Net: +3 -1 = +2
@@ -1482,17 +1482,17 @@ mod tests {
         let data = CardDataBuilder::new("Serra Angel")
             .card_type(CardType::Creature)
             .power_toughness(4, 4)
-            .keyword_flag(KeywordFlag::Flying)
-            .keyword_flag(KeywordFlag::Vigilance)
+            .flag_keyword(FlagKeyword::Flying)
+            .flag_keyword(FlagKeyword::Vigilance)
             .build();
         let obj = GameObject::new(data, 0, Zone::Battlefield);
         let id = game.add_object(obj);
         place_on_battlefield(&mut game, id, 0, &EnterMods::NONE);
 
         let chars = compute_characteristics(&game, id).unwrap();
-        assert!(chars.keyword_flags.contains(&KeywordFlag::Flying));
-        assert!(chars.keyword_flags.contains(&KeywordFlag::Vigilance));
-        assert!(!chars.keyword_flags.contains(&KeywordFlag::Trample));
+        assert!(chars.flag_keywords.contains(&FlagKeyword::Flying));
+        assert!(chars.flag_keywords.contains(&FlagKeyword::Vigilance));
+        assert!(!chars.flag_keywords.contains(&FlagKeyword::Trample));
     }
 
     // COVERS-PARTIAL: ATOM-613.4c-001
@@ -1539,12 +1539,12 @@ mod tests {
             id,
             Layer::Layer6Ability,
             1,
-            EffectModification::GrantKeywordFlag(KeywordFlag::Flying),
+            EffectModification::GrantFlagKeyword(FlagKeyword::Flying),
         );
         game.continuous_effects.add(effect);
 
         let chars = compute_characteristics(&game, id).unwrap();
-        assert!(chars.keyword_flags.contains(&KeywordFlag::Flying));
+        assert!(chars.flag_keywords.contains(&FlagKeyword::Flying));
     }
 
     #[test]
@@ -1577,7 +1577,7 @@ mod tests {
             source: anthem_source,
             origin: EffectOrigin::Resolution,
             layer: Layer::Layer7cModifyPT,
-            duration: Duration::WhileSourceOnBattlefield,
+            duration: Duration::WhileThisObjectOnBattlefield,
             controller: 0,
             created_on_turn: 1,
             timestamp: 1,
@@ -1626,7 +1626,7 @@ mod tests {
             source: aura,
             origin: EffectOrigin::Resolution,
             layer: Layer::Layer7cModifyPT,
-            duration: Duration::WhileSourceOnBattlefield,
+            duration: Duration::WhileThisObjectOnBattlefield,
             controller: 0,
             created_on_turn: 1,
             timestamp,
@@ -1819,7 +1819,7 @@ mod tests {
             source: source_id,
             origin: EffectOrigin::Resolution,
             layer: Layer::Layer5Color,
-            duration: Duration::WhileSourceOnBattlefield,
+            duration: Duration::WhileThisObjectOnBattlefield,
             controller: 0,
             created_on_turn: 1,
             timestamp: game.allocate_timestamp(),
@@ -1855,7 +1855,7 @@ mod tests {
         let obj = GameObject::new(data, 0, Zone::Battlefield);
         let id = game.add_object(obj);
         place_on_battlefield(&mut game, id, 0, &EnterMods::NONE);
-        game.add_counters(id, CounterType::PlusOnePlusOne, 2);
+        game.add_counters(id, CounterKind::PlusOnePlusOne, 2);
 
         // Register a switch P/T effect (layer 7d)
         let effect = continuous_effect_on(
@@ -2048,7 +2048,7 @@ mod tests {
             source: l5_source,
             origin: EffectOrigin::Resolution,
             layer: Layer::Layer5Color,
-            duration: Duration::WhileSourceOnBattlefield,
+            duration: Duration::WhileThisObjectOnBattlefield,
             controller: 0,
             created_on_turn: 1,
             timestamp: game.allocate_timestamp(),
@@ -2077,7 +2077,7 @@ mod tests {
     use crate::objects::card_data::CardData;
     use crate::test_support::{creature_with_abilities, put_on_battlefield, textless_static};
     use crate::types::effects::{
-        AmountExpr, Duration, Effect, EffectRecipient, ObjectFilter, Primitive,
+        AmountExpr, Duration, Effect, EffectRecipient, ObjectFilter, EffectPrimitive,
     };
     use std::sync::Arc;
 
@@ -2087,11 +2087,11 @@ mod tests {
             "Anthem Bear",
             2,
             2,
-            vec![textless_static(Effect::Atom(
-                Primitive::ModifyPowerToughness(
+            vec![textless_static(Effect::Instruction(
+                EffectPrimitive::ModifyPowerToughness(
                     AmountExpr::Fixed(1),
                     AmountExpr::Fixed(1),
-                    Duration::WhileSourceOnBattlefield,
+                    Duration::WhileThisObjectOnBattlefield,
                 ),
                 EffectRecipient::FilteredPermanents(ObjectFilter::And(
                     Box::new(ObjectFilter::ByType(CardType::Creature)),
@@ -2135,16 +2135,16 @@ mod tests {
             CardDataBuilder::new("Bears").card_type(CardType::Creature).power_toughness(2, 2).build(),
             0,
         );
-        let mut mods = EnterMods::with_counters(CounterType::PlusOnePlusOne, 2);
-        mods.merge(&EnterMods::with_counters(CounterType::Flying, 1));
+        let mut mods = EnterMods::with_counters(CounterKind::PlusOnePlusOne, 2);
+        mods.merge(&EnterMods::with_counters(CounterKind::Flying, 1));
 
         let frame = compute_as_entering(&game, bears, 0, &mods).unwrap();
         assert_eq!(frame.power, Some(4), "CR 122.1a counters it would enter with, at 7c");
-        assert!(frame.keyword_flags.contains(&KeywordFlag::Flying), "CR 122.1b, at layer 6");
+        assert!(frame.flag_keywords.contains(&FlagKeyword::Flying), "CR 122.1b, at layer 6");
 
         let real = compute_characteristics(&game, bears).unwrap();
         assert_eq!(real.power, Some(2));
-        assert!(!real.keyword_flags.contains(&KeywordFlag::Flying));
+        assert!(!real.flag_keywords.contains(&FlagKeyword::Flying));
     }
 
     /// Clause (3) for an object that has not moved yet: the zone gate admits it
@@ -2235,7 +2235,7 @@ mod tests {
         use crate::types::effects::{AmountExpr, ObjectFilter};
 
         let mut game = setup_two_player_game();
-        let expr = AmountExpr::CountOf(ObjectSet::battlefield_filter(ObjectFilter::And(
+        let amount = AmountExpr::CountOf(ObjectSet::battlefield_filter(ObjectFilter::And(
             Box::new(ObjectFilter::ByType(CardType::Artifact)),
             Box::new(ObjectFilter::ByController(PlayerRef::You)),
         )));
@@ -2245,34 +2245,34 @@ mod tests {
         // castability preview can ask this at all.
         let mine = put_in_hand(&mut game, vanilla_creature(1, 1, &[]), 0);
         let theirs = put_in_hand(&mut game, vanilla_creature(1, 1, &[]), 1);
-        assert_eq!(settled_amount(&expr, &game, mine), Some(0));
+        assert_eq!(settled_amount(&amount, &game, mine), Some(0));
 
         put_on_battlefield(&mut game, card_of_type("Rock", CardType::Artifact), 0);
         put_on_battlefield(&mut game, card_of_type("Their Rock", CardType::Artifact), 1);
         put_on_battlefield(&mut game, crate::cards::printings::grizzly_bears(), 0);
-        assert_eq!(settled_amount(&expr, &game, mine), Some(1), "P0's artifacts, not P1's and not a bear");
-        assert_eq!(settled_amount(&expr, &game, theirs), Some(1), "and P1's, P1's");
+        assert_eq!(settled_amount(&amount, &game, mine), Some(1), "P0's artifacts, not P1's and not a bear");
+        assert_eq!(settled_amount(&amount, &game, theirs), Some(1), "and P1's, P1's");
     }
 
-    /// `SourcePower` off the source's **effective** frame, which is what
+    /// `ThisObjectsPower` off the source's **effective** frame, which is what
     /// CR 613.11 entitles a cost effect to: an anthem on the source moves the
     /// amount, and a source with no power at all has no amount rather than
     /// zero.
     #[test]
     fn settled_amount_answers_source_power_off_the_effective_frame() {
-        use crate::types::effects::AmountExpr::SourcePower;
+        use crate::types::effects::AmountExpr::ThisObjectsPower;
         let mut game = crate::test_support::setup_two_player_game();
         let bears = put_on_battlefield(&mut game, crate::cards::printings::grizzly_bears(), 0);
-        assert_eq!(settled_amount(&SourcePower, &game, bears), Some(2));
+        assert_eq!(settled_amount(&ThisObjectsPower, &game, bears), Some(2));
 
         put_on_battlefield(&mut game, crate::cards::printings::glorious_anthem(), 0);
-        assert_eq!(settled_amount(&SourcePower, &game, bears), Some(3), "the anthem is in the frame");
+        assert_eq!(settled_amount(&ThisObjectsPower, &game, bears), Some(3), "the anthem is in the frame");
 
         let rock = put_on_battlefield(&mut game, crate::test_support::card_of_type("Rock", CardType::Artifact), 0);
-        assert_eq!(settled_amount(&SourcePower, &game, rock), None, "no power at all is not zero");
+        assert_eq!(settled_amount(&ThisObjectsPower, &game, rock), None, "no power at all is not zero");
     }
 
-    /// And the walk still refuses it. The reader may answer `SourcePower`
+    /// And the walk still refuses it. The reader may answer `ThisObjectsPower`
     /// because its `object` *is* the source; `evaluate_amount` is handed an
     /// affected object whose row's source is elsewhere, and reaching that
     /// object's frame mid-pass is the CR 613.8 dependency it declines to
@@ -2286,7 +2286,7 @@ mod tests {
         let bears = put_on_battlefield(&mut game, crate::cards::printings::grizzly_bears(), 0);
         let chars = compute_characteristics(&game, bears).unwrap();
         let _ = evaluate_amount(
-            &crate::types::effects::AmountExpr::SourcePower,
+            &crate::types::effects::AmountExpr::ThisObjectsPower,
             &game,
             &chars,
             bears,

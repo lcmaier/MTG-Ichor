@@ -32,10 +32,10 @@ use mtgsim::cards::printings::forest;
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{
-    Condition, CostAnswer, CounterType, Effect, EffectRecipient, ManaOutput, ObjectValue, PickTotal, PlayerFact, PlayerRef, PlayerSet, Primitive, SelectionFilter, TargetCount, ValueChoice, ValueIs,
+    Condition, CostAnswer, CounterKind, Effect, EffectRecipient, ManaOutput, ObjectValue, ChoiceTotalBound, PlayerFact, PlayerRef, PlayerSet, EffectPrimitive, ObjectOrPlayerFilter, TargetCount, ValueChoice, ValueIs,
 };
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
-use mtgsim::types::keywords::KeywordFlag;
+use mtgsim::types::keywords::FlagKeyword;
 use mtgsim::types::mana::ManaType;
 use mtgsim::types::zones::ZoneChangeAct;
 use mtgsim::words::display::rejection;
@@ -505,7 +505,7 @@ fn a_may_on_an_instruction_that_wont_happen_is_not_offered() {
 fn a_regenerated_bear_and_a_forest(game: &mut GameState) -> (ObjectId, ObjectId) {
     let bear = put_on_battlefield(game, creature_of_color("A Bear", Color::Green), 1);
     let forest = put_on_battlefield(game, forest(), 1);
-    let shield = blue_instant("A Shield", "Regenerate target creature.", Effect::Atom(Primitive::Regenerate, target_creature()));
+    let shield = blue_instant("A Shield", "Regenerate target creature.", Effect::Instruction(EffectPrimitive::Regenerate, target_creature()));
     cast(shield).paying_with(&[(ManaType::Blue, 1)]).on(game);
     game.resolve_top_of_stack(&ScriptedDecisionProvider::new()).expect("the shield is made");
     (bear, forest)
@@ -540,11 +540,11 @@ fn a_destroy_that_cant_be_regenerated_passes_over_a_regeneration_shield() {
 fn it_cant_be_regenerated_ends_with_the_destruction_it_follows() {
     let mut game = game_of_seats_at_the_turn_of(2, 0);
     let (bear, _) = a_regenerated_bear_and_a_forest(&mut game);
-    game.execute_action(GameAction::AddCounters { subject: ObjectOrPlayerId::Object(bear), counter: CounterType::Shield, n: 1, by: 1 }, &test_ctx())
+    game.execute_action(GameAction::AddCounters { subject: ObjectOrPlayerId::Object(bear), counter: CounterKind::Shield, n: 1, by: 1 }, &test_ctx())
         .expect("a shield counter");
     resolve_plague_spores(&mut game);
     assert!(game.battlefield.contains_key(&bear), "the shield counter replaced the destruction");
-    assert_eq!(game.battlefield[&bear].counter_count(CounterType::Shield), 0, "and was removed for it");
+    assert_eq!(game.battlefield[&bear].counter_count(CounterKind::Shield), 0, "and was removed for it");
 
     let doom = blue_instant("A Plain Destroy", "Destroy target creature.", destroy(target_creature()));
     cast(doom).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
@@ -713,12 +713,12 @@ fn a_creature_of_negative_power_makes_room_under_the_total() {
 fn keep_some_whose_total_power(is: ValueIs, text: &'static str) -> Arc<CardData> {
     let mine = || creature().and(you_control());
     let value = ValueChoice::Objects {
-        among: SelectionFilter::Permanent(mine()),
+        among: ObjectOrPlayerFilter::Permanent(mine()),
         count: TargetCount::AnyNumber,
-        total: Some(PickTotal { of: ObjectValue::Power, is }),
+        total: Some(ChoiceTotalBound { value: ObjectValue::Power, is }),
     };
-    let keep_step = Primitive::ChooseValue { value, how: you().into(), excludes_previous_choices: false, is_secret_choice: false };
-    let keep = Effect::Atom(keep_step, EffectRecipient::Implicit);
+    let keep_step = EffectPrimitive::Choose { value, choosers: you().into(), excludes_previous_choices: false, is_secret_choice: false };
+    let keep = Effect::Instruction(keep_step, EffectRecipient::NoneNamed);
     blue_instant("Keep Some", text, Effect::Sequence(vec![keep, destroy(each(mine().other_than(one_of_the_chosen_objects())))]))
 }
 
@@ -841,7 +841,7 @@ fn harsh_mercy_spares_a_creature_of_any_type_a_player_chose() {
     // Regenerated while it is the board's one creature, so the shield has
     // one target and asks nothing.
     let wall = put_on_battlefield(&mut game, creature_of_type(CreatureType::Wall, None, Some(Color::Green)), 1);
-    let shield = blue_instant("A Shield", "Regenerate target creature.", Effect::Atom(Primitive::Regenerate, target_creature()));
+    let shield = blue_instant("A Shield", "Regenerate target creature.", Effect::Instruction(EffectPrimitive::Regenerate, target_creature()));
     cast(shield).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
     game.resolve_top_of_stack(&ScriptedDecisionProvider::new()).expect("the shield is made");
     let goblin = put_on_battlefield(&mut game, creature_of_type(CreatureType::Goblin, None, Some(Color::Green)), 0);
@@ -883,15 +883,15 @@ fn harsh_mercy_spares_a_creature_of_any_type_a_player_chose() {
 #[test]
 fn fortunate_few_asks_you_then_each_other_player_among_what_is_not_chosen() {
     let mut game = game_of_seats_at_the_turn_of(3, 0);
-    let permanent = |name: &str, types: &[CardType], flags: &[KeywordFlag]| {
+    let permanent = |name: &str, types: &[CardType], flags: &[FlagKeyword]| {
         let builder = types.iter().fold(CardDataBuilder::new(name), |builder, card_type| builder.card_type(*card_type));
-        flags.iter().fold(builder, |builder, flag| builder.keyword_flag(*flag)).power_toughness(2, 2).build()
+        flags.iter().fold(builder, |builder, flag| builder.flag_keyword(*flag)).power_toughness(2, 2).build()
     };
     let my_artifact = put_on_battlefield(&mut game, permanent("My Artifact", &[CardType::Artifact], &[]), 0);
     let my_creature = put_on_battlefield(&mut game, permanent("My Creature", &[CardType::Creature], &[]), 0);
     let artifact_land = put_on_battlefield(&mut game, permanent("An Artifact Land", &[CardType::Artifact, CardType::Land], &[]), 0);
     let their_creature = put_on_battlefield(&mut game, permanent("Player 1's Creature", &[CardType::Creature], &[]), 1);
-    let indestructible = put_on_battlefield(&mut game, permanent("Player 1's Rock", &[CardType::Creature], &[KeywordFlag::Indestructible]), 1);
+    let indestructible = put_on_battlefield(&mut game, permanent("Player 1's Rock", &[CardType::Creature], &[FlagKeyword::Indestructible]), 1);
     let last_creature = put_on_battlefield(&mut game, permanent("Player 2's Creature", &[CardType::Creature], &[]), 2);
     let last_enchantment = put_on_battlefield(&mut game, permanent("Player 2's Enchantment", &[CardType::Enchantment], &[]), 2);
     cast(fortunate_few()).paying_with(&[(ManaType::White, 5)]).on(&mut game);
@@ -1069,7 +1069,7 @@ fn three_players_chosen_in_turn_are_three_different_players() {
         [(0, players(&[0, 1, 2])), (1, theirs.map(DecisionOption::Object).to_vec()), (0, players(&[0, 2]))],
         "any player; the chosen player's own creatures; then any other player"
     );
-    assert_eq!(game.battlefield[&theirs[1]].counter_count(CounterType::PlusOnePlusOne), 2);
+    assert_eq!(game.battlefield[&theirs[1]].counter_count(CounterKind::PlusOnePlusOne), 2);
     assert_eq!(game.players[0].hand.len(), hand + 1, "the second player drew");
     assert_eq!(game.players[2].life_total, life + 2, "the one player left is the third");
 }
@@ -1096,7 +1096,7 @@ fn with_two_players_no_third_player_is_chosen() {
     game.resolve_top_of_stack(&answers).expect("it resolves");
 
     assert_eq!(asked_in_order(&answers), [0], "the first player is the one question");
-    assert_eq!(game.battlefield[&mine].counter_count(CounterType::PlusOnePlusOne), 0, "player 1 controls no creature to put them on");
+    assert_eq!(game.battlefield[&mine].counter_count(CounterKind::PlusOnePlusOne), 0, "player 1 controls no creature to put them on");
     assert_eq!(game.players[0].hand.len(), hand + 1, "the second player is the one left: the controller");
     assert_eq!([0, 1].map(|seat: usize| game.players[seat].life_total), lives, "nobody is the third player");
 }

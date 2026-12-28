@@ -13,12 +13,12 @@
 //! `ATOM-614.11b-001` — CR 121.6c's "additional actions on a card after it's
 //! drawn" — has **no test, because it has no producer to get wrong.** The rule
 //! says the additional action is not performed on a card that arrived by
-//! replacement; nothing in `Primitive` performs an additional action on the
+//! replacement; nothing in `EffectPrimitive` performs an additional action on the
 //! card it drew, so there is no site at which the engine could perform one.
-//! `Primitive::DrawCards` returns no ids to a later atom and `Effect::Sequence`
+//! `EffectPrimitive::DrawCards` returns no ids to a later atom and `Effect::Sequence`
 //! threads nothing between its instructions (CR 608.2c). The printed shape is
 //! "draw a card **and reveal it**. If it isn't a land card, discard it" — four
-//! cards, and each also needs `Primitive::Discard` (RE-8) or the information
+//! cards, and each also needs `EffectPrimitive::Discard` (RE-8) or the information
 //! model, so the facility alone unblocks none of them. Uncovered with that
 //! reason; `backlog.md` §2.26 owns the mechanic
 //! (`replacement-architecture.md` §9, RE decision 1).
@@ -32,7 +32,7 @@ use mtgsim::test_support::{
     fill_library, put_in_hand, put_on_battlefield, setup_two_player_game, test_ctx,
     test_dp, fixture_object, drawn_by, resolve_for, total_drawn, game_with_stocked_libraries, take_the_draw_step, jump_to_upkeep,
 };
-use mtgsim::types::effects::{AmountExpr, Effect, EffectRecipient, Primitive};
+use mtgsim::types::effects::{AmountExpr, Effect, EffectRecipient, EffectPrimitive};
 use mtgsim::types::ids::{ObjectId, PlayerId};
 use mtgsim::types::zones::{Zone, ZoneChangeAct};
 use mtgsim::decision::question::{Question, DecisionOption};
@@ -50,8 +50,8 @@ use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
 fn draw_instruction(game: &mut GameState, player: PlayerId, n: u64, dp: &dyn DecisionProvider) {
     let source = put_in_hand(game, fixture_object(), player);
     let ctx = ResolutionContext::untargeted(source, player, mtgsim::events::cause::GeneratedBy::Spell);
-    let effect = Effect::Atom(
-        Primitive::DrawCards(AmountExpr::Fixed(n)),
+    let effect = Effect::Instruction(
+        EffectPrimitive::DrawCards(AmountExpr::Fixed(n)),
         EffectRecipient::Controller,
     );
     game.resolve_effect(&effect, &ctx, dp).expect("drawing");
@@ -66,7 +66,7 @@ fn draw_instruction(game: &mut GameState, player: PlayerId, n: u64, dp: &dyn Dec
 // The atom is "drawing N cards = N individual draws", which was true before
 // this phase and is now true through a different path: one `DrawCards`
 // proposal whose performer decomposes, rather than a loop in
-// `Primitive::DrawCards`. It gains a `COVERS:` here because the decomposition
+// `EffectPrimitive::DrawCards`. It gains a `COVERS:` here because the decomposition
 // is what the assertion is about — three `CardDrawn` events from one
 // instruction, and a library three shorter.
 #[test]
@@ -119,7 +119,7 @@ fn an_instruction_of_one_is_not_an_instruction_of_two_or_more() {
 /// Which of the two a given card is written as is the author's business; that
 /// the vocabulary can *hold* the difference is not, and it is what
 /// [`GameAction::DrawCards`] exists for. Before the instruction event,
-/// `Primitive::DrawCards(2)` lowered to the same two `DrawCard` proposals a
+/// `EffectPrimitive::DrawCards(2)` lowered to the same two `DrawCard` proposals a
 /// pair of cantrips does, and no pattern could have separated them — so the
 /// assertion is the pair, and a board with only one half would pass against an
 /// engine that watched everything.
@@ -139,12 +139,12 @@ fn one_instruction_of_two_is_a_different_event_from_two_instructions_of_one() {
     let mut two_of_one = game_with_stocked_libraries(2);
     put_on_battlefield(&mut two_of_one, alms_collector(), 0);
     let twice = Effect::Sequence(vec![
-        Effect::Atom(
-            Primitive::DrawCards(AmountExpr::Fixed(1)),
+        Effect::Instruction(
+            EffectPrimitive::DrawCards(AmountExpr::Fixed(1)),
             EffectRecipient::Controller,
         ),
-        Effect::Atom(
-            Primitive::DrawCards(AmountExpr::Fixed(1)),
+        Effect::Instruction(
+            EffectPrimitive::DrawCards(AmountExpr::Fixed(1)),
             EffectRecipient::Controller,
         ),
     ]);
@@ -446,7 +446,7 @@ fn notion_thief_takes_the_draw_before_an_empty_library_is_consulted() {
 // COVERS-PARTIAL: ATOM-614.11a-001
 //
 // The atom's replacement is "mill two cards then draw a card instead", whose
-// rider needs `Primitive::Mill` beside a draw; what it is proving is that each
+// rider needs `EffectPrimitive::Mill` beside a draw; what it is proving is that each
 // individual draw of an instruction of three is replaced and *completed* before
 // the next is proposed. Alms Collector is the printed effect that makes the
 // order observable without a mill: its rider draws for two players, so the
@@ -486,12 +486,12 @@ fn a_riders_draws_resolve_before_the_next_instruction_begins() {
     // replacement's two draws happen before the next instruction is proposed:
     // P0 P1 P0 P1, not P0 P0 P1 P1.
     let twice = Effect::Sequence(vec![
-        Effect::Atom(
-            Primitive::DrawCards(AmountExpr::Fixed(2)),
+        Effect::Instruction(
+            EffectPrimitive::DrawCards(AmountExpr::Fixed(2)),
             EffectRecipient::Controller,
         ),
-        Effect::Atom(
-            Primitive::DrawCards(AmountExpr::Fixed(2)),
+        Effect::Instruction(
+            EffectPrimitive::DrawCards(AmountExpr::Fixed(2)),
             EffectRecipient::Controller,
         ),
     ]);
@@ -542,7 +542,7 @@ fn notion_thief_takes_the_draw_and_a_vanilla_creature_leaves_it_alone() {
 /// that opponent still discards a card. The same is true of any other actions
 /// that opponent is instructed to do."*
 ///
-/// Tested on the second sentence. `Primitive::Discard` is `NotImplemented`
+/// Tested on the second sentence. `EffectPrimitive::Discard` is `NotImplemented`
 /// until RE-8, so the board is a draw-then-lose-life resolution — Night's
 /// Whisper's shape, on an unnamed fixture — and the assertion is that replacing
 /// the draw does nothing to the instruction beside it. CR 608.2c: each
@@ -555,12 +555,12 @@ fn the_opponents_other_instructions_still_happen() {
     let life_before = game.players[1].life_total;
 
     let draw_then_pay = Effect::Sequence(vec![
-        Effect::Atom(
-            Primitive::DrawCards(AmountExpr::Fixed(1)),
+        Effect::Instruction(
+            EffectPrimitive::DrawCards(AmountExpr::Fixed(1)),
             EffectRecipient::Controller,
         ),
-        Effect::Atom(
-            Primitive::LoseLife(AmountExpr::Fixed(2)),
+        Effect::Instruction(
+            EffectPrimitive::LoseLife(AmountExpr::Fixed(2)),
             EffectRecipient::Controller,
         ),
     ]);

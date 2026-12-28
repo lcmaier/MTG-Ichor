@@ -7,8 +7,8 @@ use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype, Supertype};
 use crate::types::colors::Color;
 use crate::types::cost_modification::{CostChange, CostModificationDef};
-use crate::types::effects::Antecedent;
-use crate::types::keywords::KeywordFlag;
+use crate::types::effects::ObjectAntecedent;
+use crate::types::keywords::FlagKeyword;
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::triggers::EventRole;
 
@@ -39,14 +39,14 @@ use crate::types::triggers::EventRole;
 pub fn hellrider() -> Arc<CardData> {
     let text = "Whenever a creature you control attacks, this creature deals 1 damage to the player or planeswalker it's attacking.";
     let creature_you_control = creature().and(you_control());
-    let one_damage = deal_damage(what_it_is_attacking(Antecedent::Triggering(EventRole::Attacker)), 1);
+    let one_damage = deal_damage(what_it_is_attacking(ObjectAntecedent::TriggerEventObject(EventRole::Attacker)), 1);
     CardDataBuilder::new("Hellrider")
         .mana_cost(ManaCost::build(&[ManaType::Red, ManaType::Red], 2))
         .color(Color::Red)
         .card_type(CardType::Creature)
         .subtype(Subtype::Creature(CreatureType::Devil))
         .power_toughness(3, 3)
-        .keyword_flag(KeywordFlag::Haste)
+        .flag_keyword(FlagKeyword::Haste)
         .rules_text(&format!("Haste\n{text}"))
         .ability(triggered_ability(text, whenever(attacks(creature_you_control), one_damage)))
         .build()
@@ -90,7 +90,7 @@ pub fn strangleroot_geist() -> Arc<CardData> {
         .subtype(Subtype::Creature(CreatureType::Spirit))
         .power_toughness(2, 1)
         .rules_text("Haste\nUndying")
-        .keyword_flag(KeywordFlag::Haste)
+        .flag_keyword(FlagKeyword::Haste)
         .ability(undying())
         .build()
 }
@@ -125,7 +125,7 @@ pub fn thalia_guardian_of_thraben() -> Arc<CardData> {
         .subtype(Subtype::Creature(CreatureType::Human))
         .subtype(Subtype::Creature(CreatureType::Soldier))
         .power_toughness(2, 1)
-        .keyword_flag(KeywordFlag::FirstStrike)
+        .flag_keyword(FlagKeyword::FirstStrike)
         .rules_text("First strike\nNoncreature spells cost {1} more to cast.")
         .ability(
             CostModificationDef::spells(

@@ -11,7 +11,7 @@ use crate::types::card_types::CardType;
 use crate::types::colors::Color;
 use crate::types::costs::Cost;
 use crate::types::effects::{Effect, TargetCount};
-use crate::types::keywords::KeywordFlag;
+use crate::types::keywords::FlagKeyword;
 use crate::types::mana::{ManaCost, ManaType};
 
 /// Explosive Derailment — {R}
@@ -83,7 +83,7 @@ pub fn final_showdown() -> Arc<CardData> {
     let board_wipe_mana = vec![Cost::Mana(ManaCost::build(&[ManaType::White, ManaType::White], 3))];
     let chosen_creature_gains_indestructible = Effect::Sequence(vec![
         you().choose_objects(creatures_you_control(), TargetCount::Exactly(1)),
-        the_chosen_objects().gains_keyword(KeywordFlag::Indestructible).until_end_of_turn(),
+        the_chosen_objects().gains_keyword(FlagKeyword::Indestructible).until_end_of_turn(),
     ]);
     CardDataBuilder::new("Final Showdown")
         .mana_cost(ManaCost::build(&[ManaType::White], 0))

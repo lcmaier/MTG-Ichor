@@ -10,7 +10,7 @@ counted_enum! {
 /// is process-independent, which `CLAUDE.md`'s determinism rule asks of any
 /// collection that reaches a count.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub enum CounterType {
+pub enum CounterKind {
     PlusOnePlusOne,
     MinusOneMinusOne,
     Loyalty,
@@ -58,35 +58,35 @@ pub enum CounterType {
 }
 }
 
-impl CounterType {
+impl CounterKind {
     /// The kind as a person reads it: `+1/+1`, `loyalty`, `first strike`. One
     /// table for everything that prints or parses a kind — the dev GUI, the
     /// scenario parser and its writer — so a new kind fails to compile until
     /// it has a name.
     pub fn name(self) -> &'static str {
         match self {
-            CounterType::PlusOnePlusOne => "+1/+1",
-            CounterType::MinusOneMinusOne => "-1/-1",
-            CounterType::Loyalty => "loyalty",
-            CounterType::Charge => "charge",
-            CounterType::Growth => "growth",
-            CounterType::Poison => "poison",
-            CounterType::Energy => "energy",
-            CounterType::Flying => "flying",
-            CounterType::Deathtouch => "deathtouch",
-            CounterType::Lifelink => "lifelink",
-            CounterType::Trample => "trample",
-            CounterType::FirstStrike => "first strike",
-            CounterType::DoubleStrike => "double strike",
-            CounterType::Hexproof => "hexproof",
-            CounterType::Indestructible => "indestructible",
-            CounterType::Menace => "menace",
-            CounterType::Reach => "reach",
-            CounterType::Vigilance => "vigilance",
-            CounterType::Haste => "haste",
-            CounterType::Shield => "shield",
-            CounterType::Stun => "stun",
-            CounterType::Finality => "finality",
+            CounterKind::PlusOnePlusOne => "+1/+1",
+            CounterKind::MinusOneMinusOne => "-1/-1",
+            CounterKind::Loyalty => "loyalty",
+            CounterKind::Charge => "charge",
+            CounterKind::Growth => "growth",
+            CounterKind::Poison => "poison",
+            CounterKind::Energy => "energy",
+            CounterKind::Flying => "flying",
+            CounterKind::Deathtouch => "deathtouch",
+            CounterKind::Lifelink => "lifelink",
+            CounterKind::Trample => "trample",
+            CounterKind::FirstStrike => "first strike",
+            CounterKind::DoubleStrike => "double strike",
+            CounterKind::Hexproof => "hexproof",
+            CounterKind::Indestructible => "indestructible",
+            CounterKind::Menace => "menace",
+            CounterKind::Reach => "reach",
+            CounterKind::Vigilance => "vigilance",
+            CounterKind::Haste => "haste",
+            CounterKind::Shield => "shield",
+            CounterKind::Stun => "stun",
+            CounterKind::Finality => "finality",
         }
     }
 
@@ -106,32 +106,32 @@ impl CounterType {
     /// to replace. Exhaustive, so a new kind says which side it is on.
     pub fn makes_a_replacement(self) -> bool {
         match self {
-            CounterType::Shield | CounterType::Stun | CounterType::Finality => true,
-            CounterType::PlusOnePlusOne
-            | CounterType::MinusOneMinusOne
-            | CounterType::Loyalty
-            | CounterType::Charge
-            | CounterType::Growth
-            | CounterType::Poison
-            | CounterType::Energy
-            | CounterType::Flying
-            | CounterType::Deathtouch
-            | CounterType::Lifelink
-            | CounterType::Trample
-            | CounterType::FirstStrike
-            | CounterType::DoubleStrike
-            | CounterType::Hexproof
-            | CounterType::Indestructible
-            | CounterType::Menace
-            | CounterType::Reach
-            | CounterType::Vigilance
-            | CounterType::Haste => false,
+            CounterKind::Shield | CounterKind::Stun | CounterKind::Finality => true,
+            CounterKind::PlusOnePlusOne
+            | CounterKind::MinusOneMinusOne
+            | CounterKind::Loyalty
+            | CounterKind::Charge
+            | CounterKind::Growth
+            | CounterKind::Poison
+            | CounterKind::Energy
+            | CounterKind::Flying
+            | CounterKind::Deathtouch
+            | CounterKind::Lifelink
+            | CounterKind::Trample
+            | CounterKind::FirstStrike
+            | CounterKind::DoubleStrike
+            | CounterKind::Hexproof
+            | CounterKind::Indestructible
+            | CounterKind::Menace
+            | CounterKind::Reach
+            | CounterKind::Vigilance
+            | CounterKind::Haste => false,
         }
     }
 
     /// The kind [`Self::name`] spells as `name`.
-    pub fn named(name: &str) -> Option<CounterType> {
-        CounterType::ALL.into_iter().find(|kind| kind.name() == name)
+    pub fn named(name: &str) -> Option<CounterKind> {
+        CounterKind::ALL.into_iter().find(|kind| kind.name() == name)
     }
 
     /// The keyword this counter grants (CR 122.1b), or `None` if it is not a
@@ -141,8 +141,8 @@ impl CounterType {
     /// > battlefield causes that object to gain that keyword.
     ///
     /// CR 122.1b names fifteen keywords plus their variants. Twelve of them are
-    /// `CounterType` variants today; the missing three are decayed, exalted and
-    /// shadow. Decayed and exalted are not `KeywordFlag`s at all -- they are
+    /// `CounterKind` variants today; the missing three are decayed, exalted and
+    /// shadow. Decayed and exalted are not `FlagKeyword`s at all -- they are
     /// quadrant-3 keywords with ability bodies (CR 702.147, 702.83), so they
     /// will arrive as `AbilityDef`s and want a different bridge than this one.
     /// Shadow is a plain flag and just has no card needing it yet.
@@ -153,36 +153,36 @@ impl CounterType {
     /// same reason: the state is already owned, and reconciling registry rows
     /// against every counter mutation is the pattern that turns effect
     /// existence into a fixpoint.
-    pub fn keyword_granted(self) -> Option<crate::types::keywords::KeywordFlag> {
-        use crate::types::keywords::KeywordFlag as K;
+    pub fn keyword_granted(self) -> Option<crate::types::keywords::FlagKeyword> {
+        use crate::types::keywords::FlagKeyword as K;
         Some(match self {
-            CounterType::Flying => K::Flying,
-            CounterType::Deathtouch => K::Deathtouch,
-            CounterType::Lifelink => K::Lifelink,
-            CounterType::Trample => K::Trample,
-            CounterType::FirstStrike => K::FirstStrike,
-            CounterType::DoubleStrike => K::DoubleStrike,
-            CounterType::Hexproof => K::Hexproof,
-            CounterType::Indestructible => K::Indestructible,
-            CounterType::Menace => K::Menace,
-            CounterType::Reach => K::Reach,
-            CounterType::Vigilance => K::Vigilance,
-            CounterType::Haste => K::Haste,
+            CounterKind::Flying => K::Flying,
+            CounterKind::Deathtouch => K::Deathtouch,
+            CounterKind::Lifelink => K::Lifelink,
+            CounterKind::Trample => K::Trample,
+            CounterKind::FirstStrike => K::FirstStrike,
+            CounterKind::DoubleStrike => K::DoubleStrike,
+            CounterKind::Hexproof => K::Hexproof,
+            CounterKind::Indestructible => K::Indestructible,
+            CounterKind::Menace => K::Menace,
+            CounterKind::Reach => K::Reach,
+            CounterKind::Vigilance => K::Vigilance,
+            CounterKind::Haste => K::Haste,
             // CR 122.1b names fifteen keywords; none of these is one. The
             // three replacement counters are emphatically not keyword counters
             // — an indestructible counter grants a keyword and a shield counter
             // creates a replacement effect, and conflating them would give a
             // shielded permanent permanent protection instead of one use.
-            CounterType::PlusOnePlusOne
-            | CounterType::MinusOneMinusOne
-            | CounterType::Loyalty
-            | CounterType::Charge
-            | CounterType::Growth
-            | CounterType::Poison
-            | CounterType::Energy
-            | CounterType::Shield
-            | CounterType::Stun
-            | CounterType::Finality => return None,
+            CounterKind::PlusOnePlusOne
+            | CounterKind::MinusOneMinusOne
+            | CounterKind::Loyalty
+            | CounterKind::Charge
+            | CounterKind::Growth
+            | CounterKind::Poison
+            | CounterKind::Energy
+            | CounterKind::Shield
+            | CounterKind::Stun
+            | CounterKind::Finality => return None,
         })
     }
 }

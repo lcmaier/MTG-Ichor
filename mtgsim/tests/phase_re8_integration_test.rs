@@ -37,7 +37,7 @@ use mtgsim::test_support::{
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{
-    AmountExpr, DiscardChooser, Effect, EffectRecipient, PlayerSet, Primitive,
+    AmountExpr, DiscardChooser, Effect, EffectRecipient, PlayerSet, EffectPrimitive,
 };
 use mtgsim::types::replacement::{AmountRewrite, EventPattern, ReplacementDef, Rewrite};
 use mtgsim::types::ids::{new_ability_id, ObjectId, ObjectOrPlayerId, PlayerId};
@@ -72,14 +72,14 @@ fn blank(name: &str) -> Arc<CardData> {
 /// A fixture sorcery whose whole text is one primitive aimed at a target
 /// player. Invented, and named as one: it wears no printed card's name
 /// (`engineering-practices.md#cards-and-pools`).
-fn fixture_spell(name: &str, primitive: Primitive) -> Arc<CardData> {
+fn fixture_spell(name: &str, primitive: EffectPrimitive) -> Arc<CardData> {
     CardDataBuilder::new(name)
         .ability(spell_ability(
             "",
-            Effect::Atom(
+            Effect::Instruction(
                 primitive,
                 EffectRecipient::Target(
-                    mtgsim::types::effects::SelectionFilter::Player(PlayerSet::Everyone),
+                    mtgsim::types::effects::ObjectOrPlayerFilter::Player(PlayerSet::Everyone),
                     mtgsim::types::effects::TargetCount::Exactly(1),
                 ),
             ),
@@ -89,7 +89,7 @@ fn fixture_spell(name: &str, primitive: Primitive) -> Arc<CardData> {
 
 /// A fixture sorcery whose text is several primitives in order, all aimed at
 /// one target player — CR 608.2c's "A, then B".
-fn fixture_sequence(name: &str, primitives: Vec<Primitive>) -> Arc<CardData> {
+fn fixture_sequence(name: &str, primitives: Vec<EffectPrimitive>) -> Arc<CardData> {
     CardDataBuilder::new(name)
         .ability(spell_ability(
             "",
@@ -104,13 +104,13 @@ fn fixture_sequence(name: &str, primitives: Vec<Primitive>) -> Arc<CardData> {
                     .map(|(i, p)| {
                         let recipient = if i == 0 {
                             EffectRecipient::Target(
-                                mtgsim::types::effects::SelectionFilter::Player(PlayerSet::Everyone),
+                                mtgsim::types::effects::ObjectOrPlayerFilter::Player(PlayerSet::Everyone),
                                 mtgsim::types::effects::TargetCount::Exactly(1),
                             )
                         } else {
-                            EffectRecipient::SameInstanceAs(0)
+                            EffectRecipient::SameTargetInstanceAs(0)
                         };
-                        Effect::Atom(p, recipient)
+                        Effect::Instruction(p, recipient)
                     })
                     .collect(),
             ),
@@ -335,7 +335,7 @@ fn test_a_cleanup_discard_of_three_is_one_prompt_and_one_batch() {
 /// of the instruction alone. Two separate spells would prove nothing: nobody
 /// doubts that a later Mind Rot still discards.
 ///
-/// RE-2 asserted this against a fixture because `Primitive::Discard` did not
+/// RE-2 asserted this against a fixture because `EffectPrimitive::Discard` did not
 /// exist; the fixture is still a fixture here — no printed card makes an
 /// *opponent* loot — but both halves are real primitives now, and the discard
 /// is the one that could not be written before.
@@ -354,8 +354,8 @@ fn test_a_looting_instruction_whose_draw_the_thief_stole_still_discards() {
     let looting = fixture_sequence(
         "Fixture Loot",
         vec![
-            Primitive::DrawCards(AmountExpr::Fixed(1)),
-            Primitive::Discard(AmountExpr::Fixed(1), DiscardChooser::Affected),
+            EffectPrimitive::DrawCards(AmountExpr::Fixed(1)),
+            EffectPrimitive::Discard(AmountExpr::Fixed(1), DiscardChooser::Affected),
         ],
     );
     resolve_uncast_on_the_stack_answering(&mut game, looting, 0, vec![ObjectOrPlayerId::Player(1)], &dp);
@@ -384,8 +384,8 @@ fn test_a_looting_instruction_draws_then_discards() {
     let looting = fixture_sequence(
         "Fixture Loot",
         vec![
-            Primitive::DrawCards(AmountExpr::Fixed(1)),
-            Primitive::Discard(AmountExpr::Fixed(1), DiscardChooser::Affected),
+            EffectPrimitive::DrawCards(AmountExpr::Fixed(1)),
+            EffectPrimitive::Discard(AmountExpr::Fixed(1), DiscardChooser::Affected),
         ],
     );
     resolve_uncast_on_the_stack_answering(&mut game, looting, 0, vec![ObjectOrPlayerId::Player(1)], &dp);
@@ -454,7 +454,7 @@ fn test_scry_three_bottoms_one_and_reorders_the_rest() {
     // … and the other two are put back the other way round.
     dp.expect_order(ORDER_SCRY, vec![DecisionOption::Object(before[2]), DecisionOption::Object(before[0])]);
 
-    let scry3 = fixture_spell("Fixture Scry Three", Primitive::Scry(AmountExpr::Fixed(3)));
+    let scry3 = fixture_spell("Fixture Scry Three", EffectPrimitive::Scry(AmountExpr::Fixed(3)));
     resolve_uncast_on_the_stack_answering(&mut game, scry3, 0, vec![ObjectOrPlayerId::Player(0)], &dp);
 
     let after = library_top_down(&game, 0);
@@ -481,7 +481,7 @@ fn test_scry_four_orders_both_groups() {
     dp.expect_order(ORDER_SCRY, vec![card(3), card(2)]);
     dp.expect_order(ORDER_SCRY, vec![card(1), card(0)]);
 
-    let scry4 = fixture_spell("Fixture Scry Four", Primitive::Scry(AmountExpr::Fixed(4)));
+    let scry4 = fixture_spell("Fixture Scry Four", EffectPrimitive::Scry(AmountExpr::Fixed(4)));
     resolve_uncast_on_the_stack_answering(&mut game, scry4, 0, vec![ObjectOrPlayerId::Player(0)], &dp);
 
     let after = library_top_down(&game, 0);
@@ -505,7 +505,7 @@ fn test_scry_zero_is_no_event_at_all() {
     let before = library_top_down(&game, 0);
     let dp = test_dp();
 
-    let scry0 = fixture_spell("Fixture Scry Zero", Primitive::Scry(AmountExpr::Fixed(0)));
+    let scry0 = fixture_spell("Fixture Scry Zero", EffectPrimitive::Scry(AmountExpr::Fixed(0)));
     resolve_uncast_on_the_stack_answering(&mut game, scry0, 0, vec![ObjectOrPlayerId::Player(0)], &dp);
 
     assert_eq!(library_top_down(&game, 0), before, "nothing moved");
@@ -526,7 +526,7 @@ fn test_a_short_library_still_scrys() {
     let dp = test_dp();
     dp.expect_picks(PICK_SCRY, vec![]);
 
-    let scry3 = fixture_spell("Fixture Scry Three", Primitive::Scry(AmountExpr::Fixed(3)));
+    let scry3 = fixture_spell("Fixture Scry Three", EffectPrimitive::Scry(AmountExpr::Fixed(3)));
     resolve_uncast_on_the_stack_answering(&mut game, scry3, 0, vec![ObjectOrPlayerId::Player(0)], &dp);
 
     assert_eq!(game.players[0].library.len(), 1);
@@ -543,7 +543,7 @@ fn test_an_empty_library_still_scrys_and_asks_nobody() {
     let mut game = setup_two_player_game();
     let dp = test_dp();
 
-    let scry2 = fixture_spell("Fixture Scry Two", Primitive::Scry(AmountExpr::Fixed(2)));
+    let scry2 = fixture_spell("Fixture Scry Two", EffectPrimitive::Scry(AmountExpr::Fixed(2)));
     resolve_uncast_on_the_stack_answering(&mut game, scry2, 0, vec![ObjectOrPlayerId::Player(0)], &dp);
 
     assert!(dp.answer_queue_is_empty());
@@ -568,7 +568,7 @@ fn test_a_scry_announces_what_was_actually_looked_at() {
     dp.expect_picks(PICK_SCRY, vec![]);
     dp.expect_order(ORDER_SCRY, library_top_down(&game, 0).into_iter().map(DecisionOption::Object).collect());
 
-    let scry3 = fixture_spell("Fixture Scry Three", Primitive::Scry(AmountExpr::Fixed(3)));
+    let scry3 = fixture_spell("Fixture Scry Three", EffectPrimitive::Scry(AmountExpr::Fixed(3)));
     resolve_uncast_on_the_stack_answering(&mut game, scry3, 0, vec![ObjectOrPlayerId::Player(0)], &dp);
 
     let scried: Vec<(u64, u64)> = game
@@ -620,7 +620,7 @@ fn test_a_scry_with_cards_to_spare_looked_at_all_of_them() {
     let top_three = library_top_down(&game, 0)[..3].iter().map(|&card| DecisionOption::Object(card)).collect();
     dp.expect_order(ORDER_SCRY, top_three);
 
-    let scry3 = fixture_spell("Fixture Scry Three", Primitive::Scry(AmountExpr::Fixed(3)));
+    let scry3 = fixture_spell("Fixture Scry Three", EffectPrimitive::Scry(AmountExpr::Fixed(3)));
     resolve_uncast_on_the_stack_answering(&mut game, scry3, 0, vec![ObjectOrPlayerId::Player(0)], &dp);
 
     assert!(game
@@ -694,7 +694,7 @@ fn test_an_amount_rewrite_has_no_scry_zero_to_enlarge() {
     let before = library_top_down(&game, 0);
     let dp = test_dp();
 
-    let scry0 = fixture_spell("Fixture Scry Zero", Primitive::Scry(AmountExpr::Fixed(0)));
+    let scry0 = fixture_spell("Fixture Scry Zero", EffectPrimitive::Scry(AmountExpr::Fixed(0)));
     resolve_uncast_on_the_stack_answering(&mut game, scry0, 0, vec![ObjectOrPlayerId::Player(0)], &dp);
 
     assert_eq!(library_top_down(&game, 0), before, "nothing was looked at");
@@ -716,7 +716,7 @@ fn test_a_scry_doubler_beside_eligeth_is_a_real_choice() {
     // draws that many.
     dp.expect_picks(PICK_REPLACEMENT, vec![DecisionOption::Object(doubler)]);
 
-    let scry1 = fixture_spell("Fixture Scry One", Primitive::Scry(AmountExpr::Fixed(1)));
+    let scry1 = fixture_spell("Fixture Scry One", EffectPrimitive::Scry(AmountExpr::Fixed(1)));
     resolve_uncast_on_the_stack_answering(&mut game, scry1, 0, vec![ObjectOrPlayerId::Player(0)], &dp);
 
     assert_eq!(game.players[0].hand.len(), 2, "plus one, then draw that many");
@@ -761,7 +761,7 @@ fn test_eligeth_draws_the_scrys_own_number() {
     fill_library(&mut game, 0, 10);
     let dp = test_dp();
 
-    let scry3 = fixture_spell("Fixture Scry Three", Primitive::Scry(AmountExpr::Fixed(3)));
+    let scry3 = fixture_spell("Fixture Scry Three", EffectPrimitive::Scry(AmountExpr::Fixed(3)));
     resolve_uncast_on_the_stack_answering(&mut game, scry3, 0, vec![ObjectOrPlayerId::Player(0)], &dp);
 
     assert_eq!(game.players[0].hand.len(), 3);
@@ -778,7 +778,7 @@ fn test_eligeth_leaves_an_opponents_scry_alone() {
     let dp = test_dp();
     dp.expect_picks(PICK_SCRY, vec![]);
 
-    let scry1 = fixture_spell("Fixture Scry One", Primitive::Scry(AmountExpr::Fixed(1)));
+    let scry1 = fixture_spell("Fixture Scry One", EffectPrimitive::Scry(AmountExpr::Fixed(1)));
     resolve_uncast_on_the_stack_answering(&mut game, scry1, 1, vec![ObjectOrPlayerId::Player(1)], &dp);
 
     assert!(game.players[1].hand.is_empty(), "the opponent scried rather than drew");
@@ -794,7 +794,7 @@ fn test_eligeth_has_no_scry_zero_to_replace() {
     fill_library(&mut game, 0, 5);
     let dp = test_dp();
 
-    let scry0 = fixture_spell("Fixture Scry Zero", Primitive::Scry(AmountExpr::Fixed(0)));
+    let scry0 = fixture_spell("Fixture Scry Zero", EffectPrimitive::Scry(AmountExpr::Fixed(0)));
     resolve_uncast_on_the_stack_answering(&mut game, scry0, 0, vec![ObjectOrPlayerId::Player(0)], &dp);
 
     assert!(game.players[0].hand.is_empty(), "no event, so no replacement");
@@ -820,7 +820,7 @@ fn test_nephalia_academy_redirects_an_opponents_discard_to_the_library() {
 
     let discard_one = fixture_spell(
         "Fixture Discard One",
-        Primitive::Discard(AmountExpr::Fixed(1), DiscardChooser::Affected),
+        EffectPrimitive::Discard(AmountExpr::Fixed(1), DiscardChooser::Affected),
     );
     resolve_uncast_on_the_stack_answering(&mut game, discard_one, 0, vec![ObjectOrPlayerId::Player(1)], &dp);
 
@@ -842,7 +842,7 @@ fn test_nephalia_academy_can_be_declined() {
 
     let discard_one = fixture_spell(
         "Fixture Discard One",
-        Primitive::Discard(AmountExpr::Fixed(1), DiscardChooser::Affected),
+        EffectPrimitive::Discard(AmountExpr::Fixed(1), DiscardChooser::Affected),
     );
     resolve_uncast_on_the_stack_answering(&mut game, discard_one, 0, vec![ObjectOrPlayerId::Player(1)], &dp);
 
@@ -864,7 +864,7 @@ fn test_nephalia_academy_ignores_a_discard_you_caused_yourself() {
 
     let discard_one = fixture_spell(
         "Fixture Discard One",
-        Primitive::Discard(AmountExpr::Fixed(1), DiscardChooser::Affected),
+        EffectPrimitive::Discard(AmountExpr::Fixed(1), DiscardChooser::Affected),
     );
     // Player 1 casts it at themselves: the cause is their own spell.
     resolve_uncast_on_the_stack_answering(&mut game, discard_one, 1, vec![ObjectOrPlayerId::Player(1)], &dp);
@@ -910,7 +910,7 @@ fn test_without_the_academy_an_opponents_discard_goes_to_the_graveyard() {
 
     let discard_one = fixture_spell(
         "Fixture Discard One",
-        Primitive::Discard(AmountExpr::Fixed(1), DiscardChooser::Affected),
+        EffectPrimitive::Discard(AmountExpr::Fixed(1), DiscardChooser::Affected),
     );
     resolve_uncast_on_the_stack_answering(&mut game, discard_one, 0, vec![ObjectOrPlayerId::Player(1)], &dp);
 

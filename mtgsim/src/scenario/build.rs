@@ -309,7 +309,7 @@ impl<'s> Loader<'s> {
     /// A stated kind replaces the count the permanent has, stamped at this
     /// line (CR 613.7c); 0 leaves none, which is how a stated kind replaces
     /// CR 306.5b's intrinsic loyalty.
-    fn set_counters(&mut self, id: ObjectId, kind: crate::types::effects::CounterType, count: u32) {
+    fn set_counters(&mut self, id: ObjectId, kind: crate::types::effects::CounterKind, count: u32) {
         let held = self.state.battlefield[&id].counter_count(kind);
         self.state.remove_counters(id, kind, held);
         if count > 0 {

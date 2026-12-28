@@ -6,7 +6,7 @@ use crate::cards::authoring::{creature, static_replacement};
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::CardType;
 use crate::types::colors::Color;
-use crate::types::effects::{CounterType, ObjectSet, PlayerSet};
+use crate::types::effects::{CounterKind, ObjectSet, PlayerSet};
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::replacement::{AmountRewrite, EventPattern, ReplacementDef, Rewrite};
 
@@ -61,7 +61,7 @@ pub fn primal_vigor() -> Arc<CardData> {
             ),
         ))
         .ability(static_replacement("If one or more +1/+1 counters would be put on a creature, twice that many +1/+1 counters are put on that creature instead.", ReplacementDef::new(
-            EventPattern::AddCounters { counter: Some(CounterType::PlusOnePlusOne), by: None },
+            EventPattern::AddCounters { counter: Some(CounterKind::PlusOnePlusOne), by: None },
             ObjectSet::battlefield_filter(creature()),
             Rewrite::Amount(AmountRewrite::Multiplier(2)),
         )))

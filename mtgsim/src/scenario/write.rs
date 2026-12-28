@@ -403,7 +403,7 @@ impl<'g> Writer<'g> {
                 self.push_line(line);
             }
         }
-        let mut stamps: Vec<(u64, ObjectId, Option<crate::types::effects::CounterType>)> = Vec::new();
+        let mut stamps: Vec<(u64, ObjectId, Option<crate::types::effects::CounterKind>)> = Vec::new();
         for player in &state.players {
             stamps.extend(player.hand.iter().chain(&player.graveyard).map(|&id| (state.object_timestamp(id), id, None)));
         }

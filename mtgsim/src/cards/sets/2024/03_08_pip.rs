@@ -10,7 +10,7 @@ use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::CardType;
 use crate::types::colors::Color;
 use crate::types::effects::{Effect, TargetCount};
-use crate::types::keywords::KeywordFlag;
+use crate::types::keywords::FlagKeyword;
 use crate::types::mana::{ManaCost, ManaType};
 
 /// The Nipton Lottery — {2}{B}{R}
@@ -47,7 +47,7 @@ pub fn the_nipton_lottery() -> Arc<CardData> {
                 at_random_once().choose_objects(creature(), TargetCount::Exactly(1)),
                 gain_control_of(the_chosen_objects()).until_end_of_turn(),
                 untap(the_chosen_objects()),
-                the_chosen_objects().gains_keyword(KeywordFlag::Haste).until_end_of_turn(),
+                the_chosen_objects().gains_keyword(FlagKeyword::Haste).until_end_of_turn(),
                 destroy(each(creature().other_than(one_of_the_chosen_objects()))),
             ]),
         ))

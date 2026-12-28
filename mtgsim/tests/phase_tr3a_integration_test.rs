@@ -37,8 +37,8 @@ use mtgsim::test_support::{
 use mtgsim::cards::printings::forest;
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{
-    AmountExpr, Condition, CounterType, Duration, Effect, EffectRecipient, ObjectFilter, ObjectSet, PlayerGroup,
-    PlayerRef, PlayerSet, Primitive, SelectionFilter, TargetCount, TokenDef,
+    AmountExpr, Condition, CounterKind, Duration, Effect, EffectRecipient, ObjectFilter, ObjectSet, Players,
+    PlayerRef, PlayerSet, EffectPrimitive, ObjectOrPlayerFilter, TargetCount, TokenDefinition,
 };
 use mtgsim::types::ids::{new_ability_id, ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::mana::{ManaCost, ManaSymbol, ManaType};
@@ -90,7 +90,7 @@ fn activated(tap: bool, effect: Effect) -> AbilityDef {
 }
 
 /// Create one token for `controller`: an entry the dispatcher sees.
-fn create_token(game: &mut GameState, controller: PlayerId, def: TokenDef) -> ObjectId {
+fn create_token(game: &mut GameState, controller: PlayerId, def: TokenDefinition) -> ObjectId {
     let before: Vec<ObjectId> = game.battlefield_ids();
     game.execute_action(GameAction::CreateTokens { defs: vec![def], controller, attacking: None }, &test_ctx()).unwrap();
     game.battlefield_ids().into_iter().find(|id| !before.contains(id)).expect("the token entered")
@@ -204,9 +204,9 @@ fn a_spell_creates_a_delayed_trigger_that_fires_at_the_next_end_step() {
     let doom = instant(
         "Delayed Doom",
         ManaCost::build(&[ManaType::Black], 0),
-        at_the_next_end_step(Effect::Atom(
-            Primitive::Destroy { cant_be_regenerated: false },
-            EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
+        at_the_next_end_step(Effect::Instruction(
+            EffectPrimitive::Destroy { cant_be_regenerated: false },
+            EffectRecipient::Target(ObjectOrPlayerFilter::Creature, TargetCount::Exactly(1)),
         )),
     );
     assert!(doom.spell_instances().is_empty(), "the delayed trigger's target is not the spell's");
@@ -327,7 +327,7 @@ fn a_delayed_trigger_keeps_the_frame_its_source_left_with() {
     activate_and_resolve(&mut game, 0, herald, 0);
     let counters = GameAction::AddCounters {
         subject: ObjectOrPlayerId::Object(herald),
-        counter: CounterType::PlusOnePlusOne,
+        counter: CounterKind::PlusOnePlusOne,
         n: 2,
         by: 0,
     };
@@ -375,15 +375,15 @@ fn a_spells_delayed_trigger_keeps_the_spell_as_it_left_the_stack() {
 fn a_delayed_trigger_fires_once_unless_it_states_a_duration() {
     let mut game = setup_two_player_game();
     stock_libraries(&mut game, 10);
-    let draw = Effect::Atom(Primitive::DrawCards(AmountExpr::Fixed(1)), EffectRecipient::Controller);
+    let draw = Effect::Instruction(EffectPrimitive::DrawCards(AmountExpr::Fixed(1)), EffectRecipient::Controller);
     resolve_uncast_from_hand(&mut game, instant("Next Arrival", ManaCost::build(&[ManaType::Blue], 0), create_delayed_trigger(template(enters(creature()), draw, DelayedDuration::Once))), 0, vec![]);
     resolve_uncast_from_hand(&mut game, instant("Each Arrival", ManaCost::build(&[ManaType::White], 0), create_delayed_trigger(template(enters(creature()), you().gain_life(1), DelayedDuration::ThisTurn))), 0, vec![]);
     let hand = game.players[0].hand.len();
 
-    create_token(&mut game, 1, TokenDef::creature(1, 1, &[], &[]));
+    create_token(&mut game, 1, TokenDefinition::creature(1, 1, &[], &[]));
     assert_eq!(game.pending_triggers.len(), 2, "the next time, and this turn");
     resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
-    create_token(&mut game, 1, TokenDef::creature(1, 1, &[], &[]));
+    create_token(&mut game, 1, TokenDefinition::creature(1, 1, &[], &[]));
     resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
     assert_eq!(game.players[0].hand.len(), hand + 1, "the once trigger drew once");
     assert_eq!(life_total(&game, 0), 22, "the this-turn trigger gained twice");
@@ -391,7 +391,7 @@ fn a_delayed_trigger_fires_once_unless_it_states_a_duration() {
 
     advance_to(&mut game, 1, StepType::Upkeep);
     assert!(game.delayed_triggers.is_empty(), "cleanup ended this turn's");
-    create_token(&mut game, 1, TokenDef::creature(1, 1, &[], &[]));
+    create_token(&mut game, 1, TokenDefinition::creature(1, 1, &[], &[]));
     assert!(game.pending_triggers.is_empty());
 }
 
@@ -404,7 +404,7 @@ fn next_death() -> Arc<CardData> {
         ManaCost::build(&[ManaType::Black], 0),
         create_delayed_trigger(template(
             dies(you_control),
-            Effect::Atom(Primitive::GainLife(AmountExpr::TriggeringPower(EventRole::Object)), EffectRecipient::Controller),
+            Effect::Instruction(EffectPrimitive::GainLife(AmountExpr::TriggerEventPower(EventRole::Object)), EffectRecipient::Controller),
             DelayedDuration::Once,
         )),
     )
@@ -457,7 +457,7 @@ fn two_attackers_declared_at_once_ask_a_once_delayed_trigger_s_controller() {
             ManaCost::build(&[ManaType::Red], 0),
             create_delayed_trigger(template(
                 attacks(TriggerSubject::Filter(you_control)),
-                Effect::Atom(Primitive::GainLife(AmountExpr::TriggeringPower(EventRole::Attacker)), EffectRecipient::Controller),
+                Effect::Instruction(EffectPrimitive::GainLife(AmountExpr::TriggerEventPower(EventRole::Attacker)), EffectRecipient::Controller),
                 DelayedDuration::Once,
             )),
         ), 0, vec![]);
@@ -485,7 +485,7 @@ fn simultaneous_events_that_agree_on_everything_read_ask_nothing() {
     stock_libraries(&mut game, 10);
     let one = put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 0);
     let two = put_on_battlefield(&mut game, vanilla_creature(3, 3, &[]), 0);
-    let draw = Effect::Atom(Primitive::DrawCards(AmountExpr::Fixed(1)), EffectRecipient::Controller);
+    let draw = Effect::Instruction(EffectPrimitive::DrawCards(AmountExpr::Fixed(1)), EffectRecipient::Controller);
     resolve_uncast_from_hand(&mut game, instant("Next Loss", ManaCost::zero(), create_delayed_trigger(template(dies(creature()), draw, DelayedDuration::Once))), 0, vec![]);
 
     let dp = RecordingDecisionProvider::picking(0);
@@ -498,8 +498,8 @@ fn simultaneous_events_that_agree_on_everything_read_ask_nothing() {
 /// "{0}: Destroy this creature at the beginning of the next end step".
 fn doomed_construct() -> Arc<CardData> {
     creature_with_abilities("Doomed Construct", 2, 2, vec![
-            activated(false, at_the_next_end_step(Effect::Atom(Primitive::Exile, EffectRecipient::ThisObject))),
-            activated(false, at_the_next_end_step(Effect::Atom(Primitive::Destroy { cant_be_regenerated: false }, EffectRecipient::ThisObject))),
+            activated(false, at_the_next_end_step(Effect::Instruction(EffectPrimitive::Exile, EffectRecipient::ThisObject))),
+            activated(false, at_the_next_end_step(Effect::Instruction(EffectPrimitive::Destroy { cant_be_regenerated: false }, EffectRecipient::ThisObject))),
         ])
 }
 
@@ -552,9 +552,9 @@ fn a_delayed_trigger_does_not_follow_its_object_to_a_new_existence() {
 #[test]
 fn a_spells_delayed_trigger_is_the_spells_and_its_controllers() {
     let mut game = setup_two_player_game();
-    let each_draws = Effect::Atom(
-        Primitive::DrawCards(AmountExpr::Fixed(1)),
-        EffectRecipient::EachOf(PlayerGroup::set(PlayerSet::Everyone)),
+    let each_draws = Effect::Instruction(
+        EffectPrimitive::DrawCards(AmountExpr::Fixed(1)),
+        EffectRecipient::EachOf(Players::set(PlayerSet::Everyone)),
     );
     let gift = resolve_uncast_from_hand(&mut game, instant(
             "Upkeep Gift",
@@ -576,8 +576,8 @@ fn a_spells_delayed_trigger_is_the_spells_and_its_controllers() {
 fn mirror_warden_ability() -> AbilityDef {
     activated(
         false,
-        at_the_next_end_step(Effect::Atom(
-            Primitive::AddCounters { counter: CounterType::PlusOnePlusOne, amount: AmountExpr::Fixed(1), by: PlayerRef::You },
+        at_the_next_end_step(Effect::Instruction(
+            EffectPrimitive::AddCounters { kind: CounterKind::PlusOnePlusOne, amount: AmountExpr::Fixed(1), put_by: PlayerRef::You },
             EffectRecipient::ThisObject,
         )),
     )
@@ -596,7 +596,7 @@ fn an_abilitys_delayed_trigger_has_that_abilitys_source() {
     let warden_then = game.object_ref(warden).unwrap();
     activate_and_resolve(&mut game, 0, warden, 0);
     let etb = triggered_ability("", whenever(enters(TriggerSubject::ThisObject), at_the_next_end_step(you().gain_life(1))));
-    let token = create_token(&mut game, 0, TokenDef { abilities: vec![etb], ..TokenDef::creature(1, 1, &[], &[]) });
+    let token = create_token(&mut game, 0, TokenDefinition { abilities: vec![etb], ..TokenDefinition::creature(1, 1, &[], &[]) });
     resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
     assert_eq!(game.delayed_triggers.len(), 2);
     give_control(&mut game, warden, 1);
@@ -608,7 +608,7 @@ fn an_abilitys_delayed_trigger_has_that_abilitys_source() {
     assert_eq!(sources, vec![(warden, 0), (token, 0)]);
     assert_eq!(game.pending_triggers[0].origin.source_ref(), warden_then, "the existence that activated it");
     resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
-    assert_eq!(game.battlefield[&warden].counter_count(CounterType::PlusOnePlusOne), 1);
+    assert_eq!(game.battlefield[&warden].counter_count(CounterKind::PlusOnePlusOne), 1);
     assert_eq!(life_total(&game, 0), 21);
 }
 
@@ -710,14 +710,14 @@ fn a_special_actions_delayed_trigger_is_its_static_abilitys_objects() {
 fn overcharged_golem() -> Arc<CardData> {
     let sacrifice = create_delayed_trigger(template(
         TriggerEvent::AbilityResolves { identity: IdentityRef::ThisAbility },
-        Effect::Atom(Primitive::Sacrifice, EffectRecipient::ThisObject),
+        Effect::Instruction(EffectPrimitive::Sacrifice, EffectRecipient::ThisObject),
         DelayedDuration::Once,
     ));
     let mut ability = activated(
         false,
         Effect::Sequence(vec![
-            Effect::Atom(
-                Primitive::AddCounters { counter: CounterType::PlusOnePlusOne, amount: AmountExpr::Fixed(1), by: PlayerRef::You },
+            Effect::Instruction(
+                EffectPrimitive::AddCounters { kind: CounterKind::PlusOnePlusOne, amount: AmountExpr::Fixed(1), put_by: PlayerRef::You },
                 EffectRecipient::ThisObject,
             ),
             Effect::Conditional(Condition::ResolvedThisTurn(3), Box::new(sacrifice)),
@@ -749,7 +749,7 @@ fn a_delayed_trigger_on_the_nth_resolution_is_created_by_that_resolution_alone()
 
 /// "{X}{G}: At the beginning of the next end step, you gain X life."
 fn deferred_bounty() -> Arc<CardData> {
-    let gain_x = Effect::Atom(Primitive::GainLife(AmountExpr::X), EffectRecipient::Controller);
+    let gain_x = Effect::Instruction(EffectPrimitive::GainLife(AmountExpr::X), EffectRecipient::Controller);
     instant(
         "Deferred Bounty",
         ManaCost::from_symbols(vec![ManaSymbol::X, ManaSymbol::Colored(ManaType::Green)]),
@@ -788,9 +788,9 @@ fn a_permanent_entering_during_the_end_step_waits_for_the_next() {
     advance_to(&mut game, 0, StepType::End);
     let sacrifice_itself = triggered_ability(
         "",
-        whenever(at_beginning_of(StepType::End, Whose::Each), Effect::Atom(Primitive::Sacrifice, EffectRecipient::ThisObject)),
+        whenever(at_beginning_of(StepType::End, Whose::Each), Effect::Instruction(EffectPrimitive::Sacrifice, EffectRecipient::ThisObject)),
     );
-    let ephemeral = create_token(&mut game, 0, TokenDef { abilities: vec![sacrifice_itself], ..TokenDef::creature(1, 1, &[], &[]) });
+    let ephemeral = create_token(&mut game, 0, TokenDefinition { abilities: vec![sacrifice_itself], ..TokenDefinition::creature(1, 1, &[], &[]) });
     assert!(game.pending_triggers.is_empty(), "the end step has begun");
 
     advance_to(&mut game, 1, StepType::End);

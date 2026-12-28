@@ -50,7 +50,7 @@ use mtgsim::types::card_types::CardType;
 use mtgsim::types::colors::Color;
 use mtgsim::types::costs::Cost;
 use mtgsim::types::effects::{
-    AmountExpr, Duration, Effect, EffectRecipient, ObjectFilter, PlayerRef, Primitive, SelectionFilter,
+    AmountExpr, Duration, Effect, EffectRecipient, ObjectFilter, PlayerRef, EffectPrimitive, ObjectOrPlayerFilter,
     TargetCount,
 };
 use mtgsim::types::ids::{new_ability_id, ObjectId, ObjectOrPlayerId, PlayerId};
@@ -66,7 +66,7 @@ use mtgsim::decision::question::DecisionOption;
 // ---------------------------------------------------------------------------
 
 /// `primitive` resolving as `player`'s spell aimed at `object`.
-fn resolve_at(game: &mut GameState, player: PlayerId, primitive: Primitive, object: ObjectId) {
+fn resolve_at(game: &mut GameState, player: PlayerId, primitive: EffectPrimitive, object: ObjectId) {
     let source = put_in_hand(game, counterspell(), player);
     let ctx = ResolutionContext {
         source,
@@ -77,18 +77,18 @@ fn resolve_at(game: &mut GameState, player: PlayerId, primitive: Primitive, obje
         replaced_event: None,
         trigger: None,
     };
-    let effect = Effect::Atom(primitive, EffectRecipient::Target(SelectionFilter::Spell, TargetCount::Exactly(1)));
+    let effect = Effect::Instruction(primitive, EffectRecipient::Target(ObjectOrPlayerFilter::Spell, TargetCount::Exactly(1)));
     game.resolve_effect(&effect, &ctx, &test_dp()).unwrap();
 }
 
 /// `player`'s Counterspell countering `spell` (CR 701.6a).
 fn counter(game: &mut GameState, spell: ObjectId, player: PlayerId) {
-    resolve_at(game, player, Primitive::CounterSpell, spell);
+    resolve_at(game, player, EffectPrimitive::CounterSpell, spell);
 }
 
 /// An enchantment with one triggered ability, `arm` → you gain `n` life.
 fn gaining(name: &str, arm: TriggerEvent, n: u64) -> Arc<CardData> {
-    let gain = Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(n)), EffectRecipient::Controller);
+    let gain = Effect::Instruction(EffectPrimitive::GainLife(AmountExpr::Fixed(n)), EffectRecipient::Controller);
     CardDataBuilder::new(name).card_type(CardType::Enchantment).ability(triggered_ability("", whenever(arm, gain))).build()
 }
 
@@ -179,7 +179,7 @@ fn a_stolen_spell_still_counts_as_the_one_you_cast() {
     let yours = put_on_battlefield(&mut game, multanis_presence(), 0);
     let theirs = put_on_battlefield(&mut game, multanis_presence(), 1);
     let spell = put_spell_on_stack(&mut game, grizzly_bears(), 0);
-    resolve_at(&mut game, 1, Primitive::GainControl { to: PlayerRef::You, duration: Duration::Indefinite }, spell);
+    resolve_at(&mut game, 1, EffectPrimitive::GainControl { new_controller: PlayerRef::You, duration: Duration::Indefinite }, spell);
     assert_eq!(mtgsim::oracle::characteristics::get_effective_controller(&game, spell), Some(1), "player 1 controls it");
 
     counter(&mut game, spell, 1);
@@ -256,7 +256,7 @@ fn the_losers_own_watcher_triggers_and_is_kept_off_the_stack() {
 fn mill_directly(game: &mut GameState, player: PlayerId, n: u64) {
     let source = put_in_graveyard(game, grizzly_bears(), player);
     let ctx = ResolutionContext::untargeted(source, player, GeneratedBy::Spell);
-    let effect = Effect::Atom(Primitive::Mill(AmountExpr::Fixed(n)), EffectRecipient::Controller);
+    let effect = Effect::Instruction(EffectPrimitive::Mill(AmountExpr::Fixed(n)), EffectRecipient::Controller);
     game.resolve_effect(&effect, &ctx, &test_dp()).unwrap();
 }
 
@@ -285,7 +285,7 @@ fn colossus_among_three(game: &mut GameState, player: PlayerId) -> ObjectId {
 fn the_number_milled_counts_a_colossus_shuffled_back() {
     let mut game = setup_two_player_game();
     let arm = from_library(TriggerSubject::Any, Some(ZoneChangeAct::Milled), Some(PlayerRef::Opponent), Multiplicity::OncePerEvent);
-    let gain = Effect::Atom(Primitive::GainLife(AmountExpr::TriggeringAmount), EffectRecipient::Controller);
+    let gain = Effect::Instruction(EffectPrimitive::GainLife(AmountExpr::TriggerEventAmount), EffectRecipient::Controller);
     let counter = CardDataBuilder::new("Fixture Mill Counter")
         .card_type(CardType::Enchantment)
         .ability(triggered_ability("", whenever(arm, gain)))
@@ -348,12 +348,12 @@ fn totem(name: &str, effect: Effect) -> Arc<CardData> {
 fn then_return_it_later(instruction: Effect) -> Effect {
     let def = Arc::new(whenever(
         at_beginning_of(StepType::End, Whose::Each),
-        Effect::Atom(Primitive::ReturnToHand, EffectRecipient::Referred),
+        Effect::Instruction(EffectPrimitive::ReturnToHand, EffectRecipient::Referenced),
     ));
     let template = DelayedTriggerTemplate { def, duration: DelayedDuration::Once, turn: DelayedTurn::NoneNamed, rules_text: "".into() };
     Effect::Sequence(vec![
         Effect::Remember(Box::new(instruction)),
-        Effect::Atom(Primitive::CreateDelayedTrigger(Box::new(template)), EffectRecipient::Controller),
+        Effect::Instruction(EffectPrimitive::CreateDelayedTrigger(Box::new(template)), EffectRecipient::Controller),
     ])
 }
 
@@ -372,7 +372,7 @@ fn a_milled_card_a_replacement_exiled_is_still_found() {
     put_on_battlefield(&mut game, leyline_of_the_void(), 1);
     let below = put_in_library(&mut game, grizzly_bears(), 0);
     let above = put_in_library(&mut game, grizzly_bears(), 0);
-    let mill_two = Effect::Atom(Primitive::Mill(AmountExpr::Fixed(2)), EffectRecipient::Controller);
+    let mill_two = Effect::Instruction(EffectPrimitive::Mill(AmountExpr::Fixed(2)), EffectRecipient::Controller);
     let source = put_on_battlefield(&mut game, totem("Fixture Mill Totem", then_return_it_later(mill_two)), 0);
 
     activate_and_resolve(&mut game, 0, source, 0);
@@ -386,7 +386,7 @@ fn a_milled_card_a_replacement_exiled_is_still_found() {
 fn a_milled_card_shuffled_back_is_not_found() {
     let mut game = setup_two_player_game();
     let colossus = colossus_among_three(&mut game, 0);
-    let mill_three = Effect::Atom(Primitive::Mill(AmountExpr::Fixed(3)), EffectRecipient::Controller);
+    let mill_three = Effect::Instruction(EffectPrimitive::Mill(AmountExpr::Fixed(3)), EffectRecipient::Controller);
     let source = put_on_battlefield(&mut game, totem("Fixture Mill Totem", then_return_it_later(mill_three)), 0);
 
     activate_and_resolve(&mut game, 0, source, 0);
@@ -401,9 +401,9 @@ fn a_milled_card_shuffled_back_is_not_found() {
 fn a_card_put_into_a_hand_is_not_found() {
     let mut game = setup_two_player_game();
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
-    let bounce = Effect::Atom(
-        Primitive::ReturnToHand,
-        EffectRecipient::Target(SelectionFilter::Permanent(ObjectFilter::ByType(CardType::Creature)), TargetCount::Exactly(1)),
+    let bounce = Effect::Instruction(
+        EffectPrimitive::ReturnToHand,
+        EffectRecipient::Target(ObjectOrPlayerFilter::Permanent(ObjectFilter::ByType(CardType::Creature)), TargetCount::Exactly(1)),
     );
     let source = put_on_battlefield(&mut game, totem("Fixture Bounce Totem", then_return_it_later(bounce)), 0);
 
@@ -426,7 +426,7 @@ fn a_trigger_does_not_find_what_moved_into_a_hand() {
         owner: Some(PlayerRef::You),
         multiplicity: Multiplicity::PerOccurrence,
     };
-    let exile_it = Effect::Atom(Primitive::Exile, EffectRecipient::Triggering(EventRole::Object));
+    let exile_it = Effect::Instruction(EffectPrimitive::Exile, EffectRecipient::TriggerEventObject(EventRole::Object));
     let card = CardDataBuilder::new("Fixture Bounce Watcher")
         .card_type(CardType::Enchantment)
         .ability(triggered_ability("", whenever(arm, exile_it)))
@@ -449,7 +449,7 @@ fn a_trigger_does_not_find_what_moved_into_a_hand() {
 /// **Fixture**, Khârn the Betrayer's Sigil of Corruption on a creature: "When
 /// you lose control of this creature, draw two cards."
 fn kharn_shaped() -> Arc<CardData> {
-    let draw_two = Effect::Atom(Primitive::DrawCards(AmountExpr::Fixed(2)), EffectRecipient::Controller);
+    let draw_two = Effect::Instruction(EffectPrimitive::DrawCards(AmountExpr::Fixed(2)), EffectRecipient::Controller);
     CardDataBuilder::new("Fixture Betrayer")
         .card_type(CardType::Creature)
         .power_toughness(5, 5)
@@ -569,7 +569,7 @@ fn an_opponent_gaining_control_of_a_permanent_you_own_triggers() {
         from: None,
         to: Some(PlayerRef::Opponent),
     };
-    let draw = Effect::Atom(Primitive::DrawCards(AmountExpr::Fixed(1)), EffectRecipient::Controller);
+    let draw = Effect::Instruction(EffectPrimitive::DrawCards(AmountExpr::Fixed(1)), EffectRecipient::Controller);
     let card = CardDataBuilder::new("Fixture Owner's Watch").card_type(CardType::Enchantment).ability(triggered_ability("", whenever(arm, draw))).build();
     let watching = put_on_battlefield(&mut game, card, 0);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
@@ -586,7 +586,7 @@ fn an_opponent_gaining_control_of_a_permanent_you_own_triggers() {
 #[test]
 fn a_watcher_stolen_with_another_permanent_triggers_for_each() {
     let mut game = game_with_stocked_libraries(2);
-    let gain = Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller);
+    let gain = Effect::Instruction(EffectPrimitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller);
     let any_permanent = TriggerSubject::Filter(ObjectFilter::All);
     let zidane = CardDataBuilder::new("Fixture Tantalus Thief")
         .card_type(CardType::Creature)
@@ -595,8 +595,8 @@ fn a_watcher_stolen_with_another_permanent_triggers_for_each() {
         .build();
     let zidane = put_on_battlefield(&mut game, zidane, 0);
     put_on_battlefield(&mut game, grizzly_bears(), 0);
-    let mob_rule = Effect::Atom(
-        Primitive::GainControl { to: PlayerRef::You, duration: Duration::UntilEndOfTurn },
+    let mob_rule = Effect::Instruction(
+        EffectPrimitive::GainControl { new_controller: PlayerRef::You, duration: Duration::UntilEndOfTurn },
         EffectRecipient::FilteredPermanents(ObjectFilter::And(
             Box::new(ObjectFilter::ByType(CardType::Creature)),
             Box::new(ObjectFilter::ByController(PlayerRef::Opponent)),
@@ -619,13 +619,13 @@ fn a_watcher_stolen_with_another_permanent_triggers_for_each() {
 #[test]
 fn the_first_steal_on_a_board_reads_the_frame_from_before() {
     let mut game = game_with_stocked_libraries(2);
-    let draw = Effect::Atom(Primitive::DrawCards(AmountExpr::Fixed(1)), EffectRecipient::Controller);
+    let draw = Effect::Instruction(EffectPrimitive::DrawCards(AmountExpr::Fixed(1)), EffectRecipient::Controller);
     let mut granted = triggered_ability("", whenever(you_lose_control_of(TriggerSubject::ThisObject), draw));
     granted.id = new_ability_id();
     let granter = put_on_battlefield(&mut game, card_of_type("Fixture Banner", CardType::Enchantment), 0);
     let yours = ObjectFilter::And(Box::new(ObjectFilter::ByType(CardType::Creature)), Box::new(ObjectFilter::ByController(PlayerRef::You)));
     game.continuous_effects.add(ContinuousEffect {
-        duration: Duration::WhileSourceOnBattlefield,
+        duration: Duration::WhileThisObjectOnBattlefield,
         affected_objects: ObjectSet::Filter { filter: yours, zones: ZoneSet::of(Zone::Battlefield) },
         ..continuous_effect_on(granter, Layer::Layer6Ability, 100, EffectModification::GrantAbility(Arc::new(granted)))
     });
@@ -647,7 +647,7 @@ fn the_first_steal_on_a_board_reads_the_frame_from_before() {
 fn a_permanent_that_arrives_stolen_announces_no_change() {
     let mut game = game_with_stocked_libraries(2);
     let spell = put_spell_on_stack(&mut game, grizzly_bears(), 0);
-    resolve_at(&mut game, 1, Primitive::GainControl { to: PlayerRef::You, duration: Duration::Indefinite }, spell);
+    resolve_at(&mut game, 1, EffectPrimitive::GainControl { new_controller: PlayerRef::You, duration: Duration::Indefinite }, spell);
     let before = game.recorded_events().len();
 
     game.resolve_top_of_stack(&test_dp()).unwrap();
@@ -666,7 +666,7 @@ fn silencer() -> Arc<CardData> {
     ));
     CardDataBuilder::new("Fixture Silencer")
         .card_type(CardType::Enchantment)
-        .ability(textless_static(Effect::Atom(Primitive::LoseAllAbilities(Duration::WhileSourceOnBattlefield), theirs)))
+        .ability(textless_static(Effect::Instruction(EffectPrimitive::LoseAllAbilities(Duration::WhileThisObjectOnBattlefield), theirs)))
         .build()
 }
 
@@ -695,7 +695,7 @@ fn a_trigger_the_creature_lacked_before_the_steal_does_not_trigger() {
 fn a_trigger_on_any_change_the_creature_lacked_before_does_not_trigger() {
     let mut game = game_with_stocked_libraries(2);
     put_on_battlefield(&mut game, silencer(), 0);
-    let draw_two = Effect::Atom(Primitive::DrawCards(AmountExpr::Fixed(2)), EffectRecipient::Controller);
+    let draw_two = Effect::Instruction(EffectPrimitive::DrawCards(AmountExpr::Fixed(2)), EffectRecipient::Controller);
     let any_change = TriggerEvent::ControlChanges { subject: TriggerSubject::ThisObject, from: None, to: None };
     let watcher = CardDataBuilder::new("Fixture Turncoat")
         .card_type(CardType::Creature)
@@ -732,7 +732,7 @@ fn a_trigger_the_steal_takes_away_still_triggers() {
 #[test]
 fn a_grant_the_steal_moves_still_triggers_the_creatures_left_behind() {
     let mut game = game_with_stocked_libraries(2);
-    let gain = Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller);
+    let gain = Effect::Instruction(EffectPrimitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller);
     let watcher = triggered_ability("", whenever(an_opponent_gains_control_of(TriggerSubject::Filter(ObjectFilter::All)), gain));
     let yours = EffectRecipient::FilteredPermanents(ObjectFilter::And(
         Box::new(ObjectFilter::ByType(CardType::Creature)),
@@ -741,8 +741,8 @@ fn a_grant_the_steal_moves_still_triggers_the_creatures_left_behind() {
     let banner_bearer = CardDataBuilder::new("Fixture Banner-Bearer")
         .card_type(CardType::Creature)
         .power_toughness(2, 2)
-        .ability(textless_static(Effect::Atom(
-            Primitive::GrantAbility(Arc::new(watcher), Duration::WhileSourceOnBattlefield),
+        .ability(textless_static(Effect::Instruction(
+            EffectPrimitive::GrantAbility(Arc::new(watcher), Duration::WhileThisObjectOnBattlefield),
             yours,
         )))
         .build();
@@ -821,7 +821,7 @@ fn steal_aura(name: &str) -> Arc<CardData> {
     CardDataBuilder::new(name)
         .card_type(CardType::Enchantment)
         .subtype(Subtype::Enchantment(EnchantmentType::Aura))
-        .ability(textless_static(Effect::Atom(Primitive::GainControl { to: PlayerRef::You, duration: Duration::WhileSourceOnBattlefield }, EffectRecipient::Host)))
+        .ability(textless_static(Effect::Instruction(EffectPrimitive::GainControl { new_controller: PlayerRef::You, duration: Duration::WhileThisObjectOnBattlefield }, EffectRecipient::Host)))
         .build()
 }
 
@@ -851,8 +851,8 @@ fn two_control_changes_in_one_resolution_are_two_events() {
         ))
     };
     let verse = Effect::Sequence(vec![
-        Effect::Atom(Primitive::Destroy { cant_be_regenerated: false }, enchantments(PlayerRef::Opponent)),
-        Effect::Atom(Primitive::Destroy { cant_be_regenerated: false }, enchantments(PlayerRef::You)),
+        Effect::Instruction(EffectPrimitive::Destroy { cant_be_regenerated: false }, enchantments(PlayerRef::Opponent)),
+        Effect::Instruction(EffectPrimitive::Destroy { cant_be_regenerated: false }, enchantments(PlayerRef::You)),
     ]);
     let source = put_in_graveyard(&mut game, card_of_type("Fixture Calming Verse", CardType::Sorcery), 1);
     let ctx = ResolutionContext {
@@ -874,12 +874,12 @@ fn two_control_changes_in_one_resolution_are_two_events() {
 /// **Fixture**: "Creatures you control have 'When you lose control of this
 /// creature, draw two cards.'"
 fn gives_the_betrayers_trigger() -> Arc<CardData> {
-    let draw_two = Effect::Atom(Primitive::DrawCards(AmountExpr::Fixed(2)), EffectRecipient::Controller);
+    let draw_two = Effect::Instruction(EffectPrimitive::DrawCards(AmountExpr::Fixed(2)), EffectRecipient::Controller);
     let betrayal = triggered_ability("", whenever(you_lose_control_of(TriggerSubject::ThisObject), draw_two));
     CardDataBuilder::new("Fixture Sigil of Betrayal")
         .card_type(CardType::Enchantment)
-        .ability(textless_static(Effect::Atom(
-            Primitive::GrantAbility(Arc::new(betrayal), Duration::WhileSourceOnBattlefield),
+        .ability(textless_static(Effect::Instruction(
+            EffectPrimitive::GrantAbility(Arc::new(betrayal), Duration::WhileThisObjectOnBattlefield),
             EffectRecipient::FilteredPermanents(ObjectFilter::And(
                 Box::new(ObjectFilter::ByType(CardType::Creature)),
                 Box::new(ObjectFilter::ByController(PlayerRef::You)),
@@ -910,8 +910,8 @@ fn a_second_steal_looks_back_to_the_board_the_first_left() {
         ))
     };
     let thefts = Effect::Sequence(vec![
-        Effect::Atom(Primitive::GainControl { to: PlayerRef::You, duration: Duration::UntilEndOfTurn }, an_opponents(CardType::Enchantment)),
-        Effect::Atom(Primitive::GainControl { to: PlayerRef::You, duration: Duration::UntilEndOfTurn }, an_opponents(CardType::Creature)),
+        Effect::Instruction(EffectPrimitive::GainControl { new_controller: PlayerRef::You, duration: Duration::UntilEndOfTurn }, an_opponents(CardType::Enchantment)),
+        Effect::Instruction(EffectPrimitive::GainControl { new_controller: PlayerRef::You, duration: Duration::UntilEndOfTurn }, an_opponents(CardType::Creature)),
     ]);
     let source = put_in_graveyard(&mut game, card_of_type("Fixture Double Theft", CardType::Sorcery), 0);
     let ctx = ResolutionContext {

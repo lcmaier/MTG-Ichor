@@ -18,9 +18,9 @@ use crate::objects::card_data::AbilityDef;
 use crate::state::game_state::GameState;
 use crate::types::card_types::{CardTypes, Subtypes, Supertype};
 use crate::types::colors::Color;
-use crate::types::effects::{Characteristic, CharacteristicEdit, CopyException};
+use crate::types::effects::{Characteristic, CharacteristicChange, CopyException};
 use crate::types::ids::{IdMap, ObjectId};
-use crate::types::keywords::KeywordFlag;
+use crate::types::keywords::FlagKeyword;
 use crate::types::mana::ManaCost;
 
 use std::collections::HashSet;
@@ -76,7 +76,7 @@ pub struct CopiableValues {
     pub types: CardTypes,
     pub subtypes: Subtypes,
     pub supertypes: HashSet<Supertype>,
-    pub keyword_flags: HashSet<KeywordFlag>,
+    pub flag_keywords: HashSet<FlagKeyword>,
     /// CR 707.2a — a copy acquires abilities because they derive from rules
     /// text, not by copying "the abilities" as a separate characteristic.
     ///
@@ -114,7 +114,7 @@ impl CopiableValues {
             types,
             subtypes,
             supertypes,
-            keyword_flags,
+            flag_keywords,
             abilities,
             power,
             toughness,
@@ -129,7 +129,7 @@ impl CopiableValues {
             types,
             subtypes,
             supertypes,
-            keyword_flags,
+            flag_keywords,
             abilities,
             power,
             toughness,
@@ -150,7 +150,7 @@ impl CopiableValues {
         chars.types = self.types;
         chars.subtypes = self.subtypes.clone();
         chars.supertypes = self.supertypes.clone();
-        chars.keyword_flags = self.keyword_flags.clone();
+        chars.flag_keywords = self.flag_keywords.clone();
         chars.abilities = Arc::clone(&self.abilities);
         chars.power = self.power;
         chars.toughness = self.toughness;
@@ -173,7 +173,7 @@ impl CopiableValues {
         }
         for exception in exceptions {
             match exception {
-                CopyException::Modifies(CharacteristicEdit::GainsThisAbility) => {
+                CopyException::Modifies(CharacteristicChange::GainsThisAbility) => {
                     return Err("\"this ability\" is the resolving ability's def, made a `GainsAbility` at the capture".into());
                 }
                 CopyException::Modifies(edit) => self.modify(edit),
@@ -194,11 +194,11 @@ impl CopiableValues {
 
     /// CR 707.9a–b — one edit, made to the copiable values: the copy
     /// placement of `replacement-architecture.md` §3.5's vocabulary.
-    fn modify(&mut self, edit: &CharacteristicEdit) {
+    fn modify(&mut self, edit: &CharacteristicChange) {
         match edit {
-            // Lowered as `Primitive::ChangeType` lowers, so the two placements
+            // Lowered as `EffectPrimitive::ChangeType` lowers, so the two placements
             // and the continuous effect say one thing one way.
-            CharacteristicEdit::Types(change) => {
+            CharacteristicChange::Types(change) => {
                 for modification in change.modifications() {
                     match modification {
                         EffectModification::AddType(t) => {
@@ -226,17 +226,17 @@ impl CopiableValues {
                     }
                 }
             }
-            CharacteristicEdit::GainsAbility(ability) => Arc::make_mut(&mut self.abilities).push(ability.clone()),
+            CharacteristicChange::GainsAbility(ability) => Arc::make_mut(&mut self.abilities).push(ability.clone()),
             // Refused in `except`, before any edit is made.
-            CharacteristicEdit::GainsThisAbility => {}
-            CharacteristicEdit::GainsKeyword(keyword) => {
-                self.keyword_flags.insert(*keyword);
+            CharacteristicChange::GainsThisAbility => {}
+            CharacteristicChange::GainsFlagKeyword(keyword) => {
+                self.flag_keywords.insert(*keyword);
             }
-            CharacteristicEdit::PowerToughness(power, toughness) => {
+            CharacteristicChange::PowerToughness(power, toughness) => {
                 self.power = Some(*power);
                 self.toughness = Some(*toughness);
             }
-            CharacteristicEdit::Name(name) => self.name = name.clone(),
+            CharacteristicChange::Name(name) => self.name = name.clone(),
         }
     }
 
@@ -261,16 +261,16 @@ impl CopiableValues {
 /// type ("except it's an artifact"), a supertype, a name, an ability.
 fn characteristic_it_fixes(exception: &CopyException) -> Option<CdaCharacteristic> {
     match exception {
-        CopyException::Modifies(CharacteristicEdit::Types(change)) => {
+        CopyException::Modifies(CharacteristicChange::Types(change)) => {
             change.set_subtypes.is_some().then_some(CdaCharacteristic::Subtypes)
         }
-        CopyException::Modifies(CharacteristicEdit::PowerToughness(..)) => Some(CdaCharacteristic::PowerToughness),
+        CopyException::Modifies(CharacteristicChange::PowerToughness(..)) => Some(CdaCharacteristic::PowerToughness),
         CopyException::DoesNotCopy(Characteristic::Color) => Some(CdaCharacteristic::Colors),
         CopyException::Modifies(
-            CharacteristicEdit::GainsAbility(_)
-            | CharacteristicEdit::GainsThisAbility
-            | CharacteristicEdit::GainsKeyword(_)
-            | CharacteristicEdit::Name(_),
+            CharacteristicChange::GainsAbility(_)
+            | CharacteristicChange::GainsThisAbility
+            | CharacteristicChange::GainsFlagKeyword(_)
+            | CharacteristicChange::Name(_),
         )
         | CopyException::Additionally(_)
         | CopyException::If(..) => None,

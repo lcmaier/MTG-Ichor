@@ -6,7 +6,7 @@ use crate::cards::authoring::{an_opponent_controls, color, creature, non, static
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype, Supertype};
 use crate::types::colors::Color;
-use crate::types::effects::{AffectedSet, CounterType, ObjectSet, PlayerSet};
+use crate::types::effects::{AffectedSet, CounterKind, ObjectSet, PlayerSet};
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::replacement::{AmountRewrite, EnterModsTemplate, EventPattern, ReplacementDef, Rewrite, SourcePattern};
 
@@ -52,7 +52,7 @@ pub fn grumgully_the_generous() -> Arc<CardData> {
             ReplacementDef::new(
                 EventPattern::EnterBattlefield { cast: None },
                 ObjectSet::battlefield_filter(non_human_creature_you_control),
-                Rewrite::EnterWith(EnterModsTemplate::with_counters(CounterType::PlusOnePlusOne, 1)),
+                Rewrite::EnterWith(EnterModsTemplate::with_counters(CounterKind::PlusOnePlusOne, 1)),
             ),
         ))
         .build()

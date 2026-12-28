@@ -28,7 +28,7 @@ use mtgsim::test_support::{
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::effects::PlayerRef;
 use mtgsim::types::ids::ObjectId;
-use mtgsim::types::keywords::KeywordFlag;
+use mtgsim::types::keywords::FlagKeyword;
 use mtgsim::types::mana::ManaType;
 
 // ---------------------------------------------------------------------------
@@ -54,7 +54,7 @@ fn is_a_one_one_insect_creature(game: &GameState, grist: ObjectId) -> bool {
 /// creature and is just a planeswalker." Six zones and the seventh, each its
 /// own card, since a card in each would otherwise read one pass's answer.
 ///
-/// On `main` the card was a creature in none of them: its row is `SourceOnly`,
+/// On `main` the card was a creature in none of them: its row is `ThisObjectOnly`,
 /// which reaches a source only through its frame in the pass, and a card off
 /// the battlefield was walked alone.
 #[test]
@@ -125,9 +125,9 @@ fn test_titanias_song_leaves_lattices_colorless_line_standing_at_layer_5() {
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, fixtures::teferi_flash_clause(), 0);
     let bear = put_in_hand(&mut game, vanilla_creature(2, 2, &[]), 0);
-    assert!(has_keyword(&game, bear, KeywordFlag::Flash), "Teferi's clause grants flash");
+    assert!(has_keyword(&game, bear, FlagKeyword::Flash), "Teferi's clause grants flash");
     put_on_battlefield(&mut game, fixtures::titanias_song_clause(), 1);
-    assert!(!has_keyword(&game, bear, KeywordFlag::Flash), "the Song strips the clause before its grant applies");
+    assert!(!has_keyword(&game, bear, FlagKeyword::Flash), "the Song strips the clause before its grant applies");
 }
 
 /// CR 109.5: a static ability's "you" is its source's controller when the row
@@ -142,8 +142,8 @@ fn test_a_noted_row_reads_you_as_the_pass_did() {
     let clause = put_on_battlefield(&mut game, fixtures::teferi_flash_clause(), 0);
     let ours = put_in_hand(&mut game, vanilla_creature(2, 2, &[]), 0);
     let theirs = put_in_hand(&mut game, vanilla_creature(2, 2, &[]), 1);
-    assert!(has_keyword(&game, ours, KeywordFlag::Flash));
-    assert!(!has_keyword(&game, theirs, KeywordFlag::Flash));
+    assert!(has_keyword(&game, ours, FlagKeyword::Flash));
+    assert!(!has_keyword(&game, theirs, FlagKeyword::Flash));
 
     let timestamp = game.allocate_timestamp();
     game.continuous_effects.add(continuous_effect_on(
@@ -153,8 +153,8 @@ fn test_a_noted_row_reads_you_as_the_pass_did() {
         EffectModification::SetController(PlayerRef::Player(1)),
     ));
     assert_eq!(get_effective_controller(&game, clause), Some(1));
-    assert!(has_keyword(&game, theirs, KeywordFlag::Flash), "player 1 controls the clause now");
-    assert!(!has_keyword(&game, ours, KeywordFlag::Flash), "so player 0's creature cards lose flash");
+    assert!(has_keyword(&game, theirs, FlagKeyword::Flash), "player 1 controls the clause now");
+    assert!(!has_keyword(&game, ours, FlagKeyword::Flash), "so player 0's creature cards lose flash");
 }
 
 /// A static ability functioning from a hand (CR 113.6b) joins the pass
@@ -167,9 +167,9 @@ fn test_a_static_ability_in_a_hand_joins_the_pass() {
     let mut game = setup_two_player_game();
     let bear = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     put_in_hand(&mut game, fixtures::pocket_griffin(), 0);
-    assert!(has_keyword(&game, bear, KeywordFlag::Flying), "the Griffin grants flying from the hand");
+    assert!(has_keyword(&game, bear, FlagKeyword::Flying), "the Griffin grants flying from the hand");
     put_on_battlefield(&mut game, fixtures::hollow_hands(), 1);
-    assert!(!has_keyword(&game, bear, KeywordFlag::Flying), "Hollow Hands strips the Griffin first");
+    assert!(!has_keyword(&game, bear, FlagKeyword::Flying), "Hollow Hands strips the Griffin first");
 }
 
 /// CR 613.8 decided through a card in a hand, the printed case: Arcane
@@ -196,7 +196,7 @@ fn test_grist_in_a_hand_has_flash_under_teferis_clause() {
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, fixtures::teferi_flash_clause(), 0);
     let grist = put_in_hand(&mut game, fixtures::grist_insect_clause(), 0);
-    assert!(has_keyword(&game, grist, KeywordFlag::Flash));
+    assert!(has_keyword(&game, grist, FlagKeyword::Flash));
 }
 
 /// A dependency decided through cards in a library, which no printed card

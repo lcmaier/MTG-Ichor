@@ -36,7 +36,7 @@ use mtgsim::test_support::{
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{
-    AmountExpr, Effect, EffectRecipient, ObjectFilter, ObjectSet, PlayerRef, Primitive, SelectionFilter, TargetCount,
+    AmountExpr, Effect, EffectRecipient, ObjectFilter, ObjectSet, PlayerRef, EffectPrimitive, ObjectOrPlayerFilter, TargetCount,
 };
 use mtgsim::types::ids::{new_ability_id, ObjectId, ObjectOrPlayerId};
 use mtgsim::types::mana::{ManaCost, ManaType};
@@ -91,10 +91,10 @@ fn fixture_enchantment_breaker() -> Arc<CardData> {
         .card_type(CardType::Instant)
         .ability(spell_ability(
             "",
-            Effect::Atom(
-                Primitive::Destroy { cant_be_regenerated: false },
+            Effect::Instruction(
+                EffectPrimitive::Destroy { cant_be_regenerated: false },
                 EffectRecipient::Target(
-                    SelectionFilter::Permanent(ObjectFilter::ByType(CardType::Enchantment)),
+                    ObjectOrPlayerFilter::Permanent(ObjectFilter::ByType(CardType::Enchantment)),
                     TargetCount::Exactly(1),
                 ),
             ),
@@ -205,7 +205,7 @@ fn cards_milled_under_rest_in_peace_are_recorded_as_milled() {
 
     let source = put_in_graveyard(&mut game, vanilla_creature(1, 1, &[]), 1);
     let ctx = ResolutionContext::untargeted(source, 1, mtgsim::events::cause::GeneratedBy::Spell);
-    let mill_two = Effect::Atom(Primitive::Mill(AmountExpr::Fixed(2)), EffectRecipient::Controller);
+    let mill_two = Effect::Instruction(EffectPrimitive::Mill(AmountExpr::Fixed(2)), EffectRecipient::Controller);
     game.resolve_effect(&mill_two, &ctx, &test_dp()).expect("resolving");
 
     for card in top_two {
@@ -307,7 +307,7 @@ fn a_card_drawn_into_exile_is_recorded_as_drawn() {
 
     let source = put_in_graveyard(&mut game, vanilla_creature(1, 1, &[]), 1);
     let ctx = ResolutionContext::untargeted(source, 1, GeneratedBy::Spell);
-    let draw = Effect::Atom(Primitive::DrawCards(AmountExpr::Fixed(1)), EffectRecipient::Controller);
+    let draw = Effect::Instruction(EffectPrimitive::DrawCards(AmountExpr::Fixed(1)), EffectRecipient::Controller);
     game.resolve_effect(&draw, &ctx, &test_dp()).expect("resolving");
 
     let (from, to, act, cause) = the_record_of(&game, top);

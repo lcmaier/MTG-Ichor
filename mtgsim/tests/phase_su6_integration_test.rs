@@ -10,9 +10,9 @@ use mtgsim::state::decision_log::GameStart;
 use mtgsim::state::game_config::GameConfig;
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{put_in_graveyard, put_in_library, put_on_battlefield, setup_two_player_game, build_scenario};
-use mtgsim::types::effects::CounterType;
+use mtgsim::types::effects::CounterKind;
 use mtgsim::types::ids::{ObjectId, PlayerId};
-use mtgsim::types::keywords::KeywordFlag;
+use mtgsim::types::keywords::FlagKeyword;
 use mtgsim::decision::question::{Question, Reask, DecisionOption};
 use mtgsim::decision::provider::{DecisionProvider, ClientPreferences};
 use mtgsim::words::display::format_event_log;
@@ -86,7 +86,7 @@ fn serra_angel_under_humility_says_what_each_layer_did_and_what_missed_it() {
         ]
     );
     let StepResult::Applied { before, after } = &explanation.steps[1].result else { unreachable!() };
-    assert!(before.keyword_flags.contains(&KeywordFlag::Flying) && after.keyword_flags.is_empty());
+    assert!(before.flag_keywords.contains(&FlagKeyword::Flying) && after.flag_keywords.is_empty());
     let StepResult::Applied { before, after } = &explanation.steps[3].result else { unreachable!() };
     assert_eq!((before.power, before.toughness, after.power, after.toughness), (Some(4), Some(4), Some(1), Some(1)));
     let opalescence = on_battlefield(&game, "Opalescence");
@@ -179,11 +179,11 @@ fn a_cda_and_counters_are_steps_of_the_objects_own() {
     let goyf = put_on_battlefield(&mut game, printings::tarmogoyf(), 0);
     put_in_graveyard(&mut game, printings::grizzly_bears(), 0);
     put_in_graveyard(&mut game, mtgsim::cards::printings::lightning_bolt(), 1);
-    game.add_counters(goyf, CounterType::PlusOnePlusOne, 2);
+    game.add_counters(goyf, CounterKind::PlusOnePlusOne, 2);
     let explanation = explained(&game, goyf);
     assert_eq!(explanation.steps.len(), 2, "{:#?}", steps(&game, &explanation));
     assert!(matches!(explanation.steps[0].by, AppliedBy::Cda { .. }) && explanation.steps[0].layer == Layer::Layer7aCdaPT);
-    assert_eq!(explanation.steps[1].by, AppliedBy::PtCounters { kind: CounterType::PlusOnePlusOne, count: 2 });
+    assert_eq!(explanation.steps[1].by, AppliedBy::PtCounters { kind: CounterKind::PlusOnePlusOne, count: 2 });
     assert_eq!((explanation.result.power, explanation.result.toughness), (Some(4), Some(5)));
     let texts: Vec<String> = why(&game, WhyAbout::Object(goyf), None).sections[0].lines.iter().map(|l| l.text.clone()).collect();
     assert!(texts.iter().any(|t| t.ends_with("2 +1/+1 counters (CR 122.1a) · timestamp ".to_string().as_str()) || t.contains("2 +1/+1 counters (CR 122.1a)")), "{texts:#?}");

@@ -9,7 +9,7 @@ use crate::cards::authoring::{
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
-use crate::types::effects::{CounterType, Effect, TokenDef};
+use crate::types::effects::{CounterKind, Effect, TokenDefinition};
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::triggers::TriggerSubject;
 
@@ -39,10 +39,10 @@ pub fn lieutenants_of_the_guard() -> Arc<CardData> {
     let text = "Council's dilemma — When this creature enters, starting with you, each player votes for strength or numbers. Put a \
                 +1/+1 counter on this creature for each strength vote and create a 1/1 white Soldier creature token for each numbers \
                 vote.";
-    let soldier = TokenDef::creature(1, 1, &[Color::White], &[CreatureType::Soldier]);
+    let soldier = TokenDefinition::creature(1, 1, &[Color::White], &[CreatureType::Soldier]);
     let when_this_enters = Effect::Sequence(vec![
         each_player_starting_with(you()).vote_for_a_word(&["strength", "numbers"]),
-        put_counters(this_object(), CounterType::PlusOnePlusOne, the_number_of_answers(the_word("strength"))),
+        put_counters(this_object(), CounterKind::PlusOnePlusOne, the_number_of_answers(the_word("strength"))),
         you().create_tokens(the_number_of_answers(the_word("numbers")), soldier),
     ]);
     CardDataBuilder::new("Lieutenants of the Guard")

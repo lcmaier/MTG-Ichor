@@ -30,7 +30,7 @@ use mtgsim::test_support::{
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::ObjectSet;
 use mtgsim::types::ids::ObjectId;
-use mtgsim::types::keywords::KeywordFlag;
+use mtgsim::types::keywords::FlagKeyword;
 use mtgsim::types::zones::{Zone, ZoneSet};
 
 /// Move a card from its owner's graveyard onto the battlefield, the way a
@@ -597,11 +597,11 @@ fn test_teferis_clause_grants_flash_to_its_owners_creature_cards_off_the_battlef
         ZoneSet::EVERYWHERE_BUT_BATTLEFIELD
     );
     for card in [in_library, in_hand, in_graveyard] {
-        assert!(has_keyword(&game, card, KeywordFlag::Flash), "the owner's creature card has flash");
+        assert!(has_keyword(&game, card, FlagKeyword::Flash), "the owner's creature card has flash");
     }
-    assert!(!has_keyword(&game, theirs, KeywordFlag::Flash), "the opponent owns this one");
-    assert!(!has_keyword(&game, instant, KeywordFlag::Flash), "an instant card is not a creature card");
-    assert!(!has_keyword(&game, permanent, KeywordFlag::Flash), "a permanent is not a card off the battlefield");
+    assert!(!has_keyword(&game, theirs, FlagKeyword::Flash), "the opponent owns this one");
+    assert!(!has_keyword(&game, instant, FlagKeyword::Flash), "an instant card is not a creature card");
+    assert!(!has_keyword(&game, permanent, FlagKeyword::Flash), "a permanent is not a card off the battlefield");
 }
 
 /// Lattice's clause makes every card off the battlefield colorless, whoever

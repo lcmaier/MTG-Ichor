@@ -23,8 +23,8 @@ use mtgsim::test_support::{
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{
-    AmountExpr, Condition, CounterType, Effect, EffectRecipient, ObjectFilter, ObjectSet, PlayerRef, Primitive,
-    SelectionFilter, TargetCount,
+    AmountExpr, Condition, CounterKind, Effect, EffectRecipient, ObjectFilter, ObjectSet, PlayerRef, EffectPrimitive,
+    ObjectOrPlayerFilter, TargetCount,
 };
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayer, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::mana::{ManaCost, ManaSymbol, ManaType};
@@ -42,20 +42,20 @@ use mtgsim::cards::authoring::{creatures_you_control, you};
 
 /// "Put `n` `kind` counters on target permanent", or with `Remove`, "remove
 /// `n`", resolved by `player` on `target`.
-fn counters_on_target(game: &mut GameState, player: PlayerId, target: ObjectId, primitive: Primitive) {
-    let effect = Effect::Atom(
+fn counters_on_target(game: &mut GameState, player: PlayerId, target: ObjectId, primitive: EffectPrimitive) {
+    let effect = Effect::Instruction(
         primitive,
-        EffectRecipient::Target(SelectionFilter::Permanent(ObjectFilter::All), TargetCount::Exactly(1)),
+        EffectRecipient::Target(ObjectOrPlayerFilter::Permanent(ObjectFilter::All), TargetCount::Exactly(1)),
     );
     resolve_for(game, player, &effect, vec![ObjectOrPlayerId::Object(target)], &test_dp());
 }
 
-fn put(kind: CounterType, n: u64) -> Primitive {
-    Primitive::AddCounters { counter: kind, amount: AmountExpr::Fixed(n), by: PlayerRef::You }
+fn put(kind: CounterKind, n: u64) -> EffectPrimitive {
+    EffectPrimitive::AddCounters { kind, amount: AmountExpr::Fixed(n), put_by: PlayerRef::You }
 }
 
-fn remove(kind: CounterType, n: u64) -> Primitive {
-    Primitive::RemoveCounters(kind, AmountExpr::Fixed(n))
+fn remove(kind: CounterKind, n: u64) -> EffectPrimitive {
+    EffectPrimitive::RemoveCounters(kind, AmountExpr::Fixed(n))
 }
 
 /// The counter records performed since `start`, in order.
@@ -93,16 +93,16 @@ fn records_name_only(game: &GameState, start: usize, object: ObjectId) -> bool {
 fn a_put_names_the_instructions_controller_and_the_count_it_leaves() {
     let mut game = setup_two_player_game();
     let bears = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
-    counters_on_target(&mut game, 0, bears, put(CounterType::PlusOnePlusOne, 1));
+    counters_on_target(&mut game, 0, bears, put(CounterKind::PlusOnePlusOne, 1));
     let start = game.recorded_events().records().len();
 
-    counters_on_target(&mut game, 1, bears, put(CounterType::PlusOnePlusOne, 2));
+    counters_on_target(&mut game, 1, bears, put(CounterKind::PlusOnePlusOne, 2));
 
     assert_eq!(
         counter_records(&game, start),
         vec![GameEvent::CountersPutOn {
             subject: on(&game, bears),
-            counter_type: CounterType::PlusOnePlusOne,
+            counter_type: CounterKind::PlusOnePlusOne,
             n: 2,
             by: 1,
             now: 3,
@@ -116,15 +116,15 @@ fn a_put_names_the_instructions_controller_and_the_count_it_leaves() {
 fn a_removal_by_an_instruction_names_its_controller_and_takes_what_is_there() {
     let mut game = setup_two_player_game();
     let bears = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
-    counters_on_target(&mut game, 0, bears, put(CounterType::PlusOnePlusOne, 3));
+    counters_on_target(&mut game, 0, bears, put(CounterKind::PlusOnePlusOne, 3));
     let start = game.recorded_events().records().len();
 
-    counters_on_target(&mut game, 1, bears, remove(CounterType::PlusOnePlusOne, 2));
-    counters_on_target(&mut game, 1, bears, remove(CounterType::PlusOnePlusOne, 5));
+    counters_on_target(&mut game, 1, bears, remove(CounterKind::PlusOnePlusOne, 2));
+    counters_on_target(&mut game, 1, bears, remove(CounterKind::PlusOnePlusOne, 5));
 
     let removed = |n, now| GameEvent::CountersRemovedFrom {
         subject: on(&game, bears),
-        counter_type: CounterType::PlusOnePlusOne,
+        counter_type: CounterKind::PlusOnePlusOne,
         n,
         by: Some(1),
         now,
@@ -158,7 +158,7 @@ fn damage_to_a_planeswalker_removes_loyalty_that_no_player_removed() {
         counter_records(&game, start),
         vec![GameEvent::CountersRemovedFrom {
             subject: on(&game, walker),
-            counter_type: CounterType::Loyalty,
+            counter_type: CounterKind::Loyalty,
             n: 2,
             by: None,
             now: 1,
@@ -173,7 +173,7 @@ fn damage_to_a_planeswalker_removes_loyalty_that_no_player_removed() {
 fn a_stun_counters_own_replacement_is_its_permanents_controllers_removal() {
     let mut game = setup_two_player_game();
     let bears = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
-    counters_on_target(&mut game, 0, bears, put(CounterType::Stun, 1));
+    counters_on_target(&mut game, 0, bears, put(CounterKind::Stun, 1));
     game.battlefield.get_mut(&bears).expect("on the battlefield").tapped = true;
     let start = game.recorded_events().records().len();
 
@@ -183,7 +183,7 @@ fn a_stun_counters_own_replacement_is_its_permanents_controllers_removal() {
         counter_records(&game, start),
         vec![GameEvent::CountersRemovedFrom {
             subject: on(&game, bears),
-            counter_type: CounterType::Stun,
+            counter_type: CounterKind::Stun,
             n: 1,
             by: Some(0),
             now: 0,
@@ -202,8 +202,8 @@ fn enters_with_a_counter() -> Arc<CardData> {
         .power_toughness(2, 2)
         .ability(textless_static(Effect::Replacement(Box::new(ReplacementDef::new(
             EventPattern::EnterBattlefield { cast: None },
-            ObjectSet::SourceOnly,
-            Rewrite::EnterWith(EnterModsTemplate::with_counters(CounterType::PlusOnePlusOne, 1)),
+            ObjectSet::ThisObjectOnly,
+            Rewrite::EnterWith(EnterModsTemplate::with_counters(CounterKind::PlusOnePlusOne, 1)),
         )))))
         .build()
 }
@@ -231,7 +231,7 @@ fn an_entry_announces_its_counters_after_itself_in_its_batch() {
         records[put].event,
         GameEvent::CountersPutOn {
             subject: on(&game, chained),
-            counter_type: CounterType::MinusOneMinusOne,
+            counter_type: CounterKind::MinusOneMinusOne,
             n: 2,
             by: 1,
             now: 2,
@@ -241,7 +241,7 @@ fn an_entry_announces_its_counters_after_itself_in_its_batch() {
 
 /// The anthem's row, put on by `putter` where it names one (CR 122.6a).
 fn your_creatures_enter_with_a_counter_put_by(putter: Option<PlayerRef>) -> Arc<CardData> {
-    let mut template = EnterModsTemplate::with_counters(CounterType::PlusOnePlusOne, 1);
+    let mut template = EnterModsTemplate::with_counters(CounterKind::PlusOnePlusOne, 1);
     template.counters[0].by = putter;
     replacement_enchantment(
         "Fixture Anthem of Counters",
@@ -268,7 +268,7 @@ fn an_entrys_rows_are_one_record_per_kind_and_putter_each_with_its_count() {
     let grower = reanimate(&mut game, enters_with_a_counter(), 0);
     let put = |object, n, by, now| GameEvent::CountersPutOn {
         subject: on(&game, object),
-        counter_type: CounterType::PlusOnePlusOne,
+        counter_type: CounterKind::PlusOnePlusOne,
         n,
         by,
         now,
@@ -318,8 +318,8 @@ fn enchantment_that_gains(name: &'static str, event: impl Into<TriggerEvent>, am
 }
 
 /// Resolve "put `n` `kind` counters on each creature you control" for `player`.
-fn counters_on_each_creature(game: &mut GameState, player: PlayerId, kind: CounterType, n: u64) {
-    let effect = Effect::Atom(put(kind, n), EffectRecipient::FilteredPermanents(creatures_you_control()));
+fn counters_on_each_creature(game: &mut GameState, player: PlayerId, kind: CounterKind, n: u64) {
+    let effect = Effect::Instruction(put(kind, n), EffectRecipient::FilteredPermanents(creatures_you_control()));
     resolve_for(game, player, &effect, Vec::new(), &test_dp());
 }
 
@@ -328,10 +328,10 @@ fn counters_on_each_creature(game: &mut GameState, player: PlayerId, kind: Count
 #[test]
 fn a_per_counter_arm_triggers_once_for_each_counter_put_on_at_once() {
     let mut game = setup_two_player_game();
-    let arm = counters_put_on(TriggerSubject::ThisObject, CounterType::PlusOnePlusOne);
+    let arm = counters_put_on(TriggerSubject::ThisObject, CounterKind::PlusOnePlusOne);
     let mage = put_on_battlefield(&mut game, creature_that_gains("Fixture Mage", arm, AmountExpr::Fixed(1)), 0);
 
-    counters_on_target(&mut game, 1, mage, put(CounterType::PlusOnePlusOne, 3));
+    counters_on_target(&mut game, 1, mage, put(CounterKind::PlusOnePlusOne, 3));
     assert_eq!(pending_trigger_count_from(&game, mage), 3);
 
     resolve_all(&mut game, &test_dp());
@@ -349,12 +349,12 @@ fn a_creature_entering_with_counters_triggers_its_own_per_counter_arm() {
         .power_toughness(2, 2)
         .ability(textless_static(Effect::Replacement(Box::new(ReplacementDef::new(
             EventPattern::EnterBattlefield { cast: None },
-            ObjectSet::SourceOnly,
-            Rewrite::EnterWith(EnterModsTemplate::with_counters(CounterType::PlusOnePlusOne, 1)),
+            ObjectSet::ThisObjectOnly,
+            Rewrite::EnterWith(EnterModsTemplate::with_counters(CounterKind::PlusOnePlusOne, 1)),
         )))))
         .ability(triggered_ability(
             "",
-            whenever(counters_put_on(TriggerSubject::ThisObject, CounterType::PlusOnePlusOne), you().gain_life(AmountExpr::Fixed(1))),
+            whenever(counters_put_on(TriggerSubject::ThisObject, CounterKind::PlusOnePlusOne), you().gain_life(AmountExpr::Fixed(1))),
         ))
         .build();
 
@@ -366,8 +366,8 @@ fn a_creature_entering_with_counters_triggers_its_own_per_counter_arm() {
 /// The fixture Scalelord: "whenever one or more +1/+1 counters are put on a
 /// creature you control, you gain that much life".
 fn scalelord() -> Arc<CardData> {
-    let arm = counters_put_on(creatures_you_control(), CounterType::PlusOnePlusOne).once_per_object();
-    enchantment_that_gains("Fixture Scalelord", arm, AmountExpr::TriggeringAmount)
+    let arm = counters_put_on(creatures_you_control(), CounterKind::PlusOnePlusOne).once_per_object();
+    enchantment_that_gains("Fixture Scalelord", arm, AmountExpr::TriggerEventAmount)
 }
 
 /// Enduring Scalelord's second ruling: "one or more ... on another creature
@@ -381,7 +381,7 @@ fn a_once_per_object_arm_triggers_once_for_each_creature() {
         put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     }
 
-    counters_on_each_creature(&mut game, 0, CounterType::PlusOnePlusOne, 2);
+    counters_on_each_creature(&mut game, 0, CounterKind::PlusOnePlusOne, 2);
     assert_eq!(pending_trigger_count_from(&game, scalelord), 3);
 
     resolve_all(&mut game, &test_dp());
@@ -408,13 +408,13 @@ fn a_once_per_object_arm_folds_one_creatures_records_and_sums_them() {
 #[test]
 fn a_once_per_event_arm_triggers_once_for_the_event() {
     let mut game = setup_two_player_game();
-    let arm = counters_put_on(creatures_you_control(), CounterType::PlusOnePlusOne).once_per_event();
-    let cadet = put_on_battlefield(&mut game, enchantment_that_gains("Fixture Cadet", arm, AmountExpr::TriggeringAmount), 0);
+    let arm = counters_put_on(creatures_you_control(), CounterKind::PlusOnePlusOne).once_per_event();
+    let cadet = put_on_battlefield(&mut game, enchantment_that_gains("Fixture Cadet", arm, AmountExpr::TriggerEventAmount), 0);
     for _ in 0..3 {
         put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     }
 
-    counters_on_each_creature(&mut game, 0, CounterType::PlusOnePlusOne, 1);
+    counters_on_each_creature(&mut game, 0, CounterKind::PlusOnePlusOne, 1);
     assert_eq!(pending_trigger_count_from(&game, cadet), 1);
 }
 
@@ -424,18 +424,18 @@ fn a_once_per_event_arm_triggers_once_for_the_event() {
 #[test]
 fn a_put_arms_by_reads_who_put_the_counters_on() {
     let mut game = setup_two_player_game();
-    let arm = counters_put_on(ObjectFilter::ByType(CardType::Creature), CounterType::MinusOneMinusOne)
+    let arm = counters_put_on(ObjectFilter::ByType(CardType::Creature), CounterKind::MinusOneMinusOne)
         .by(PlayerRef::You)
         .once_per_object();
     let hapatra = put_on_battlefield(&mut game, enchantment_that_gains("Fixture Hapatra", arm, AmountExpr::Fixed(1)), 0);
     let bears = put_on_battlefield(&mut game, vanilla_creature(4, 4, &[]), 1);
     let other = put_on_battlefield(&mut game, vanilla_creature(4, 4, &[]), 1);
 
-    counters_on_target(&mut game, 1, bears, put(CounterType::MinusOneMinusOne, 1));
+    counters_on_target(&mut game, 1, bears, put(CounterKind::MinusOneMinusOne, 1));
     assert_eq!(pending_trigger_count_from(&game, hapatra), 0, "an opponent put them on");
 
-    counters_on_target(&mut game, 0, bears, put(CounterType::MinusOneMinusOne, 1));
-    counters_on_target(&mut game, 0, other, put(CounterType::MinusOneMinusOne, 2));
+    counters_on_target(&mut game, 0, bears, put(CounterKind::MinusOneMinusOne, 1));
+    counters_on_target(&mut game, 0, other, put(CounterKind::MinusOneMinusOne, 2));
     assert_eq!(pending_trigger_count_from(&game, hapatra), 2);
 }
 
@@ -446,12 +446,12 @@ fn a_put_arm_reads_counters_a_player_gets() {
     let mut game = setup_two_player_game();
     let arm = TriggerEvent::CountersPutOn {
         subject: ObjectOrPlayerSubject::Player(Some(PlayerRef::You)),
-        counter_type: Some(CounterType::Energy),
+        counter_type: Some(CounterKind::Energy),
         by: None,
         multiplicity: Multiplicity::OncePerSubject,
     };
-    let gorger = put_on_battlefield(&mut game, enchantment_that_gains("Fixture Gorger", arm, AmountExpr::TriggeringAmount), 0);
-    let energy = |player| GameAction::AddCounters { subject: ObjectOrPlayerId::Player(player), counter: CounterType::Energy, n: 2, by: player };
+    let gorger = put_on_battlefield(&mut game, enchantment_that_gains("Fixture Gorger", arm, AmountExpr::TriggerEventAmount), 0);
+    let energy = |player| GameAction::AddCounters { subject: ObjectOrPlayerId::Player(player), counter: CounterKind::Energy, n: 2, by: player };
 
     game.execute_action(energy(1), &test_ctx()).expect("an opponent gets energy");
     assert_eq!(pending_trigger_count_from(&game, gorger), 0);
@@ -467,11 +467,11 @@ fn a_put_arm_reads_counters_a_player_gets() {
 #[test]
 fn a_per_counter_removal_arm_triggers_once_for_each_counter_removed() {
     let mut game = setup_two_player_game();
-    let arm = counters_removed_from(TriggerSubject::ThisObject, CounterType::PlusOnePlusOne);
+    let arm = counters_removed_from(TriggerSubject::ThisObject, CounterKind::PlusOnePlusOne);
     let hydra = put_on_battlefield(&mut game, creature_that_gains("Fixture Hydra", arm, AmountExpr::Fixed(1)), 0);
-    counters_on_target(&mut game, 0, hydra, put(CounterType::PlusOnePlusOne, 3));
+    counters_on_target(&mut game, 0, hydra, put(CounterKind::PlusOnePlusOne, 3));
 
-    counters_on_target(&mut game, 1, hydra, remove(CounterType::PlusOnePlusOne, 2));
+    counters_on_target(&mut game, 1, hydra, remove(CounterKind::PlusOnePlusOne, 2));
 
     assert_eq!(pending_trigger_count_from(&game, hydra), 2);
 }
@@ -485,15 +485,15 @@ fn a_per_counter_removal_arm_triggers_once_for_each_counter_removed() {
 #[test]
 fn a_removal_asking_more_than_is_there_records_and_triggers_on_what_it_took() {
     let mut game = setup_two_player_game();
-    let arm = counters_removed_from(TriggerSubject::ThisObject, CounterType::PlusOnePlusOne);
+    let arm = counters_removed_from(TriggerSubject::ThisObject, CounterKind::PlusOnePlusOne);
     let hydra = put_on_battlefield(&mut game, creature_that_gains("Fixture Hydra", arm, AmountExpr::Fixed(1)), 0);
-    counters_on_target(&mut game, 0, hydra, put(CounterType::PlusOnePlusOne, 1));
+    counters_on_target(&mut game, 0, hydra, put(CounterKind::PlusOnePlusOne, 1));
     let start = game.recorded_events().records().len();
 
-    counters_on_target(&mut game, 1, hydra, remove(CounterType::PlusOnePlusOne, 3));
+    counters_on_target(&mut game, 1, hydra, remove(CounterKind::PlusOnePlusOne, 3));
     let took_one = GameEvent::CountersRemovedFrom {
         subject: on(&game, hydra),
-        counter_type: CounterType::PlusOnePlusOne,
+        counter_type: CounterKind::PlusOnePlusOne,
         n: 1,
         by: Some(1),
         now: 0,
@@ -502,7 +502,7 @@ fn a_removal_asking_more_than_is_there_records_and_triggers_on_what_it_took() {
     assert_eq!(pending_trigger_count_from(&game, hydra), 1, "one counter taken, one trigger");
 
     let start = game.recorded_events().records().len();
-    counters_on_target(&mut game, 1, hydra, remove(CounterType::PlusOnePlusOne, 3));
+    counters_on_target(&mut game, 1, hydra, remove(CounterKind::PlusOnePlusOne, 3));
     assert_eq!(counter_records(&game, start), Vec::new(), "none there, none taken");
     assert_eq!(pending_trigger_count_from(&game, hydra), 1, "and no second trigger");
 }
@@ -513,16 +513,16 @@ fn a_removal_asking_more_than_is_there_records_and_triggers_on_what_it_took() {
 
 /// "When the third charge counter is put on this, draw a card."
 fn third_charge_counter() -> Arc<CardData> {
-    let arm = counters_put_on(TriggerSubject::ThisObject, CounterType::Charge).once_per_object();
+    let arm = counters_put_on(TriggerSubject::ThisObject, CounterKind::Charge).once_per_object();
     CardDataBuilder::new("Fixture Countdown")
         .card_type(CardType::Artifact)
         .ability(triggered_ability(
             "When the third charge counter is put on this artifact, draw a card.",
             TriggerDef {
                 condition: TriggerCondition::Event(arm),
-                intervening_if: Some(Condition::CounterCountReached { counter_type: CounterType::Charge, n: 3 }),
+                intervening_if: Some(Condition::CounterCountReached { kind: CounterKind::Charge, n: 3 }),
                 limit: None,
-                effect: Effect::Atom(Primitive::DrawCards(AmountExpr::Fixed(1)), EffectRecipient::Controller),
+                effect: Effect::Instruction(EffectPrimitive::DrawCards(AmountExpr::Fixed(1)), EffectRecipient::Controller),
             },
         ))
         .build()
@@ -534,10 +534,10 @@ fn the_nth_counter_triggers_when_the_count_crosses_n() {
     let mut game = setup_two_player_game();
     fill_library(&mut game, 0, 5);
     let countdown = put_on_battlefield(&mut game, third_charge_counter(), 0);
-    counters_on_target(&mut game, 0, countdown, put(CounterType::Charge, 2));
+    counters_on_target(&mut game, 0, countdown, put(CounterKind::Charge, 2));
     assert_eq!(pending_trigger_count_from(&game, countdown), 0, "two is not three");
 
-    counters_on_target(&mut game, 0, countdown, put(CounterType::Charge, 1));
+    counters_on_target(&mut game, 0, countdown, put(CounterKind::Charge, 1));
     assert_eq!(pending_trigger_count_from(&game, countdown), 1, "two to three crosses three");
 
     let hand = game.players[0].hand.len();
@@ -551,11 +551,11 @@ fn the_nth_counter_reads_the_count_before_and_after_one_event() {
     let mut game = setup_two_player_game();
     let countdown = put_on_battlefield(&mut game, third_charge_counter(), 0);
 
-    counters_on_target(&mut game, 0, countdown, put(CounterType::Charge, 5));
+    counters_on_target(&mut game, 0, countdown, put(CounterKind::Charge, 5));
     assert_eq!(pending_trigger_count_from(&game, countdown), 1, "zero to five crosses three");
     game.pending_triggers.clear();
 
-    counters_on_target(&mut game, 0, countdown, put(CounterType::Charge, 1));
+    counters_on_target(&mut game, 0, countdown, put(CounterKind::Charge, 1));
     assert_eq!(pending_trigger_count_from(&game, countdown), 0, "five to six does not");
 }
 
@@ -583,8 +583,8 @@ fn a_trigger_asking_a_reading_its_arm_cannot_give_is_refused() {
     assert_eq!(once_per_subject_dies.readings_its_arms_cannot_give().len(), 1);
 
     let per_counter_threshold = TriggerDef {
-        condition: TriggerCondition::Event(counters_put_on(TriggerSubject::ThisObject, CounterType::Charge).into()),
-        intervening_if: Some(Condition::CounterCountReached { counter_type: CounterType::Charge, n: 3 }),
+        condition: TriggerCondition::Event(counters_put_on(TriggerSubject::ThisObject, CounterKind::Charge).into()),
+        intervening_if: Some(Condition::CounterCountReached { kind: CounterKind::Charge, n: 3 }),
         limit: None,
         effect: you().gain_life(AmountExpr::Fixed(1)),
     };
@@ -613,7 +613,7 @@ fn annihilations_since(game: &GameState, start: usize) -> Vec<(GameEvent, Option
         .collect()
 }
 
-fn removed(subject: ObjectOrPlayer, counter_type: CounterType, n: u32, now: u32) -> GameEvent {
+fn removed(subject: ObjectOrPlayer, counter_type: CounterKind, n: u32, now: u32) -> GameEvent {
     GameEvent::CountersRemovedFrom { subject, counter_type, n, by: None, now }
 }
 
@@ -622,8 +622,8 @@ fn removed(subject: ObjectOrPlayer, counter_type: CounterType, n: u32, now: u32)
 fn the_annihilation_is_two_removals_of_one_event_that_no_player_made() {
     let mut game = setup_two_player_game();
     let bears = put_on_battlefield(&mut game, vanilla_creature(4, 4, &[]), 0);
-    counters_on_target(&mut game, 0, bears, put(CounterType::PlusOnePlusOne, 3));
-    counters_on_target(&mut game, 0, bears, put(CounterType::MinusOneMinusOne, 2));
+    counters_on_target(&mut game, 0, bears, put(CounterKind::PlusOnePlusOne, 3));
+    counters_on_target(&mut game, 0, bears, put(CounterKind::MinusOneMinusOne, 2));
     let start = game.recorded_events().records().len();
 
     assert!(game.check_state_based_actions(&test_dp()).expect("the check"));
@@ -632,10 +632,10 @@ fn the_annihilation_is_two_removals_of_one_event_that_no_player_made() {
     let events: Vec<GameEvent> = records.iter().map(|(event, _)| event.clone()).collect();
     assert_eq!(
         events,
-        vec![removed(on(&game, bears), CounterType::PlusOnePlusOne, 2, 1), removed(on(&game, bears), CounterType::MinusOneMinusOne, 2, 0)]
+        vec![removed(on(&game, bears), CounterKind::PlusOnePlusOne, 2, 1), removed(on(&game, bears), CounterKind::MinusOneMinusOne, 2, 0)]
     );
     assert_eq!(records[0].1, records[1].1, "CR 704.3: one event");
-    assert_eq!(game.battlefield[&bears].counter_count(CounterType::PlusOnePlusOne), 1);
+    assert_eq!(game.battlefield[&bears].counter_count(CounterKind::PlusOnePlusOne), 1);
 }
 
 // COVERS: ATOM-704.5q-002
@@ -643,8 +643,8 @@ fn the_annihilation_is_two_removals_of_one_event_that_no_player_made() {
 fn equal_counts_annihilate_to_none_of_either() {
     let mut game = setup_two_player_game();
     let bears = put_on_battlefield(&mut game, vanilla_creature(4, 4, &[]), 0);
-    counters_on_target(&mut game, 0, bears, put(CounterType::PlusOnePlusOne, 3));
-    counters_on_target(&mut game, 0, bears, put(CounterType::MinusOneMinusOne, 3));
+    counters_on_target(&mut game, 0, bears, put(CounterKind::PlusOnePlusOne, 3));
+    counters_on_target(&mut game, 0, bears, put(CounterKind::MinusOneMinusOne, 3));
     let start = game.recorded_events().records().len();
 
     game.check_state_based_actions(&test_dp()).expect("the check");
@@ -652,10 +652,10 @@ fn equal_counts_annihilate_to_none_of_either() {
     let events: Vec<GameEvent> = annihilations_since(&game, start).into_iter().map(|(event, _)| event).collect();
     assert_eq!(
         events,
-        vec![removed(on(&game, bears), CounterType::PlusOnePlusOne, 3, 0), removed(on(&game, bears), CounterType::MinusOneMinusOne, 3, 0)]
+        vec![removed(on(&game, bears), CounterKind::PlusOnePlusOne, 3, 0), removed(on(&game, bears), CounterKind::MinusOneMinusOne, 3, 0)]
     );
     let left = |kind| game.battlefield[&bears].counter_count(kind);
-    assert_eq!((left(CounterType::PlusOnePlusOne), left(CounterType::MinusOneMinusOne)), (0, 0));
+    assert_eq!((left(CounterKind::PlusOnePlusOne), left(CounterKind::MinusOneMinusOne)), (0, 0));
 }
 
 /// CR 704.8, on ATOM-704.8-001's board: Strangleroot Geist with a +1/+1
@@ -668,8 +668,8 @@ fn equal_counts_annihilate_to_none_of_either() {
 fn a_creature_the_check_kills_is_framed_before_its_annihilation() {
     let mut game = setup_two_player_game();
     let geist = put_on_battlefield(&mut game, strangleroot_geist(), 0);
-    counters_on_target(&mut game, 0, geist, put(CounterType::PlusOnePlusOne, 1));
-    counters_on_target(&mut game, 1, geist, put(CounterType::MinusOneMinusOne, 3));
+    counters_on_target(&mut game, 0, geist, put(CounterKind::PlusOnePlusOne, 1));
+    counters_on_target(&mut game, 1, geist, put(CounterKind::MinusOneMinusOne, 3));
     let start = game.recorded_events().records().len();
     let annihilated = on(&game, geist);
 
@@ -678,7 +678,7 @@ fn a_creature_the_check_kills_is_framed_before_its_annihilation() {
     let events: Vec<GameEvent> = annihilations_since(&game, start).into_iter().map(|(event, _)| event).collect();
     assert_eq!(
         events,
-        vec![removed(annihilated, CounterType::PlusOnePlusOne, 1, 0), removed(annihilated, CounterType::MinusOneMinusOne, 1, 2)],
+        vec![removed(annihilated, CounterKind::PlusOnePlusOne, 1, 0), removed(annihilated, CounterKind::MinusOneMinusOne, 1, 2)],
         "both removals are performed, the death beside them"
     );
     assert_eq!(game.get_object(geist).expect("its card").zone, Zone::Graveyard, "undying did not return it");
@@ -697,8 +697,8 @@ fn persist_reads_the_counters_a_creature_died_with_beside_its_annihilation() {
         .ability(persist())
         .build();
     let finks = put_on_battlefield(&mut game, finks, 0);
-    counters_on_target(&mut game, 0, finks, put(CounterType::PlusOnePlusOne, 1));
-    counters_on_target(&mut game, 0, finks, put(CounterType::MinusOneMinusOne, 1));
+    counters_on_target(&mut game, 0, finks, put(CounterKind::PlusOnePlusOne, 1));
+    counters_on_target(&mut game, 0, finks, put(CounterKind::MinusOneMinusOne, 1));
     game.battlefield.get_mut(&finks).expect("on the battlefield").damage_marked = 2;
 
     resolve_all(&mut game, &test_dp());
@@ -718,8 +718,8 @@ fn enters_with_x_counters() -> Arc<CardData> {
         .power_toughness(0, 0)
         .ability(textless_static(Effect::Replacement(Box::new(ReplacementDef::new(
             EventPattern::EnterBattlefield { cast: None },
-            ObjectSet::SourceOnly,
-            Rewrite::EnterWith(EnterModsTemplate::with_counter_amount(CounterType::PlusOnePlusOne, AmountExpr::X)),
+            ObjectSet::ThisObjectOnly,
+            Rewrite::EnterWith(EnterModsTemplate::with_counter_amount(CounterKind::PlusOnePlusOne, AmountExpr::X)),
         )))))
         .build()
 }
@@ -761,7 +761,7 @@ fn an_entry_template_reads_the_x_of_the_spell_becoming_the_permanent() {
     let grower = cast_with_x(&mut game, 0, enters_with_x_counters(), 3);
     game.check_state_based_actions(&test_dp()).expect("the check");
 
-    assert_eq!(game.battlefield[&grower].counter_count(CounterType::PlusOnePlusOne), 3);
+    assert_eq!(game.battlefield[&grower].counter_count(CounterKind::PlusOnePlusOne), 3);
 }
 
 /// CR 107.3m reads the X of the spell that became the permanent; one put onto
@@ -771,7 +771,7 @@ fn an_entry_no_spell_became_reads_x_as_zero() {
     let mut game = setup_two_player_game();
 
     let grower = reanimate(&mut game, enters_with_x_counters(), 0);
-    assert_eq!(game.battlefield[&grower].counter_count(CounterType::PlusOnePlusOne), 0);
+    assert_eq!(game.battlefield[&grower].counter_count(CounterKind::PlusOnePlusOne), 0);
 
     game.check_state_based_actions(&test_dp()).expect("the check");
     assert_eq!(game.get_object(grower).expect("its card").zone, Zone::Graveyard, "a 0/0 (CR 704.5f)");
@@ -786,14 +786,14 @@ fn begin_step(game: &mut GameState, step: StepType, player: PlayerId) {
 }
 
 fn growth(game: &GameState, ascendancy: ObjectId) -> u32 {
-    game.battlefield.get(&ascendancy).map_or(0, |entry| entry.counter_count(CounterType::Growth))
+    game.battlefield.get(&ascendancy).map_or(0, |entry| entry.counter_count(CounterKind::Growth))
 }
 
 /// Simic Ascendancy with `n` growth counters, under player 0.
 fn ascendancy_with(game: &mut GameState, n: u64) -> ObjectId {
     let ascendancy = put_on_battlefield(game, simic_ascendancy(), 0);
     if n > 0 {
-        counters_on_target(game, 0, ascendancy, put(CounterType::Growth, n));
+        counters_on_target(game, 0, ascendancy, put(CounterKind::Growth, n));
     }
     ascendancy
 }
@@ -822,8 +822,8 @@ fn simic_ascendancy_puts_that_many_growth_counters_for_each_creature() {
     let ascendancy = ascendancy_with(&mut game, 0);
     let (ours, theirs) = (put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0), put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 1));
 
-    counters_on_target(&mut game, 0, ours, put(CounterType::PlusOnePlusOne, 3));
-    counters_on_target(&mut game, 1, theirs, put(CounterType::PlusOnePlusOne, 2));
+    counters_on_target(&mut game, 0, ours, put(CounterKind::PlusOnePlusOne, 3));
+    counters_on_target(&mut game, 1, theirs, put(CounterKind::PlusOnePlusOne, 2));
     resolve_all(&mut game, &test_dp());
 
     assert_eq!(growth(&game, ascendancy), 3);
@@ -851,7 +851,7 @@ fn simic_ascendancy_asks_for_twenty_as_the_upkeep_begins() {
 
     begin_step(&mut game, StepType::Upkeep, 0);
     assert_eq!(pending_trigger_count_from(&game, ascendancy), 0, "nineteen as the upkeep begins");
-    counters_on_target(&mut game, 0, ascendancy, put(CounterType::Growth, 1));
+    counters_on_target(&mut game, 0, ascendancy, put(CounterKind::Growth, 1));
     resolve_all(&mut game, &test_dp());
 
     assert_eq!(game.result, None, "the twentieth arrived after the upkeep began");
@@ -867,7 +867,7 @@ fn simic_ascendancy_does_not_win_once_its_counters_fall_below_twenty() {
 
     begin_step(&mut game, StepType::Upkeep, 0);
     assert_eq!(pending_trigger_count_from(&game, ascendancy), 1);
-    counters_on_target(&mut game, 1, ascendancy, remove(CounterType::Growth, 1));
+    counters_on_target(&mut game, 1, ascendancy, remove(CounterKind::Growth, 1));
     resolve_all(&mut game, &test_dp());
 
     assert_eq!(game.result, None);
@@ -951,7 +951,7 @@ fn protean_hydra_prevents_all_damage_and_loses_the_counters_it_has() {
         removals,
         vec![GameEvent::CountersRemovedFrom {
             subject: on(&game, hydra),
-            counter_type: CounterType::PlusOnePlusOne,
+            counter_type: CounterKind::PlusOnePlusOne,
             n: 2,
             by: Some(0),
             now: 0,
@@ -984,7 +984,7 @@ fn protean_hydra_grows_back_from_any_counter_removal() {
     let mut game = setup_two_player_game();
     let hydra = hydra_with(&mut game, 3);
 
-    counters_on_target(&mut game, 1, hydra, remove(CounterType::PlusOnePlusOne, 1));
+    counters_on_target(&mut game, 1, hydra, remove(CounterKind::PlusOnePlusOne, 1));
     resolve_all(&mut game, &test_dp());
     assert_eq!((plus_one_counters(&game, hydra), game.delayed_triggers.len()), (2, 1), "one delayed trigger waits");
 
@@ -1000,7 +1000,7 @@ fn protean_hydra_triggers_once_for_each_counter_removed() {
     let mut game = setup_two_player_game();
     let hydra = hydra_with(&mut game, 4);
 
-    counters_on_target(&mut game, 1, hydra, remove(CounterType::PlusOnePlusOne, 3));
+    counters_on_target(&mut game, 1, hydra, remove(CounterKind::PlusOnePlusOne, 3));
     assert_eq!(pending_trigger_count_from(&game, hydra), 3);
     // Each of the three makes a delayed trigger, which reads everything, so
     // their order is asked (CR 603.3b).
@@ -1023,7 +1023,7 @@ fn protean_hydra_triggers_on_counter_annihilation() {
     let mut game = setup_two_player_game();
     let hydra = hydra_with(&mut game, 2);
 
-    counters_on_target(&mut game, 1, hydra, put(CounterType::MinusOneMinusOne, 1));
+    counters_on_target(&mut game, 1, hydra, put(CounterKind::MinusOneMinusOne, 1));
     game.check_state_based_actions(&test_dp()).expect("the check");
 
     assert_eq!(plus_one_counters(&game, hydra), 1);
@@ -1036,7 +1036,7 @@ fn protean_hydra_triggers_on_counter_annihilation() {
 fn protean_hydras_delayed_trigger_finds_nothing_once_the_hydra_is_a_new_object() {
     let mut game = setup_two_player_game();
     let hydra = hydra_with(&mut game, 2);
-    counters_on_target(&mut game, 1, hydra, remove(CounterType::PlusOnePlusOne, 1));
+    counters_on_target(&mut game, 1, hydra, remove(CounterKind::PlusOnePlusOne, 1));
     resolve_all(&mut game, &test_dp());
 
     game.change_zone(hydra, Zone::Hand, ZoneChangeAct::Put, &test_ctx()).expect("it is returned");
@@ -1059,7 +1059,7 @@ fn protean_hydra_removed_during_an_end_step_grows_at_the_next_turns() {
     let hydra = hydra_with(&mut game, 2);
     begin_step(&mut game, StepType::End, 0);
 
-    counters_on_target(&mut game, 1, hydra, remove(CounterType::PlusOnePlusOne, 1));
+    counters_on_target(&mut game, 1, hydra, remove(CounterKind::PlusOnePlusOne, 1));
     resolve_all(&mut game, &test_dp());
     assert_eq!((plus_one_counters(&game, hydra), game.delayed_triggers.len()), (1, 1), "this end step has begun already");
 

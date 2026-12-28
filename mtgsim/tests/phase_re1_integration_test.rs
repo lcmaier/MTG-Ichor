@@ -35,7 +35,7 @@ use mtgsim::test_support::{
     fill_library, place_vanilla_creature, put_on_battlefield, setup_game,
     setup_two_player_game, test_dp, total_drawn, resolve_uncast_from_hand,
 };
-use mtgsim::types::effects::{AmountExpr, Duration, Effect, EffectRecipient, Primitive};
+use mtgsim::types::effects::{AmountExpr, Duration, Effect, EffectRecipient, EffectPrimitive};
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::zones::Zone;
 use mtgsim::decision::question::{Question, DecisionOption};
@@ -231,7 +231,7 @@ fn two_extra_turns_are_taken_most_recently_created_first() {
 /// > next turn.* (Scryfall, fetched 2026-09-11.)
 ///
 /// Timesifter needs item 6's triggers to be registered, so the board is built
-/// from `Primitive::ExtraTurn` directly — but the shape is its, and it is the
+/// from `EffectPrimitive::TakeExtraTurn` directly — but the shape is its, and it is the
 /// one the card is infamous for: *"With two Timesifters on the battlefield, two
 /// extra turns are created for each turn taken"*, in a four-player game, which
 /// is a queue that never empties. Two things are asserted and neither is
@@ -577,7 +577,7 @@ fn from_the_upkeep_with_a_draw_step_trigger(with_skip: bool) -> (GameState, usiz
             "At the beginning of your draw step, draw an additional card.",
             whenever(
                 at_beginning_of(StepType::Draw, Whose::Yours),
-                Effect::Atom(Primitive::DrawCards(AmountExpr::Fixed(1)), EffectRecipient::Controller),
+                Effect::Instruction(EffectPrimitive::DrawCards(AmountExpr::Fixed(1)), EffectRecipient::Controller),
             ),
         ))
         .build();
@@ -685,16 +685,16 @@ fn until_your_next_turn_expires_on_a_real_extra_turn() {
 
 /// "Target creature gets +1/+1 until your next turn", as a resolution.
 fn pump_until_your_next_turn(game: &mut GameState, creature: ObjectId, controller: PlayerId) {
-    let effect = Effect::Atom(
-        Primitive::ModifyPowerToughness(
+    let effect = Effect::Instruction(
+        EffectPrimitive::ModifyPowerToughness(
             AmountExpr::Fixed(1),
             AmountExpr::Fixed(1),
             Duration::UntilYourNextTurn,
         ),
-        // The instance the context below announces. `Implicit` names no
+        // The instance the context below announces. `NoneNamed` names no
         // instance of "target" and would read nothing (CR 601.2c).
         EffectRecipient::Target(
-            mtgsim::types::effects::SelectionFilter::Creature,
+            mtgsim::types::effects::ObjectOrPlayerFilter::Creature,
             mtgsim::types::effects::TargetCount::Exactly(1),
         ),
     );

@@ -26,7 +26,7 @@ use mtgsim::state::game_state::{GameState, Phase, PhaseType, StepType};
 use mtgsim::test_support::*;
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{
-    AmountExpr, Duration, Effect, EffectRecipient, ObjectFilter, PlayerRef, Primitive, SelectionFilter, TargetCount,
+    AmountExpr, Duration, Effect, EffectRecipient, ObjectFilter, PlayerRef, EffectPrimitive, ObjectOrPlayerFilter, TargetCount,
 };
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::replacement::{AmountRewrite, Rewrite};
@@ -88,9 +88,9 @@ fn act_of_treason_on(game: &mut GameState, caster: PlayerId, target: ObjectId) {
 
 /// "Gain control of target permanent", for as long as nothing ends it.
 fn steal_for_good(game: &mut GameState, thief: PlayerId, target: ObjectId) {
-    let effect = Effect::Atom(
-        Primitive::GainControl { to: PlayerRef::You, duration: Duration::Indefinite },
-        EffectRecipient::Target(SelectionFilter::Permanent(ObjectFilter::All), TargetCount::Exactly(1)),
+    let effect = Effect::Instruction(
+        EffectPrimitive::GainControl { new_controller: PlayerRef::You, duration: Duration::Indefinite },
+        EffectRecipient::Target(ObjectOrPlayerFilter::Permanent(ObjectFilter::All), TargetCount::Exactly(1)),
     );
     resolve(game, grizzly_bears(), &effect, thief, vec![ObjectOrPlayerId::Object(target)], &test_dp());
 }

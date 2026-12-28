@@ -20,7 +20,7 @@ use mtgsim::scenario::{
     Targeted, position_word, tag_letters, turn_positions,
 };
 use mtgsim::state::game_state::Phase;
-use mtgsim::types::effects::CounterType;
+use mtgsim::types::effects::CounterKind;
 use mtgsim::types::ids::PlayerId;
 
 use crate::boards::board_name;
@@ -32,10 +32,10 @@ const LIFE_LIMIT: i64 = 99_999;
 const TURN_LIMIT: i64 = 999;
 /// The most lands played, counters of a kind or commander damage typed.
 const COUNT_LIMIT: i64 = 999;
-/// The kinds `CounterType` groups as a player's (CR 122.1), each a control
+/// The kinds `CounterKind` groups as a player's (CR 122.1), each a control
 /// in the advanced settings; another kind a player line states is shown as
 /// its text.
-const PLAYER_COUNTERS: [CounterType; 2] = [CounterType::Poison, CounterType::Energy];
+const PLAYER_COUNTERS: [CounterKind; 2] = [CounterKind::Poison, CounterKind::Energy];
 
 /// A seat's zone, as the editor lists a card under one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -132,7 +132,7 @@ pub enum BoardNumber {
     Turn,
     Life(PlayerId),
     LandsPlayed(PlayerId),
-    PlayerCounter(PlayerId, CounterType),
+    PlayerCounter(PlayerId, CounterKind),
     /// The combat damage the player has taken from the commander on card
     /// line `from` (CR 903.10a).
     CommanderDamage { player: PlayerId, from: usize },
@@ -182,7 +182,7 @@ pub enum EditorInput {
     /// When the permanent arrived; `None` is before the game.
     Arrival(usize, Option<Arrival>),
     /// A counter kind's stated count; `None` leaves the kind's default.
-    Counter(usize, CounterType, Option<u32>),
+    Counter(usize, CounterKind, Option<u32>),
     AttackPlayer(usize, PlayerId),
     /// Wait for the click on the card the reference names; `None` stops.
     Pick(Option<Reference>),
@@ -1488,7 +1488,7 @@ impl Editor {
         if let Some(Arrival::Turn(n)) = arrived {
             arrival.steppers.push(stepper("turn", BoardNumber::ArrivedTurn(i), i64::from(n), (1, i64::from(turn.max(1))), false));
         }
-        let counters = CounterType::ALL.into_iter().map(|kind| {
+        let counters = CounterKind::ALL.into_iter().map(|kind| {
             let count = line.words.iter().find_map(|w| match w {
                 CardWord::Counter(k, n) if *k == kind => Some(*n),
                 _ => None,

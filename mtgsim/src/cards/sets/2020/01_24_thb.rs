@@ -7,7 +7,7 @@ use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
 use crate::types::effects::PlayerSet;
-use crate::types::keywords::KeywordFlag;
+use crate::types::keywords::FlagKeyword;
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::replacement::{AmountRewrite, ReplacementDef, Rewrite};
 
@@ -41,7 +41,7 @@ pub fn nyxbloom_ancient() -> Arc<CardData> {
         .card_type(CardType::Creature)
         .subtype(Subtype::Creature(CreatureType::Elemental))
         .power_toughness(5, 5)
-        .keyword_flag(KeywordFlag::Trample)
+        .flag_keyword(FlagKeyword::Trample)
         .rules_text(
             "Trample\nIf you tap a permanent for mana, it produces three times as much of that mana instead.",
         )

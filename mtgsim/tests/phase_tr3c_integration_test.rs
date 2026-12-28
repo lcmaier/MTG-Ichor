@@ -41,10 +41,10 @@ use mtgsim::types::colors::Color;
 use mtgsim::types::costs::Cost;
 use mtgsim::types::effects::{
     AmountExpr, Choice, ChoiceScope, ChoiceSide, Duration, Effect, EffectRecipient, ObjectFilter, Pick, PlayerRef,
-    Primitive, SelectionFilter, TargetCount,
+    EffectPrimitive, ObjectOrPlayerFilter, TargetCount,
 };
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, ObjectRef, PlayerId};
-use mtgsim::types::keywords::KeywordFlag;
+use mtgsim::types::keywords::FlagKeyword;
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::triggers::{
     DelayedDuration, DelayedTriggerTemplate, EventRole, Multiplicity, TriggerEvent, TriggerLimit, TriggerSubject,
@@ -61,9 +61,9 @@ use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 
 /// "[This] deals `n` damage to any target."
 fn deals(n: u64) -> Effect {
-    Effect::Atom(
-        Primitive::DealDamage { amount: AmountExpr::Fixed(n), unpreventable: false },
-        EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
+    Effect::Instruction(
+        EffectPrimitive::DealDamage { amount: AmountExpr::Fixed(n), unpreventable: false },
+        EffectRecipient::Target(ObjectOrPlayerFilter::Any, TargetCount::Exactly(1)),
     )
 }
 
@@ -444,7 +444,7 @@ fn marrowgnaw_ghoul() -> Arc<CardData> {
         .ability(activated_ability(
             text,
             vec![Cost::Sacrifice(another(ObjectFilter::ByType(CardType::Creature)), 1)],
-            Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller),
+            Effect::Instruction(EffectPrimitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller),
         ))
         .build()
 }
@@ -484,8 +484,8 @@ fn may_sacrifice(chooser: PlayerRef, pick: Pick) -> Effect {
 
 /// "Sacrifice `pick`", of the controller's own permanents (CR 701.21a).
 fn sacrifice_now(pick: Pick) -> Effect {
-    Effect::Atom(
-        Primitive::Sacrifice,
+    Effect::Instruction(
+        EffectPrimitive::Sacrifice,
         EffectRecipient::ChosenBy(Box::new(Choice {
             chooser: EffectRecipient::Controller,
             among: ChoiceScope::ChoosersPermanents,
@@ -510,9 +510,9 @@ fn you_sacrifice() -> TriggerEvent {
 /// > target.
 fn spitefang_manticore() -> Arc<CardData> {
     let text = "When this creature enters, you may sacrifice another creature. When you do, this creature deals damage equal to that creature's power to any target.";
-    let that_creatures_power = Effect::Atom(
-        Primitive::DealDamage { amount: AmountExpr::TriggeringPower(EventRole::Object), unpreventable: false },
-        EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
+    let that_creatures_power = Effect::Instruction(
+        EffectPrimitive::DealDamage { amount: AmountExpr::TriggerEventPower(EventRole::Object), unpreventable: false },
+        EffectRecipient::Target(ObjectOrPlayerFilter::Any, TargetCount::Exactly(1)),
     );
     let deals_its_power = when_you_do(
         you_sacrifice(),
@@ -546,7 +546,7 @@ fn bonegrinder_altar() -> Arc<CardData> {
         .ability(activated_ability(
             "Sacrifice a creature: You gain 1 life.",
             vec![Cost::Sacrifice(ObjectFilter::ByType(CardType::Creature), 1)],
-            Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller),
+            Effect::Instruction(EffectPrimitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller),
         ))
         .build()
 }
@@ -555,8 +555,8 @@ fn bonegrinder_altar() -> Arc<CardData> {
 fn venomweave_charm() -> Arc<CardData> {
     CardDataBuilder::new("Venomweave Charm")
         .card_type(CardType::Enchantment)
-        .ability(textless_static(Effect::Atom(
-            Primitive::GrantKeywordFlag(KeywordFlag::Deathtouch, Duration::WhileSourceOnBattlefield),
+        .ability(textless_static(Effect::Instruction(
+            EffectPrimitive::GrantFlagKeyword(FlagKeyword::Deathtouch, Duration::WhileThisObjectOnBattlefield),
             EffectRecipient::FilteredPermanents(ObjectFilter::And(
                 Box::new(ObjectFilter::ByType(CardType::Creature)),
                 Box::new(ObjectFilter::ByController(PlayerRef::You)),
@@ -570,7 +570,7 @@ fn venomweave_charm() -> Arc<CardData> {
 ///
 /// > You may sacrifice a creature. When you don't, you lose 2 life.
 fn withheld_tithe() -> Arc<CardData> {
-    let lose_2 = Effect::Atom(Primitive::LoseLife(AmountExpr::Fixed(2)), EffectRecipient::Controller);
+    let lose_2 = Effect::Instruction(EffectPrimitive::LoseLife(AmountExpr::Fixed(2)), EffectRecipient::Controller);
     CardDataBuilder::new("Withheld Tithe")
         .mana_cost(ManaCost::build(&[ManaType::Black], 0))
         .color(Color::Black)
@@ -588,8 +588,8 @@ fn withheld_tithe() -> Arc<CardData> {
 /// > gain 1 life. When one or more creatures are sacrificed this way, draw
 /// > a card.
 fn bloodtithe_rite() -> Arc<CardData> {
-    let gain_1 = Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller);
-    let draw = Effect::Atom(Primitive::DrawCards(AmountExpr::Fixed(1)), EffectRecipient::Controller);
+    let gain_1 = Effect::Instruction(EffectPrimitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller);
+    let draw = Effect::Instruction(EffectPrimitive::DrawCards(AmountExpr::Fixed(1)), EffectRecipient::Controller);
     let each = is_sacrificed(TriggerSubject::Any);
     let one_or_more = is_sacrificed(TriggerSubject::Any).once_per_event();
     CardDataBuilder::new("Bloodtithe Rite")
@@ -611,7 +611,7 @@ fn bloodtithe_rite() -> Arc<CardData> {
 /// > Sacrifice a creature. Then you may sacrifice a creature. When you do,
 /// > you gain 3 life.
 fn twofold_tithe() -> Arc<CardData> {
-    let gain_3 = Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(3)), EffectRecipient::Controller);
+    let gain_3 = Effect::Instruction(EffectPrimitive::GainLife(AmountExpr::Fixed(3)), EffectRecipient::Controller);
     CardDataBuilder::new("Twofold Tithe")
         .mana_cost(ManaCost::build(&[ManaType::Black], 0))
         .color(Color::Black)
@@ -634,8 +634,8 @@ fn twofold_tithe() -> Arc<CardData> {
 /// > time this turn, draw a card.
 fn firstlight_lantern() -> Arc<CardData> {
     let text = "{1}: You may gain 1 life. When you gain life this way for the first time this turn, draw a card.";
-    let gain_1 = Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller);
-    let draw = Effect::Atom(Primitive::DrawCards(AmountExpr::Fixed(1)), EffectRecipient::Controller);
+    let gain_1 = Effect::Instruction(EffectPrimitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller);
+    let draw = Effect::Instruction(EffectPrimitive::DrawCards(AmountExpr::Fixed(1)), EffectRecipient::Controller);
     let mut first_time = when_you_do(
         TriggerEvent::GainsLife { player: Some(PlayerRef::You), multiplicity: Multiplicity::PerOccurrence },
         draw,

@@ -8,7 +8,7 @@ use crate::types::effects::{Effect, EffectRecipient};
 use crate::engine::announcement::Announcement;
 use crate::engine::targeting::TargetInstance;
 use crate::types::ids::{AbilityId, ObjectId, ObjectOrPlayerId, PlayerId};
-use crate::types::keywords::KeywordFlag;
+use crate::types::keywords::FlagKeyword;
 use crate::types::mana::ManaSpent;
 use crate::types::zones::Zone;
 use super::{vanilla_creature, test_dp};
@@ -184,7 +184,7 @@ pub fn place_vanilla_creature(
     owner: PlayerId,
     power: i32,
     toughness: i32,
-    keywords: &[KeywordFlag],
+    keywords: &[FlagKeyword],
 ) -> ObjectId {
     place_bare(game, vanilla_creature(power, toughness, keywords), owner)
 }

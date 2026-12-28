@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use crate::cards::authoring::{
     add_mana, artifact, becomes_unattached, equip, host, mana_ability, sacrifice, skip, spell_ability, static_ability,
-    static_replacement, triggered_ability, triggering_object, whenever, you,
+    static_replacement, triggered_ability, trigger_event_object, whenever, you,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::state::game_state::StepType;
@@ -179,7 +179,7 @@ pub fn grafted_wargear() -> Arc<CardData> {
             text,
             whenever(
                 becomes_unattached(TriggerSubject::ThisObject, TriggerSubject::Any),
-                sacrifice(triggering_object(EventRole::Host)),
+                sacrifice(trigger_event_object(EventRole::Host)),
             ),
         ))
         .ability(equip("Equip {0}", Vec::new()))

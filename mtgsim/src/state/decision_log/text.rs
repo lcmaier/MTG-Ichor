@@ -223,7 +223,7 @@ impl DecisionOption {
             DecisionOption::Word(word) => format!("word {word}"),
             DecisionOption::Pile(pile) if pile.is_empty() => "empty pile".to_string(),
             DecisionOption::Pile(pile) => format!("pile of {}", objects(pile)),
-            DecisionOption::CounterType(counter) => format!("counter {}", counter.name()),
+            DecisionOption::CounterKind(counter) => format!("counter {}", counter.name()),
             DecisionOption::ManaTypeToPayGeneric(mana) => format!("mana {}", ManaSymbol::Colored(*mana)),
             DecisionOption::TriggerToOrder(TriggerToOrder { trigger_source, trigger_kind, objects_in_trigger_event }) => {
                 let which = match trigger_kind {
@@ -450,7 +450,7 @@ mod tests {
     use crate::types::card_types::{CardType, CreatureType};
     use crate::types::colors::Color;
     use crate::types::costs::{AdditionalCost, AlternativeCost, Cost};
-    use crate::types::effects::CounterType;
+    use crate::types::effects::CounterKind;
     use crate::types::mana::{ManaCost, ManaType};
 
     fn card(name: &str) -> std::sync::Arc<crate::objects::card_data::CardData> {
@@ -582,7 +582,7 @@ mod tests {
         assert_eq!(logged(DecisionOption::Word("sickness")), "word sickness");
         assert_eq!(logged(DecisionOption::Pile(Vec::new())), "empty pile");
         assert_eq!(logged(DecisionOption::Pile(vec![bears, land])), format!("pile of Grizzly Bears ({bears}) and Forest ({land})"));
-        assert_eq!(logged(DecisionOption::CounterType(CounterType::PlusOnePlusOne)), "counter +1/+1");
+        assert_eq!(logged(DecisionOption::CounterKind(CounterKind::PlusOnePlusOne)), "counter +1/+1");
         assert_eq!(logged(DecisionOption::ManaTypeToPayGeneric(ManaType::Green)), "mana {G}");
         let triggered = |trigger_kind| TriggerToOrder { trigger_source: existence(warden), trigger_kind, objects_in_trigger_event: vec![bears] };
         assert_eq!(
@@ -618,7 +618,7 @@ mod tests {
         assert_eq!(
             logged(DecisionOption::Replacement(ReplacementEffectFrom::Counters {
                 object: existence(bears),
-                counter_type: CounterType::Finality,
+                counter_type: CounterKind::Finality,
                 effect: CounterEffectKind::Replacement,
             })),
             format!("Grizzly Bears ({bears}), finality counter")
@@ -626,7 +626,7 @@ mod tests {
         assert_eq!(
             logged(DecisionOption::Replacement(ReplacementEffectFrom::Counters {
                 object: existence(bears),
-                counter_type: CounterType::Shield,
+                counter_type: CounterKind::Shield,
                 effect: CounterEffectKind::Prevention,
             })),
             format!("Grizzly Bears ({bears}), shield counter, its prevention")

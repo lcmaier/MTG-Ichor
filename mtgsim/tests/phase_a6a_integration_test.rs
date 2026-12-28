@@ -29,7 +29,7 @@ use mtgsim::test_support::{
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{
-    AmountExpr, Condition, Effect, EffectRecipient, ObjectFilter, PlayerSet, Primitive,
+    AmountExpr, Condition, Effect, EffectRecipient, ObjectFilter, PlayerSet, EffectPrimitive,
 };
 use mtgsim::types::history::{CountIs, HistoryCount, TurnFact};
 use mtgsim::types::ids::PlayerId;
@@ -138,7 +138,7 @@ fn the_window_holds_nothing_at_any_priority_prompt() {
 #[test]
 fn a_trigger_reads_the_record_it_bound_after_its_window_has_flushed() {
     let mut game = setup_two_player_game();
-    let gains_its_power = Effect::Atom(Primitive::GainLife(AmountExpr::TriggeringPower(EventRole::Object)), EffectRecipient::Controller);
+    let gains_its_power = Effect::Instruction(EffectPrimitive::GainLife(AmountExpr::TriggerEventPower(EventRole::Object)), EffectRecipient::Controller);
     let mourner = put_on_battlefield(
         &mut game,
         creature_with_abilities("Graveside Mourner", 1, 1, vec![triggered_ability("", whenever(dies(ObjectFilter::ByType(CardType::Creature)), gains_its_power))]),
@@ -187,7 +187,7 @@ fn since_your_last_turn_spans_the_other_seats_turns() {
                 condition: TriggerCondition::Event(at_beginning_of(StepType::Upkeep, Whose::Yours)),
                 intervening_if: Some(quiet.clone()),
                 limit: None,
-                effect: Effect::Atom(Primitive::DrawCards(AmountExpr::Fixed(1)), EffectRecipient::Controller),
+                effect: Effect::Instruction(EffectPrimitive::DrawCards(AmountExpr::Fixed(1)), EffectRecipient::Controller),
             }))
             .build()
     };
@@ -223,7 +223,7 @@ fn since_your_last_turn_spans_the_other_seats_turns() {
 #[test]
 fn since_your_last_turn_counts_amounts_and_events_around_four_seats() {
     let exactly = |fact, n| {
-        Condition::All(vec![
+        Condition::AllOf(vec![
             Condition::SinceYourLastTurn(HistoryCount { players: PlayerSet::You, fact, of: None }, CountIs::AtLeast(n)),
             Condition::SinceYourLastTurn(HistoryCount { players: PlayerSet::You, fact, of: None }, CountIs::AtMost(n)),
         ])
@@ -232,12 +232,12 @@ fn since_your_last_turn_counts_amounts_and_events_around_four_seats() {
         .card_type(CardType::Enchantment)
         .ability(triggered_ability("", TriggerDef {
             condition: TriggerCondition::Event(at_beginning_of(StepType::Upkeep, Whose::Yours)),
-            intervening_if: Some(Condition::All(vec![
+            intervening_if: Some(Condition::AllOf(vec![
                 exactly(TurnFact::LifeLost, 5),
                 exactly(TurnFact::LifeLossEvents, 3),
             ])),
             limit: None,
-            effect: Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(2)), EffectRecipient::Controller),
+            effect: Effect::Instruction(EffectPrimitive::GainLife(AmountExpr::Fixed(2)), EffectRecipient::Controller),
         }))
         .build();
     let lose = |game: &mut GameState, player: PlayerId, amount: u64| {
@@ -267,7 +267,7 @@ fn since_your_last_turn_counts_amounts_and_events_around_four_seats() {
     }
 
     let dp = RecordingDecisionProvider::picking(0);
-    let extra_turn = Effect::Atom(Primitive::ExtraTurn, EffectRecipient::Controller);
+    let extra_turn = Effect::Instruction(EffectPrimitive::TakeExtraTurn, EffectRecipient::Controller);
     game.resolve_effect(&extra_turn, &ResolutionContext::untargeted(regent, 0, mtgsim::events::cause::GeneratedBy::Spell), &dp).expect("the extra turn");
     lose(&mut game, 0, 4);
     advance_to(&mut game, 0, StepType::Upkeep);

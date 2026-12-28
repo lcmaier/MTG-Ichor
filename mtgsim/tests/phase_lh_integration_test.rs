@@ -181,7 +181,7 @@ fn test_the_aura_dies_with_its_host() {
 
 /// `codebase-state.md` Deferred Migrations item 8. An Aura has no spell
 /// ability, so a fizzle check that derives the recipient from the *effect*
-/// sees `Implicit`, asks nothing, and lets the Aura enter the battlefield
+/// sees `NoneNamed`, asks nothing, and lets the Aura enter the battlefield
 /// with a target that no longer exists.
 // COVERS: ATOM-608.3b-001, ATOM-303.4g-002
 #[test]
@@ -303,7 +303,7 @@ use mtgsim::oracle::characteristics::get_effective_abilities;
 use mtgsim::oracle::mana_helpers::activatable_abilities;
 use mtgsim::state::game_state::{Phase, PhaseType};
 use mtgsim::oracle::characteristics::has_keyword;
-use mtgsim::types::keywords::KeywordFlag;
+use mtgsim::types::keywords::FlagKeyword;
 use mtgsim::engine::announcement::Announcement;
 use mtgsim::engine::targeting::TargetInstance;
 
@@ -485,7 +485,7 @@ fn test_a_reattached_equipment_gets_a_timestamp_later_than_humility() {
     let wings = put_on_battlefield(&mut game, cobbled_wings(), 0);
     let humility_id = put_on_battlefield(&mut game, humility(), 1);
     let bears = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
-    assert!(!has_keyword(&game, bears, KeywordFlag::Flying));
+    assert!(!has_keyword(&game, bears, FlagKeyword::Flying));
 
     activate_equip(&mut game, 0, wings, None).unwrap();
 
@@ -494,7 +494,7 @@ fn test_a_reattached_equipment_gets_a_timestamp_later_than_humility() {
         "CR 613.7e: the attach gave the Equipment a new timestamp"
     );
     assert!(
-        has_keyword(&game, bears, KeywordFlag::Flying),
+        has_keyword(&game, bears, FlagKeyword::Flying),
         "the grant now applies after Humility's Layer 6 strip"
     );
 }
@@ -506,17 +506,17 @@ fn test_a_reattached_equipment_gets_a_timestamp_later_than_humility() {
 /// the observable answer.
 fn strip_then_grant_equipment() -> std::sync::Arc<mtgsim::objects::card_data::CardData> {
     use mtgsim::types::card_types::{ArtifactType, CardType, Subtype};
-    use mtgsim::types::effects::{Duration, Primitive};
+    use mtgsim::types::effects::{Duration, EffectPrimitive};
     mtgsim::objects::card_data::CardDataBuilder::new("Muzzle and Wings (fixture)")
         .card_type(CardType::Artifact)
         .subtype(Subtype::Artifact(ArtifactType::Equipment))
         .mana_cost(mtgsim::types::mana::ManaCost::build(&[], 1))
-        .ability(mtgsim::test_support::textless_static(Effect::Atom(
-            Primitive::LoseAllAbilities(Duration::WhileSourceOnBattlefield),
+        .ability(mtgsim::test_support::textless_static(Effect::Instruction(
+            EffectPrimitive::LoseAllAbilities(Duration::WhileThisObjectOnBattlefield),
             EffectRecipient::Host,
         )))
-        .ability(mtgsim::test_support::textless_static(Effect::Atom(
-            Primitive::GrantKeywordFlag(KeywordFlag::Flying, Duration::WhileSourceOnBattlefield),
+        .ability(mtgsim::test_support::textless_static(Effect::Instruction(
+            EffectPrimitive::GrantFlagKeyword(FlagKeyword::Flying, Duration::WhileThisObjectOnBattlefield),
             EffectRecipient::Host,
         )))
         .build()
@@ -543,7 +543,7 @@ fn rows_of(game: &GameState, source: ObjectId) -> Vec<(mtgsim::engine::layers::t
 #[test]
 fn test_a_re_stamp_keeps_the_relative_order_of_one_objects_effects() {
     let mut game = setup_two_player_game();
-    let flyer = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[KeywordFlag::Flying]), 0);
+    let flyer = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[FlagKeyword::Flying]), 0);
     let walker = put_on_battlefield(&mut game, vanilla_creature(3, 3, &[]), 0);
     let harness = put_on_battlefield(&mut game, strip_then_grant_equipment(), 0);
     let registered = rows_of(&game, harness);
@@ -555,7 +555,7 @@ fn test_a_re_stamp_keeps_the_relative_order_of_one_objects_effects() {
     };
 
     attach(&mut game, flyer);
-    assert!(has_keyword(&game, flyer, KeywordFlag::Flying), "strip, then grant: the grant is the later row");
+    assert!(has_keyword(&game, flyer, FlagKeyword::Flying), "strip, then grant: the grant is the later row");
     let after_first = rows_of(&game, harness);
     assert_eq!(after_first.iter().map(|r| r.0).collect::<Vec<_>>(), registered.iter().map(|r| r.0).collect::<Vec<_>>(), "same rows, same order");
     assert!(after_first[0].1 > registered[0].1, "and a new timestamp");
@@ -563,8 +563,8 @@ fn test_a_re_stamp_keeps_the_relative_order_of_one_objects_effects() {
     assert_eq!(after_first[0].1, game.object_timestamp(harness));
 
     attach(&mut game, walker);
-    assert!(has_keyword(&game, walker, KeywordFlag::Flying), "the same order on the second host");
-    assert!(has_keyword(&game, flyer, KeywordFlag::Flying), "the first host is back to its printed flying");
+    assert!(has_keyword(&game, walker, FlagKeyword::Flying), "the same order on the second host");
+    assert!(has_keyword(&game, flyer, FlagKeyword::Flying), "the first host is back to its printed flying");
     let after_second = rows_of(&game, harness);
     assert_eq!(after_second.iter().map(|r| r.0).collect::<Vec<_>>(), registered.iter().map(|r| r.0).collect::<Vec<_>>());
     assert!(after_second[0].1 > after_first[0].1);

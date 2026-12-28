@@ -7,7 +7,7 @@ use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
 use crate::types::costs::Cost;
-use crate::types::keywords::KeywordFlag;
+use crate::types::keywords::FlagKeyword;
 use crate::types::mana::{ManaCost, ManaType};
 
 /// Waterfall Aerialist — {3}{U}
@@ -38,7 +38,7 @@ pub fn waterfall_aerialist() -> Arc<CardData> {
         .subtype(Subtype::Creature(CreatureType::Wizard))
         .power_toughness(3, 1)
         .rules_text("Flying\nWard {2}")
-        .keyword_flag(KeywordFlag::Flying)
+        .flag_keyword(FlagKeyword::Flying)
         .ability(ward("Ward {2}", vec![Cost::Mana(ManaCost::build(&[], 2))]))
         .build()
 }

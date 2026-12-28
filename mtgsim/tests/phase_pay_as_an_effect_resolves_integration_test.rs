@@ -40,7 +40,7 @@ use mtgsim::cards::printings::lightning_bolt;
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::costs::Cost;
 use mtgsim::types::effects::{
-    AmountExpr, Condition, CostAnswer, Duration, Effect, EffectRecipient, ObjectFilter, PlayerRef, Primitive,
+    AmountExpr, Condition, CostAnswer, Duration, Effect, EffectRecipient, ObjectFilter, PlayerRef, EffectPrimitive,
 };
 use mtgsim::types::ids::{ObjectId, PlayerId};
 use mtgsim::types::mana::{ManaCost, ManaSymbol, ManaType};
@@ -737,9 +737,9 @@ fn an_amount_left_unpaid_leaves_no_x_for_the_next_payer() {
     let draw = Effect::Conditional(Condition::CostAnswer(CostAnswer::Does), Box::new(you().draw_cards(AmountExpr::X)));
     let pay = Effect::Optional {
         chooser: any_player(),
-        effect: Box::new(Effect::Atom(
-            Primitive::Pay { mana: None, others: vec![Cost::AnyAmountOfMana(ManaSymbol::Generic)] },
-            EffectRecipient::Implicit,
+        effect: Box::new(Effect::Instruction(
+            EffectPrimitive::Pay { mana: None, others: vec![Cost::AnyAmountOfMana(ManaSymbol::Generic)] },
+            EffectRecipient::NoneNamed,
         )),
     };
     let shared_insight = CardDataBuilder::new("Fixture Shared Insight")

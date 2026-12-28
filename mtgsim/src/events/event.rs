@@ -4,7 +4,7 @@ use std::sync::Arc;
 use super::cause::EventCause;
 use super::recorder::RecorderHandle;
 use crate::types::ids::{DelayedTriggerId, ObjectId, ObjectOrPlayer, ObjectRef, PlayerId, UntilReturnId, ZoneChangeEpoch};
-use crate::types::effects::CounterType;
+use crate::types::effects::CounterKind;
 use crate::types::zones::Zone;
 use crate::types::mana::ManaType;
 use crate::engine::actions::ZoneChangeAct;
@@ -437,7 +437,7 @@ pub enum GameEvent {
 
     /// "Then those numbers are revealed": the answers a resolution's choose
     /// steps kept as one kind, each with the player it is for, shown to
-    /// every player at once (`Primitive::RevealChoices`). Which resolution
+    /// every player at once (`EffectPrimitive::RevealChoices`). Which resolution
     /// is its cause's. Nothing moves and nothing changes; a secret answer is
     /// public from this record on.
     ChoicesRevealed { answers: Vec<crate::types::effects::ChoiceAnswer> },
@@ -454,7 +454,7 @@ pub enum GameEvent {
     /// read the same record and differ in the subject they ask for.
     CountersPutOn {
         subject: ObjectOrPlayer,
-        counter_type: CounterType,
+        counter_type: CounterKind,
         /// How many were put on: never 0, since putting none announces
         /// nothing.
         n: u32,
@@ -473,7 +473,7 @@ pub enum GameEvent {
     /// announces nothing, the same transition rule CR 603.2e gives tapping.
     CountersRemovedFrom {
         subject: ObjectOrPlayer,
-        counter_type: CounterType,
+        counter_type: CounterKind,
         /// How many were removed, never 0.
         n: u32,
         /// The player who removed them, where an instruction, an effect or a
@@ -599,7 +599,7 @@ pub enum GameEvent {
     /// what the creation made it from, after any replacement substituted
     /// another (Divine Visitation), which "when you do" after "create a
     /// [token]" asks (Ajani, Nacatl Avenger's eighth ruling).
-    TokenCreated { token: ObjectRef, owner: PlayerId, zone: Zone, definition: Arc<crate::types::effects::TokenDef> },
+    TokenCreated { token: ObjectRef, owner: PlayerId, zone: Zone, definition: Arc<crate::types::effects::TokenDefinition> },
 
     /// A token in a non-battlefield zone ceased to exist (rule 704.5d).
     /// Not a zone change — the token is simply removed from the game.

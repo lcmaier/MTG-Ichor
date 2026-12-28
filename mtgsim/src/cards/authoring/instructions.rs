@@ -33,15 +33,15 @@ use crate::types::costs::Cost;
 use crate::types::card_types::CardType;
 use super::recipients::chosen_by;
 use crate::types::effects::{
-    AmountExpr, AnsweredBy, Choice, ChoiceKind, ChoiceScope, ChoiceSide, ChosenHow, Pick, ColorChange, Condition, CopyException, CopyRoles, CostAnswer, CounterType,
+    AmountExpr, AnsweredBy, Choice, ChoiceKind, ChoiceScope, ChoiceSide, Choosers, Pick, ColorChange, Condition, CopyException, CopyRoles, CostAnswer, CounterKind,
     DiscardChooser, Duration, Effect, EffectRecipient, ExtraPhasesAfter, ManaOutput, ObjectFilter, ObjectSet, ObjectValue, PatternFill,
-    PickTotal, PlayerGroup, PlayerRef, PlayerSet, PlayersInTurnOrder, Primitive, ReturnUnder, SelectionFilter, TargetCount, TokenDef, TurnOrderStart, TypeChange,
+    ChoiceTotalBound, Players, PlayerRef, PlayerSet, PlayersInTurnOrder, EffectPrimitive, ReturnUnder, ObjectOrPlayerFilter, TargetCount, TokenDefinition, TurnOrderStart, TypeChange,
     ValueChoice, ValueIs,
 };
 use crate::types::mana::{ManaCost, ManaSymbol};
 
 use crate::types::colors::Color;
-use crate::types::keywords::KeywordFlag;
+use crate::types::keywords::FlagKeyword;
 use crate::types::replacement::{AmountRewrite, EventPattern, ReplacementDef, Rewrite};
 use crate::types::restriction::{Restriction, RestrictionDef};
 use crate::types::triggers::{DelayedTriggerTemplate, TriggerEvent};
@@ -53,27 +53,27 @@ use crate::types::triggers::{DelayedTriggerTemplate, TriggerEvent};
 /// "Attach [this] to [host]" (CR 701.3a): `host` is the object or player
 /// the Aura, Equipment or Fortification becomes attached to.
 pub fn attach_to(host: EffectRecipient) -> Effect {
-    Effect::Atom(Primitive::Attach, host)
+    Effect::Instruction(EffectPrimitive::Attach, host)
 }
 
 /// "Counter target spell" (CR 701.6a): the spell goes to its owner's
 /// graveyard.
 pub fn counter_spell(recipient: EffectRecipient) -> Effect {
-    Effect::Atom(Primitive::CounterSpell, recipient)
+    Effect::Instruction(EffectPrimitive::CounterSpell, recipient)
 }
 
 impl EffectRecipient {
     /// "[Player] creates [amount] [token]s" (CR 701.7a): "create a token" is
     /// an amount of 1.
-    pub fn create_tokens(self, amount: impl Into<AmountExpr>, token: TokenDef) -> Effect {
-        Effect::Atom(Primitive::CreateToken(token, amount.into()), self)
+    pub fn create_tokens(self, amount: impl Into<AmountExpr>, token: TokenDefinition) -> Effect {
+        Effect::Instruction(EffectPrimitive::CreateTokens(token, amount.into()), self)
     }
 }
 
 /// "Destroy [recipient]" (CR 701.8a). "It can't be regenerated" after it is
 /// `.cant_be_regenerated()`.
 pub fn destroy(recipient: EffectRecipient) -> Effect {
-    Effect::Atom(Primitive::Destroy { cant_be_regenerated: false }, recipient)
+    Effect::Instruction(EffectPrimitive::Destroy { cant_be_regenerated: false }, recipient)
 }
 
 impl Effect {
@@ -88,7 +88,7 @@ impl Effect {
     /// that prints the clause to a destroy that carries it.
     pub fn cant_be_regenerated(self) -> Effect {
         match self {
-            Effect::Atom(Primitive::Destroy { .. }, recipient) => Effect::Atom(Primitive::Destroy { cant_be_regenerated: true }, recipient),
+            Effect::Instruction(EffectPrimitive::Destroy { .. }, recipient) => Effect::Instruction(EffectPrimitive::Destroy { cant_be_regenerated: true }, recipient),
             other => {
                 debug_assert!(false, "only a destroy can be one that can't be regenerated, and this is {other:?}");
                 other
@@ -101,26 +101,26 @@ impl EffectRecipient {
     /// "[Player] discards [amount] cards" (CR 701.9a), which they choose
     /// (701.9b). [`Self::discard_at_random`] is the random one.
     pub fn discard(self, amount: impl Into<AmountExpr>) -> Effect {
-        Effect::Atom(Primitive::Discard(amount.into(), DiscardChooser::Affected), self)
+        Effect::Instruction(EffectPrimitive::Discard(amount.into(), DiscardChooser::Affected), self)
     }
 
     /// "[Player] discards [amount] cards at random" (CR 701.9b): nobody
     /// chooses.
     pub fn discard_at_random(self, amount: impl Into<AmountExpr>) -> Effect {
-        Effect::Atom(Primitive::Discard(amount.into(), DiscardChooser::AtRandom), self)
+        Effect::Instruction(EffectPrimitive::Discard(amount.into(), DiscardChooser::AtRandom), self)
     }
 }
 
 /// "Exile [recipient]" (CR 701.13a).
 pub fn exile(recipient: EffectRecipient) -> Effect {
-    Effect::Atom(Primitive::Exile, recipient)
+    Effect::Instruction(EffectPrimitive::Exile, recipient)
 }
 
 
 impl EffectRecipient {
     /// "[Player] mills [amount] cards" (CR 701.17a).
     pub fn mill(self, amount: impl Into<AmountExpr>) -> Effect {
-        Effect::Atom(Primitive::Mill(amount.into()), self)
+        Effect::Instruction(EffectPrimitive::Mill(amount.into()), self)
     }
 }
 
@@ -128,7 +128,7 @@ impl EffectRecipient {
 /// [`super::chosen_by`] names. A player who sacrifices is the subject of
 /// [`EffectRecipient::sacrifice`] or [`EffectRecipient::sacrifice_all`].
 pub fn sacrifice(recipient: EffectRecipient) -> Effect {
-    Effect::Atom(Primitive::Sacrifice, recipient)
+    Effect::Instruction(EffectPrimitive::Sacrifice, recipient)
 }
 
 impl EffectRecipient {
@@ -158,24 +158,24 @@ impl EffectRecipient {
 
     /// "[Player] scries [amount]" (CR 701.22a).
     pub fn scry(self, amount: impl Into<AmountExpr>) -> Effect {
-        Effect::Atom(Primitive::Scry(amount.into()), self)
+        Effect::Instruction(EffectPrimitive::Scry(amount.into()), self)
     }
 
     /// "[Player] shuffles their library" (CR 701.24a); an object's subject
     /// is its owner, "shuffle it into its owner's library".
     pub fn shuffle_their_library(self) -> Effect {
-        Effect::Atom(Primitive::ShuffleLibrary, self)
+        Effect::Instruction(EffectPrimitive::ShuffleLibrary, self)
     }
 }
 
 /// "Tap [recipient]" (CR 701.26a).
 pub fn tap(recipient: EffectRecipient) -> Effect {
-    Effect::Atom(Primitive::Tap, recipient)
+    Effect::Instruction(EffectPrimitive::Tap, recipient)
 }
 
 /// "Untap [recipient]" (CR 701.26a).
 pub fn untap(recipient: EffectRecipient) -> Effect {
-    Effect::Atom(Primitive::Untap, recipient)
+    Effect::Instruction(EffectPrimitive::Untap, recipient)
 }
 
 // ---------------------------------------------------------------------------
@@ -185,34 +185,34 @@ pub fn untap(recipient: EffectRecipient) -> Effect {
 impl EffectRecipient {
     /// "[Player] wins the game" (CR 104.2b).
     pub fn win_the_game(self) -> Effect {
-        Effect::Atom(Primitive::WinGame, self)
+        Effect::Instruction(EffectPrimitive::WinGame, self)
     }
 
     /// "[Player] loses the game" (CR 104.3e).
     pub fn lose_the_game(self) -> Effect {
-        Effect::Atom(Primitive::LoseGame, self)
+        Effect::Instruction(EffectPrimitive::LoseGame, self)
     }
 }
 
 /// "Add [mana]" (CR 106.4): the ability's controller adds it, so the
 /// instruction names no player.
 pub fn add_mana(output: ManaOutput) -> Effect {
-    Effect::Atom(Primitive::ProduceMana(output), EffectRecipient::Implicit)
+    Effect::Instruction(EffectPrimitive::ProduceMana(output), EffectRecipient::NoneNamed)
 }
 
 /// "Its controller adds [mana]" (CR 106.4): the controller of the object the
 /// recipient names, Wild Growth's enchanted land.
 pub fn its_controller_adds(recipient: EffectRecipient, output: ManaOutput) -> Effect {
-    Effect::Atom(Primitive::ProduceMana(output), recipient)
+    Effect::Instruction(EffectPrimitive::ProduceMana(output), recipient)
 }
 
 /// `costs` offered to `player`: the `Effect::Optional` a payment is the whole
 /// of, its chooser the payer and its recipient the instruction's own player.
-/// The costs' mana is gathered into the one component `Primitive::Pay` holds.
+/// The costs' mana is gathered into the one component `EffectPrimitive::Pay` holds.
 fn optional_payment_by(player: PlayerRef, costs: Vec<Cost>) -> Effect {
     let (mana, others) = Cost::split_out_mana_costs(costs);
-    let pay = Primitive::Pay { mana: mana.map(ManaCost::from_symbols), others };
-    Effect::Optional { chooser: player, effect: Box::new(Effect::Atom(pay, EffectRecipient::Implicit)) }
+    let pay = EffectPrimitive::Pay { mana: mana.map(ManaCost::from_symbols), others };
+    Effect::Optional { chooser: player, effect: Box::new(Effect::Instruction(pay, EffectRecipient::NoneNamed)) }
 }
 
 impl Effect {
@@ -247,30 +247,30 @@ impl EffectRecipient {
 
     /// "[Player] gains [amount] life" (CR 119.3).
     pub fn gain_life(self, amount: impl Into<AmountExpr>) -> Effect {
-        Effect::Atom(Primitive::GainLife(amount.into()), self)
+        Effect::Instruction(EffectPrimitive::GainLife(amount.into()), self)
     }
 
     /// "[Player] loses [amount] life" (CR 119.3).
     pub fn lose_life(self, amount: impl Into<AmountExpr>) -> Effect {
-        Effect::Atom(Primitive::LoseLife(amount.into()), self)
+        Effect::Instruction(EffectPrimitive::LoseLife(amount.into()), self)
     }
 
     /// "[Player's] life total becomes [amount]" (CR 119.5).
     pub fn life_total_becomes(self, amount: impl Into<AmountExpr>) -> Effect {
-        Effect::Atom(Primitive::SetLifeTotal(amount.into()), self)
+        Effect::Instruction(EffectPrimitive::SetLifeTotal(amount.into()), self)
     }
 }
 
 /// "[This] deals [amount] damage to [recipient]" (CR 120.1).
 pub fn deal_damage(recipient: EffectRecipient, amount: impl Into<AmountExpr>) -> Effect {
-    Effect::Atom(Primitive::DealDamage { amount: amount.into(), unpreventable: false }, recipient)
+    Effect::Instruction(EffectPrimitive::DealDamage { amount: amount.into(), unpreventable: false }, recipient)
 }
 
 /// "[This] deals [amount] damage to [recipient]. The damage can't be
 /// prevented." (CR 120.1, 615.12): a word of its own, so a card that prints
 /// the clause says so by the word it picks.
 pub fn deal_damage_unpreventable(recipient: EffectRecipient, amount: impl Into<AmountExpr>) -> Effect {
-    Effect::Atom(Primitive::DealDamage { amount: amount.into(), unpreventable: true }, recipient)
+    Effect::Instruction(EffectPrimitive::DealDamage { amount: amount.into(), unpreventable: true }, recipient)
 }
 
 /// What a divided shield's count is written as: each row's is its target's
@@ -301,7 +301,7 @@ pub fn deal_damage_divided(division: EffectRecipient) -> Effect {
 
 /// "Distribute [total] [counter]s among [division]", put by you: targets
 /// announced and divided as it is cast (CR 601.2d).
-pub fn distribute_counters(division: EffectRecipient, counter: CounterType) -> Effect {
+pub fn distribute_counters(division: EffectRecipient, counter: CounterKind) -> Effect {
     let total = total_divided(&division);
     put_counters(division, counter, total)
 }
@@ -319,44 +319,44 @@ impl EffectRecipient {
     /// "[Player] draws [amount] cards" (CR 121.1), one at a time (121.2):
     /// "draw a card" is an amount of 1.
     pub fn draw_cards(self, amount: impl Into<AmountExpr>) -> Effect {
-        Effect::Atom(Primitive::DrawCards(amount.into()), self)
+        Effect::Instruction(EffectPrimitive::DrawCards(amount.into()), self)
     }
 }
 
-/// "Put [amount] [counter]s on [on]" (CR 122.1), put by you.
-pub fn put_counters(on: EffectRecipient, counter: CounterType, amount: impl Into<AmountExpr>) -> Effect {
-    Effect::Atom(Primitive::AddCounters { counter, amount: amount.into(), by: PlayerRef::You }, on)
+/// "Put [amount] [kind] counters on [on]" (CR 122.1), put by you.
+pub fn put_counters(on: EffectRecipient, kind: CounterKind, amount: impl Into<AmountExpr>) -> Effect {
+    Effect::Instruction(EffectPrimitive::AddCounters { kind, amount: amount.into(), put_by: PlayerRef::You }, on)
 }
 
-/// "Remove [amount] [counter]s from [from]" (CR 122.1).
-pub fn remove_counters(from: EffectRecipient, counter: CounterType, amount: impl Into<AmountExpr>) -> Effect {
-    Effect::Atom(Primitive::RemoveCounters(counter, amount.into()), from)
+/// "Remove [amount] [kind] counters from [from]" (CR 122.1).
+pub fn remove_counters(from: EffectRecipient, kind: CounterKind, amount: impl Into<AmountExpr>) -> Effect {
+    Effect::Instruction(EffectPrimitive::RemoveCounters(kind, amount.into()), from)
 }
 
 impl EffectRecipient {
-    /// "[Player] gets [amount] [counter]s", a player's counters such as
+    /// "[Player] gets [amount] [kind] counters", a player's counters such as
     /// energy (CR 122.1, 107.14), given by you.
-    pub fn gets_counters(self, counter: CounterType, amount: impl Into<AmountExpr>) -> Effect {
-        Effect::Atom(Primitive::GetCounters { counter, amount: amount.into(), by: PlayerRef::You }, self)
+    pub fn gets_counters(self, kind: CounterKind, amount: impl Into<AmountExpr>) -> Effect {
+        Effect::Instruction(EffectPrimitive::GetCounters { kind, amount: amount.into(), put_by: PlayerRef::You }, self)
     }
 }
 
 /// "Return [recipient] to its owner's hand" (CR 400.6).
 pub fn return_to_hand(recipient: EffectRecipient) -> Effect {
-    Effect::Atom(Primitive::ReturnToHand, recipient)
+    Effect::Instruction(EffectPrimitive::ReturnToHand, recipient)
 }
 
 /// "Return [recipient] to the battlefield under [whose] control" (CR 400.6),
 /// untapped and with no counters.
 pub fn return_to_the_battlefield(recipient: EffectRecipient, under: ReturnUnder) -> Effect {
-    Effect::Atom(Primitive::ReturnToBattlefield { under, counters: Vec::new(), tapped: false, attacking: None }, recipient)
+    Effect::Instruction(EffectPrimitive::ReturnToBattlefield { under, counters: Vec::new(), tapped: false, attacking: None }, recipient)
 }
 
 impl EffectRecipient {
     /// "[Player] takes an extra turn after this one" (CR 500.7): the turn
     /// it is added after is the one in progress.
     pub fn take_an_extra_turn_after_this_one(self) -> Effect {
-        Effect::Atom(Primitive::ExtraTurn, self)
+        Effect::Instruction(EffectPrimitive::TakeExtraTurn, self)
     }
 }
 
@@ -364,13 +364,13 @@ impl EffectRecipient {
 /// the phase they are added after, and the phases run in their order, in
 /// the recipient's turn.
 pub fn add_phases(recipient: EffectRecipient, phases: Vec<PhaseType>, after: ExtraPhasesAfter) -> Effect {
-    Effect::Atom(Primitive::ExtraPhases { phases, after }, recipient)
+    Effect::Instruction(EffectPrimitive::AddPhases { phases, after }, recipient)
 }
 
 impl EffectRecipient {
     /// "[Creature] becomes a blocked creature" (CR 509.1h).
     pub fn becomes_a_blocked_creature(self) -> Effect {
-        Effect::Atom(Primitive::BecomeBlocked, self)
+        Effect::Instruction(EffectPrimitive::BecomeBlocked, self)
     }
 }
 
@@ -378,14 +378,14 @@ impl EffectRecipient {
 /// triggered ability, controlled by whoever controlled the spell or ability
 /// that made it (CR 603.7d–e), so the instruction names no player.
 pub fn create_delayed_trigger(template: DelayedTriggerTemplate) -> Effect {
-    Effect::Atom(Primitive::CreateDelayedTrigger(Box::new(template)), EffectRecipient::Implicit)
+    Effect::Instruction(EffectPrimitive::CreateDelayedTrigger(Box::new(template)), EffectRecipient::NoneNamed)
 }
 
 /// "Exile [recipient] until [event]" (CR 610.3): returned as the event
 /// happens, under `under`'s control, which is its owner's unless the card
 /// says otherwise (610.3c).
 pub fn exile_until(recipient: EffectRecipient, until: impl Into<TriggerEvent>, under: ReturnUnder) -> Effect {
-    Effect::Atom(Primitive::ExileUntil { until: Box::new(until.into()), refers_to: None, under }, recipient)
+    Effect::Instruction(EffectPrimitive::ExileUntil { until: Box::new(until.into()), refers_to: None, under }, recipient)
 }
 
 // ---------------------------------------------------------------------------
@@ -399,16 +399,16 @@ pub fn exile_until(recipient: EffectRecipient, until: impl Into<TriggerEvent>, u
 // `each_player()` or `each_opponent()` for an answer from each of them, the
 // active player first (CR 101.4); or `at_random_once()`.
 
-fn choose_step(chooser: impl Into<ChosenHow>, value: ValueChoice) -> Effect {
-    let step = Primitive::ChooseValue { value, how: chooser.into(), excludes_previous_choices: false, is_secret_choice: false };
-    Effect::Atom(step, EffectRecipient::Implicit)
+fn choose_step(chooser: impl Into<Choosers>, value: ValueChoice) -> Effect {
+    let step = EffectPrimitive::Choose { value, choosers: chooser.into(), excludes_previous_choices: false, is_secret_choice: false };
+    Effect::Instruction(step, EffectRecipient::NoneNamed)
 }
 
 /// "Then those numbers are revealed", "then the choices are revealed": every
 /// answer chosen this way of `kind`, shown to every player (CR 608.2c's
 /// next instruction after a secret choice).
 pub fn reveal_choices(kind: ChoiceKind) -> Effect {
-    Effect::Atom(Primitive::RevealChoices(kind), EffectRecipient::Implicit)
+    Effect::Instruction(EffectPrimitive::RevealChoices(kind), EffectRecipient::NoneNamed)
 }
 
 impl Effect {
@@ -421,8 +421,8 @@ impl Effect {
     /// is a card mistake, which a debug build stops at.
     pub fn excluding_previous_choices(self) -> Effect {
         match self {
-            Effect::Atom(Primitive::ChooseValue { value, how, is_secret_choice, .. }, recipient) => {
-                Effect::Atom(Primitive::ChooseValue { value, how, excludes_previous_choices: true, is_secret_choice }, recipient)
+            Effect::Instruction(EffectPrimitive::Choose { value, choosers, is_secret_choice, .. }, recipient) => {
+                Effect::Instruction(EffectPrimitive::Choose { value, choosers, excludes_previous_choices: true, is_secret_choice }, recipient)
             }
             other => {
                 debug_assert!(false, "only a choose step can exclude previous choices, and this is {other:?}");
@@ -438,8 +438,8 @@ impl Effect {
     /// a debug build stops at.
     pub fn secretly(self) -> Effect {
         match self {
-            Effect::Atom(Primitive::ChooseValue { value, how, excludes_previous_choices, .. }, recipient) => {
-                Effect::Atom(Primitive::ChooseValue { value, how, excludes_previous_choices, is_secret_choice: true }, recipient)
+            Effect::Instruction(EffectPrimitive::Choose { value, choosers, excludes_previous_choices, .. }, recipient) => {
+                Effect::Instruction(EffectPrimitive::Choose { value, choosers, excludes_previous_choices, is_secret_choice: true }, recipient)
             }
             other => {
                 debug_assert!(false, "only a choose step can be secret, and this is {other:?}");
@@ -451,8 +451,8 @@ impl Effect {
 
 /// "At random", where a choose step's chooser goes: one answer is drawn,
 /// and nobody is asked. [`at_random_for_each_player`] draws one for each.
-pub fn at_random_once() -> ChosenHow {
-    ChosenHow::at_random()
+pub fn at_random_once() -> Choosers {
+    Choosers::at_random()
 }
 
 /// "Starting with you, each player chooses", "starting with you, each
@@ -464,14 +464,14 @@ pub fn at_random_once() -> ChosenHow {
 /// It is no vote until [`PlayersInTurnOrder::vote_for_a_word`] or
 /// [`PlayersInTurnOrder::vote_for_an_object`] marks it one.
 pub fn each_player_starting_with(starting: EffectRecipient) -> PlayersInTurnOrder {
-    PlayersInTurnOrder { players: PlayerGroup::set(PlayerSet::Everyone), starting_with: TurnOrderStart::Named(starting), is_a_vote: false }
+    PlayersInTurnOrder { players: Players::set(PlayerSet::Everyone), starting_with: TurnOrderStart::Named(starting), is_a_vote: false }
 }
 
 /// "Each player votes", with no player named to start: each player from the
 /// active player in turn order (CR 101.4), as a vote's voters. A choose
 /// step's chooser writes the same as [`super::each_player`].
 pub fn each_player_starting_with_the_active_player() -> PlayersInTurnOrder {
-    PlayersInTurnOrder { players: PlayerGroup::set(PlayerSet::Everyone), starting_with: TurnOrderStart::ActivePlayer, is_a_vote: false }
+    PlayersInTurnOrder { players: Players::set(PlayerSet::Everyone), starting_with: TurnOrderStart::ActivePlayer, is_a_vote: false }
 }
 
 /// "For each player, choose friend or foe", where a choose step's chooser
@@ -482,14 +482,14 @@ pub fn each_player_starting_with_the_active_player() -> PlayersInTurnOrder {
 /// lets one player making several choices at once pick their
 /// order, and nothing happens between them, so no order changes what they
 /// can answer: turn order is the one the engine asks in.
-pub fn you_answering_for_each_player() -> ChosenHow {
+pub fn you_answering_for_each_player() -> Choosers {
     in_turn_order_from_the_active_player(PlayerSet::Everyone, AnsweredBy::Player(EffectRecipient::Controller))
 }
 
 /// "For each opponent, you choose one of their piles", where a choose
 /// step's chooser goes: [`you_answering_for_each_player`], for each opponent
 /// alone.
-pub fn you_answering_for_each_opponent() -> ChosenHow {
+pub fn you_answering_for_each_opponent() -> Choosers {
     in_turn_order_from_the_active_player(PlayerSet::Opponents, AnsweredBy::Player(EffectRecipient::Controller))
 }
 
@@ -498,13 +498,13 @@ pub fn you_answering_for_each_opponent() -> ChosenHow {
 ///
 /// The answers are drawn from the active player in turn order, each that
 /// player's to a later step.
-pub fn at_random_for_each_player() -> ChosenHow {
+pub fn at_random_for_each_player() -> Choosers {
     in_turn_order_from_the_active_player(PlayerSet::Everyone, AnsweredBy::AtRandom)
 }
 
-fn in_turn_order_from_the_active_player(players: PlayerSet, answered_by: AnsweredBy) -> ChosenHow {
-    let in_turn_order = PlayersInTurnOrder { players: PlayerGroup::set(players), starting_with: TurnOrderStart::ActivePlayer, is_a_vote: false };
-    ChosenHow { in_turn_order: Some(in_turn_order), answered_by }
+fn in_turn_order_from_the_active_player(players: PlayerSet, answered_by: AnsweredBy) -> Choosers {
+    let in_turn_order = PlayersInTurnOrder { players: Players::set(players), starting_with: TurnOrderStart::ActivePlayer, is_a_vote: false };
+    Choosers { in_turn_order: Some(in_turn_order), answered_by }
 }
 
 /// What a choose step's chooser can choose, written after it as the card
@@ -513,7 +513,7 @@ fn in_turn_order_from_the_active_player(players: PlayerSet, answered_by: Answere
 /// Anything
 /// that names a chooser has these: a recipient naming players, players in
 /// turn order, or a way of answering such as [`at_random_once`].
-pub trait Chooser: Into<ChosenHow> + Sized {
+pub trait Chooser: Into<Choosers> + Sized {
     /// "[Chooser] chooses a color" (CR 105.4).
     fn choose_a_color(self) -> Effect {
         choose_step(self, ValueChoice::Color)
@@ -563,7 +563,7 @@ pub trait Chooser: Into<ChosenHow> + Sized {
     /// `count` of the permanents `among` describes, none of them a target
     /// (CR 115.10a).
     fn choose_objects(self, among: ObjectFilter, count: TargetCount) -> Effect {
-        choose_step(self, ValueChoice::Objects { among: SelectionFilter::Permanent(among), count, total: None })
+        choose_step(self, ValueChoice::Objects { among: ObjectOrPlayerFilter::Permanent(among), count, total: None })
     }
 
     /// "[Chooser] chooses any number of creatures they control with total
@@ -571,8 +571,8 @@ pub trait Chooser: Into<ChosenHow> + Sized {
     /// power adds up to `at_most` or less. A creature with negative power
     /// takes from the total (CR 107.1b).
     fn choose_objects_with_total_power_at_most(self, among: ObjectFilter, count: TargetCount, at_most: impl Into<AmountExpr>) -> Effect {
-        let total = PickTotal { of: ObjectValue::Power, is: ValueIs::AtMost(at_most.into()) };
-        choose_step(self, ValueChoice::Objects { among: SelectionFilter::Permanent(among), count, total: Some(total) })
+        let total = ChoiceTotalBound { value: ObjectValue::Power, is: ValueIs::AtMost(at_most.into()) };
+        choose_step(self, ValueChoice::Objects { among: ObjectOrPlayerFilter::Permanent(among), count, total: Some(total) })
     }
 
     /// "[Separator] separates all creatures target player controls into two
@@ -580,7 +580,7 @@ pub trait Chooser: Into<ChosenHow> + Sized {
     /// `how_many_piles` piles, any of which may be empty (CR 700.3d), and nothing
     /// moves (CR 700.3c). [`Self::choose_one_of_the_piles`] reads the piles.
     fn separate_into_piles(self, among: ObjectFilter, how_many_piles: u32) -> Effect {
-        choose_step(self, ValueChoice::PileSeparation { among: SelectionFilter::Permanent(among), how_many_piles })
+        choose_step(self, ValueChoice::PileSeparation { among: ObjectOrPlayerFilter::Permanent(among), how_many_piles })
     }
 
     /// "The pile of that player's choice", "for each opponent, you choose one
@@ -598,7 +598,7 @@ pub trait Chooser: Into<ChosenHow> + Sized {
     }
 }
 
-impl<T: Into<ChosenHow>> Chooser for T {}
+impl<T: Into<Choosers>> Chooser for T {}
 
 impl PlayersInTurnOrder {
     /// "Starting with you, each player votes for time or knowledge" (CR
@@ -613,7 +613,7 @@ impl PlayersInTurnOrder {
     /// permanents `among` describes, none of them a target, with "you" the
     /// controller and not the voter.
     pub fn vote_for_an_object(self, among: ObjectFilter) -> Effect {
-        vote_step(self, ValueChoice::Objects { among: SelectionFilter::Permanent(among), count: TargetCount::Exactly(1), total: None })
+        vote_step(self, ValueChoice::Objects { among: ObjectOrPlayerFilter::Permanent(among), count: TargetCount::Exactly(1), total: None })
     }
 }
 
@@ -634,7 +634,7 @@ fn vote_step(voters: PlayersInTurnOrder, value: ValueChoice) -> Effect {
 /// changes to one recipient.
 ///
 /// Each change is a step, a function from the
-/// duration to its `Primitive`, since every continuous primitive carries
+/// duration to its `EffectPrimitive`, since every continuous primitive carries
 /// its duration and the text states it last: `target_creature().gets(3,
 /// 3)` holds one step, `.and_gains_keyword(Trample)` adds a second, and
 /// `.until_end_of_turn()` calls each with `UntilEndOfTurn`. End it with the
@@ -652,15 +652,15 @@ fn vote_step(voters: PlayersInTurnOrder, value: ValueChoice) -> Effect {
 #[must_use = "a change lasts as long as its text says: end it with its duration"]
 pub struct ContinuousChange {
     recipient: EffectRecipient,
-    steps: Vec<Box<dyn FnOnce(Duration) -> Primitive>>,
+    steps: Vec<Box<dyn FnOnce(Duration) -> EffectPrimitive>>,
 }
 
 impl ContinuousChange {
-    fn new(recipient: EffectRecipient, step: impl FnOnce(Duration) -> Primitive + 'static) -> Self {
+    fn new(recipient: EffectRecipient, step: impl FnOnce(Duration) -> EffectPrimitive + 'static) -> Self {
         ContinuousChange { recipient, steps: vec![Box::new(step)] }
     }
 
-    fn and(mut self, step: impl FnOnce(Duration) -> Primitive + 'static) -> Self {
+    fn and(mut self, step: impl FnOnce(Duration) -> EffectPrimitive + 'static) -> Self {
         self.steps.push(Box::new(step));
         self
     }
@@ -668,26 +668,26 @@ impl ContinuousChange {
     /// "… and is [types]", "… and becomes [types]":
     /// [`EffectRecipient::becomes_types`] to the same recipient.
     pub fn and_becomes_types(self, change: TypeChange) -> Self {
-        self.and(move |duration| Primitive::ChangeType(change, duration))
+        self.and(move |duration| EffectPrimitive::ChangeType(change, duration))
     }
 
     /// "… and becomes [colors]": [`EffectRecipient::becomes_color`] to the
     /// same recipient.
     pub fn and_becomes_color(self, colors: impl IntoIterator<Item = Color>) -> Self {
         let colors = colors.into_iter().collect();
-        self.and(move |duration| Primitive::ChangeColor(ColorChange::Set(colors), duration))
+        self.and(move |duration| EffectPrimitive::ChangeColor(ColorChange::Set(colors), duration))
     }
 
     /// "… and gains [keyword]": [`EffectRecipient::gains_keyword`] to the
     /// same recipient.
-    pub fn and_gains_keyword(self, keyword: KeywordFlag) -> Self {
-        self.and(move |duration| Primitive::GrantKeywordFlag(keyword, duration))
+    pub fn and_gains_keyword(self, keyword: FlagKeyword) -> Self {
+        self.and(move |duration| EffectPrimitive::GrantFlagKeyword(keyword, duration))
     }
 
     /// "… and loses all abilities": [`EffectRecipient::loses_all_abilities`]
     /// to the same recipient.
     pub fn and_loses_all_abilities(self) -> Self {
-        self.and(Primitive::LoseAllAbilities)
+        self.and(EffectPrimitive::LoseAllAbilities)
     }
 
     /// "… with base power and toughness [p]/[t]":
@@ -695,14 +695,14 @@ impl ContinuousChange {
     /// recipient.
     pub fn and_has_base_power_and_toughness(self, power: impl Into<AmountExpr>, toughness: impl Into<AmountExpr>) -> Self {
         let (power, toughness) = (power.into(), toughness.into());
-        self.and(move |duration| Primitive::SetPowerToughness(power, toughness, duration))
+        self.and(move |duration| EffectPrimitive::SetPowerToughness(power, toughness, duration))
     }
 
     /// "… and gets +[p]/+[t]": [`EffectRecipient::gets`] to the same
     /// recipient.
     pub fn and_gets(self, power: impl Into<AmountExpr>, toughness: impl Into<AmountExpr>) -> Self {
         let (power, toughness) = (power.into(), toughness.into());
-        self.and(move |duration| Primitive::ModifyPowerToughness(power, toughness, duration))
+        self.and(move |duration| EffectPrimitive::ModifyPowerToughness(power, toughness, duration))
     }
 
     /// "Until end of turn" (CR 514.2).
@@ -719,15 +719,15 @@ impl ContinuousChange {
     /// The instructions, each lasting `duration`.
     pub(super) fn lasting(self, duration: Duration) -> Effect {
         let again = match &self.recipient {
-            EffectRecipient::Target(..) => EffectRecipient::SameInstanceAs(0),
+            EffectRecipient::Target(..) => EffectRecipient::SameTargetInstanceAs(0),
             recipient => recipient.clone(),
         };
         let mut steps = self.steps.into_iter();
         let mut atoms = Vec::new();
         if let Some(first) = steps.next() {
-            atoms.push(Effect::Atom(first(duration), self.recipient));
+            atoms.push(Effect::Instruction(first(duration), self.recipient));
         }
-        atoms.extend(steps.map(|step| Effect::Atom(step(duration), again.clone())));
+        atoms.extend(steps.map(|step| Effect::Instruction(step(duration), again.clone())));
         match atoms.len() {
             1 => atoms.remove(0),
             _ => Effect::Sequence(atoms),
@@ -742,72 +742,72 @@ impl ContinuousChange {
 /// permanent, this object copying the recipient, and so on); `except` lists
 /// what the copy does not take on (CR 707.9).
 pub fn copy(recipient: EffectRecipient, roles: CopyRoles, except: Vec<CopyException>) -> ContinuousChange {
-    ContinuousChange::new(recipient, move |duration| Primitive::Copy { roles, except, duration })
+    ContinuousChange::new(recipient, move |duration| EffectPrimitive::Copy { roles, except, duration })
 }
 
 /// Layer 2 (CR 613.1b): "gain control of [recipient]".
 pub fn gain_control_of(recipient: EffectRecipient) -> ContinuousChange {
-    ContinuousChange::new(recipient, |duration| Primitive::GainControl { to: PlayerRef::You, duration })
+    ContinuousChange::new(recipient, |duration| EffectPrimitive::GainControl { new_controller: PlayerRef::You, duration })
 }
 
 impl EffectRecipient {
     /// Layer 4 (CR 613.1d): "[object] is a [type] in addition to its other
     /// types", "becomes an artifact creature".
     pub fn becomes_types(self, change: TypeChange) -> ContinuousChange {
-        ContinuousChange::new(self, move |duration| Primitive::ChangeType(change, duration))
+        ContinuousChange::new(self, move |duration| EffectPrimitive::ChangeType(change, duration))
     }
 
     /// Layer 5 (CR 613.1e): "[object] becomes [colors]", which replaces its
     /// colors.
     pub fn becomes_color(self, colors: impl IntoIterator<Item = Color>) -> ContinuousChange {
         let colors = colors.into_iter().collect();
-        ContinuousChange::new(self, move |duration| Primitive::ChangeColor(ColorChange::Set(colors), duration))
+        ContinuousChange::new(self, move |duration| EffectPrimitive::ChangeColor(ColorChange::Set(colors), duration))
     }
 
     /// Layer 5 (CR 613.1e): "[object] is [color] in addition to its other
     /// colors".
     pub fn is_also_color(self, color: Color) -> ContinuousChange {
-        ContinuousChange::new(self, move |duration| Primitive::ChangeColor(ColorChange::Add(color), duration))
+        ContinuousChange::new(self, move |duration| EffectPrimitive::ChangeColor(ColorChange::Add(color), duration))
     }
 
     /// Layer 5 (CR 613.1e, 105.2c): "[object] becomes colorless".
     pub fn becomes_colorless(self) -> ContinuousChange {
-        ContinuousChange::new(self, |duration| Primitive::ChangeColor(ColorChange::RemoveAll, duration))
+        ContinuousChange::new(self, |duration| EffectPrimitive::ChangeColor(ColorChange::RemoveAll, duration))
     }
 
     /// Layer 6 (CR 613.1f): "[object] gains [keyword]", "has [keyword]", for
     /// a keyword held as a flag; any other ability is [`Self::gains_ability`].
-    pub fn gains_keyword(self, keyword: KeywordFlag) -> ContinuousChange {
-        ContinuousChange::new(self, move |duration| Primitive::GrantKeywordFlag(keyword, duration))
+    pub fn gains_keyword(self, keyword: FlagKeyword) -> ContinuousChange {
+        ContinuousChange::new(self, move |duration| EffectPrimitive::GrantFlagKeyword(keyword, duration))
     }
 
     /// Layer 6 (CR 613.1f): "[object] gains '[ability]'", "has '[ability]'".
     pub fn gains_ability(self, ability: AbilityDef) -> ContinuousChange {
         let ability = std::sync::Arc::new(ability);
-        ContinuousChange::new(self, move |duration| Primitive::GrantAbility(ability, duration))
+        ContinuousChange::new(self, move |duration| EffectPrimitive::GrantAbility(ability, duration))
     }
 
     /// Layer 6 (CR 613.1f): "[object] loses all abilities".
     pub fn loses_all_abilities(self) -> ContinuousChange {
-        ContinuousChange::new(self, Primitive::LoseAllAbilities)
+        ContinuousChange::new(self, EffectPrimitive::LoseAllAbilities)
     }
 
     /// Layer 7b (CR 613.4b): "[object] has base power and toughness [p]/[t]".
     pub fn has_base_power_and_toughness(self, power: impl Into<AmountExpr>, toughness: impl Into<AmountExpr>) -> ContinuousChange {
         let (power, toughness) = (power.into(), toughness.into());
-        ContinuousChange::new(self, move |duration| Primitive::SetPowerToughness(power, toughness, duration))
+        ContinuousChange::new(self, move |duration| EffectPrimitive::SetPowerToughness(power, toughness, duration))
     }
 
     /// Layer 7c (CR 613.4c): "[object] gets +[p]/+[t]".
     pub fn gets(self, power: impl Into<AmountExpr>, toughness: impl Into<AmountExpr>) -> ContinuousChange {
         let (power, toughness) = (power.into(), toughness.into());
-        ContinuousChange::new(self, move |duration| Primitive::ModifyPowerToughness(power, toughness, duration))
+        ContinuousChange::new(self, move |duration| EffectPrimitive::ModifyPowerToughness(power, toughness, duration))
     }
 }
 
 /// Layer 7d (CR 613.4d): "switch [recipient's] power and toughness".
 pub fn switch_power_and_toughness(recipient: EffectRecipient) -> ContinuousChange {
-    ContinuousChange::new(recipient, Primitive::SwitchPowerToughness)
+    ContinuousChange::new(recipient, EffectPrimitive::SwitchPowerToughness)
 }
 
 // ---------------------------------------------------------------------------
@@ -842,7 +842,7 @@ impl ContinuousRuleChange {
 /// 615.1), applying to what its def names: "prevent all combat damage that
 /// would be dealt this turn".
 pub fn create_replacement(def: ReplacementDef) -> ContinuousRuleChange {
-    create_replacement_for(EffectRecipient::Implicit, def)
+    create_replacement_for(EffectRecipient::NoneNamed, def)
 }
 
 /// [`create_replacement`] with a recipient: a target or a filter, which the
@@ -853,14 +853,14 @@ pub fn create_replacement(def: ReplacementDef) -> ContinuousRuleChange {
 /// players is complete as authored, and is `create_replacement`'s.
 pub fn create_replacement_for(recipient: EffectRecipient, def: ReplacementDef) -> ContinuousRuleChange {
     let def = Box::new(def);
-    ContinuousRuleChange(ContinuousChange::new(recipient, move |duration| Primitive::CreateReplacement(def, duration, PatternFill::Authored)))
+    ContinuousRuleChange(ContinuousChange::new(recipient, move |duration| EffectPrimitive::CreateReplacement(def, duration, PatternFill::Authored)))
 }
 
 /// [`create_replacement`] for "a source of your choice" (CR 609.7a): the
 /// source is chosen as the effect is created and written into the def.
 pub fn create_replacement_from_a_chosen_source(def: ReplacementDef) -> ContinuousRuleChange {
     let def = Box::new(def);
-    ContinuousRuleChange(ContinuousChange::new(EffectRecipient::Implicit, move |duration| Primitive::CreateReplacement(def, duration, PatternFill::ChosenDamageSource)))
+    ContinuousRuleChange(ContinuousChange::new(EffectRecipient::NoneNamed, move |duration| EffectPrimitive::CreateReplacement(def, duration, PatternFill::ChosenDamageSource)))
 }
 
 /// "Prevent the next `n` damage that would be dealt to … this turn" — the def
@@ -888,7 +888,7 @@ pub fn prevent_the_next_n_damage_this_turn(recipient: EffectRecipient, n: u64) -
 /// "[What] can't happen" from a resolution (CR 101.2, 614.17), complete as
 /// authored: "players can't gain life this turn".
 pub fn cant(what: Restriction) -> ContinuousRuleChange {
-    cant_for(EffectRecipient::Implicit, what)
+    cant_for(EffectRecipient::NoneNamed, what)
 }
 
 /// [`cant`] with a recipient: a target's or a filter's objects, which the
@@ -896,5 +896,5 @@ pub fn cant(what: Restriction) -> ContinuousRuleChange {
 /// regenerated").
 pub fn cant_for(recipient: EffectRecipient, what: Restriction) -> ContinuousRuleChange {
     let def = RestrictionDef::new(what);
-    ContinuousRuleChange(ContinuousChange::new(recipient, move |duration| Primitive::Restrict(def, duration)))
+    ContinuousRuleChange(ContinuousChange::new(recipient, move |duration| EffectPrimitive::Restrict(def, duration)))
 }

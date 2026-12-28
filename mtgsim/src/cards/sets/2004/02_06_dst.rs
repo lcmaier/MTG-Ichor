@@ -7,7 +7,7 @@ use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::cost_modification::{CostChange, CostModificationDef};
 use crate::types::effects::{Condition, ObjectFilter};
-use crate::types::keywords::KeywordFlag;
+use crate::types::keywords::FlagKeyword;
 use crate::types::mana::ManaCost;
 
 /// Darksteel Colossus — {11}
@@ -42,8 +42,8 @@ pub fn darksteel_colossus() -> Arc<CardData> {
         .card_type(CardType::Creature)
         .subtype(Subtype::Creature(CreatureType::Golem))
         .power_toughness(11, 11)
-        .keyword_flag(KeywordFlag::Trample)
-        .keyword_flag(KeywordFlag::Indestructible)
+        .flag_keyword(FlagKeyword::Trample)
+        .flag_keyword(FlagKeyword::Indestructible)
         .rules_text("Trample\nIndestructible\nIf Darksteel Colossus would be put into a graveyard from anywhere, reveal Darksteel Colossus and shuffle it into its owner's library instead.")
         .ability(shuffles_into_library_from_anywhere("If Darksteel Colossus would be put into a graveyard from anywhere, reveal Darksteel Colossus and shuffle it into its owner's library instead.", ))
         .build()
@@ -69,7 +69,7 @@ pub fn darksteel_colossus() -> Arc<CardData> {
 /// board.
 ///
 /// "As long as this artifact is untapped" is a conditional static (LI-3's
-/// shape) over a *status*, `Condition::SourceUntapped`, read against the
+/// shape) over a *status*, `Condition::ThisObjectUntapped`, read against the
 /// settled board at CR 601.2f.
 pub fn trinisphere() -> Arc<CardData> {
     CardDataBuilder::new("Trinisphere")
@@ -78,7 +78,7 @@ pub fn trinisphere() -> Arc<CardData> {
         .rules_text("As long as this artifact is untapped, each spell that would cost less than three mana to cast costs three mana to cast.")
         .ability(
             CostModificationDef::spells(ObjectFilter::All, CostChange::TotalAtLeast(3))
-                .into_ability_while("As long as this artifact is untapped, each spell that would cost less than three mana to cast costs three mana to cast.", Condition::SourceUntapped),
+                .into_ability_while("As long as this artifact is untapped, each spell that would cost less than three mana to cast costs three mana to cast.", Condition::ThisObjectUntapped),
         )
         .build()
 }

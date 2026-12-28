@@ -12,7 +12,7 @@ use mtgsim::objects::card_data::{CardData, CardDataBuilder};
 use mtgsim::test_support::{put_on_battlefield, continuous_effect_on, setup_two_player_game, test_ctx, test_dp, vanilla_creature, add_counters};
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::colors::Color;
-use mtgsim::types::effects::{AmountExpr, CounterType, Effect, EffectRecipient, ObjectFilter, Primitive};
+use mtgsim::types::effects::{AmountExpr, CounterKind, Effect, EffectRecipient, ObjectFilter, EffectPrimitive};
 use mtgsim::types::ids::ObjectOrPlayerId;
 use mtgsim::types::triggers::{DamageRecipient, EventRole, Multiplicity, TriggerEvent, TriggerSubject};
 use mtgsim::types::zones::Zone;
@@ -20,10 +20,10 @@ use mtgsim::types::zones::Zone;
 /// "Whenever a +1/+1 counter is removed from a creature, exile that
 /// creature."
 fn exiles_what_loses_a_counter() -> Arc<CardData> {
-    let arm = counters_removed_from(TriggerSubject::Filter(ObjectFilter::ByType(CardType::Creature)), CounterType::PlusOnePlusOne);
+    let arm = counters_removed_from(TriggerSubject::Filter(ObjectFilter::ByType(CardType::Creature)), CounterKind::PlusOnePlusOne);
     CardDataBuilder::new("Fixture Shedding Ward")
         .card_type(CardType::Enchantment)
-        .ability(triggered_ability("", whenever(arm, Effect::Atom(Primitive::Exile, EffectRecipient::Triggering(EventRole::Object)))))
+        .ability(triggered_ability("", whenever(arm, Effect::Instruction(EffectPrimitive::Exile, EffectRecipient::TriggerEventObject(EventRole::Object)))))
         .build()
 }
 
@@ -38,8 +38,8 @@ fn a_trigger_on_a_removal_remembers_the_creature_its_death_ended() {
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, exiles_what_loses_a_counter(), 0);
     let bears = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
-    add_counters(&mut game, bears, CounterType::PlusOnePlusOne, 1);
-    add_counters(&mut game, bears, CounterType::MinusOneMinusOne, 3);
+    add_counters(&mut game, bears, CounterKind::PlusOnePlusOne, 1);
+    add_counters(&mut game, bears, CounterKind::MinusOneMinusOne, 3);
 
     game.perform_sba_and_triggers(&test_dp()).expect("the check and its triggers");
     assert_eq!(game.stack.len(), 1, "the removal triggered the ward");
@@ -60,7 +60,7 @@ fn gains_when_red_deals_damage() -> Arc<CardData> {
         excess: false,
         multiplicity: Multiplicity::PerOccurrence,
     };
-    let gain = Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller);
+    let gain = Effect::Instruction(EffectPrimitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller);
     CardDataBuilder::new("Fixture Red Tithe").card_type(CardType::Enchantment).ability(triggered_ability("", whenever(arm, gain))).build()
 }
 

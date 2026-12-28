@@ -18,10 +18,10 @@ use mtgsim::test_support::{put_in_hand, put_on_battlefield, setup_game, test_ctx
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{
-    AmountExpr, CounterType, Effect, EffectRecipient, Primitive, SelectionFilter, TargetCount, TokenDef,
+    AmountExpr, CounterKind, Effect, EffectRecipient, EffectPrimitive, ObjectOrPlayerFilter, TargetCount, TokenDefinition,
 };
 use mtgsim::types::ids::ObjectId;
-use mtgsim::types::keywords::KeywordFlag;
+use mtgsim::types::keywords::FlagKeyword;
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::zones::Zone;
 use mtgsim::decision::question::DecisionOption;
@@ -33,7 +33,7 @@ use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 fn chosen_creature_gains_indestructible() -> [Effect; 2] {
     [
         you().choose_objects(creatures_you_control(), TargetCount::Exactly(1)),
-        the_chosen_objects().gains_keyword(KeywordFlag::Indestructible).until_end_of_turn(),
+        the_chosen_objects().gains_keyword(FlagKeyword::Indestructible).until_end_of_turn(),
     ]
 }
 
@@ -64,7 +64,7 @@ fn frost_blessing_fixture() -> Arc<CardData> {
             text,
             Effect::Sequence(vec![
                 you().choose_objects(creatures_you_control(), divided_among_chosen(TargetCount::AnyNumber, 3)),
-                put_counters(the_chosen_objects(), CounterType::PlusOnePlusOne, 3),
+                put_counters(the_chosen_objects(), CounterKind::PlusOnePlusOne, 3),
             ]),
         ))
         .build()
@@ -88,11 +88,11 @@ fn chosen_beside_a_target() -> Arc<CardData> {
                 chosen_creature_gains_indestructible()
                     .into_iter()
                     .chain([
-                        Effect::Atom(
-                            Primitive::DealDamage { amount: AmountExpr::Fixed(4), unpreventable: false },
-                            EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
+                        Effect::Instruction(
+                            EffectPrimitive::DealDamage { amount: AmountExpr::Fixed(4), unpreventable: false },
+                            EffectRecipient::Target(ObjectOrPlayerFilter::Creature, TargetCount::Exactly(1)),
                         ),
-                        Effect::Atom(Primitive::Tap, EffectRecipient::SameInstanceAs(0)),
+                        Effect::Instruction(EffectPrimitive::Tap, EffectRecipient::SameTargetInstanceAs(0)),
                     ])
                     .collect(),
             ),
@@ -122,7 +122,7 @@ fn a_choice_beside_a_target_is_asked_as_it_resolves_and_the_target_keeps_its_pla
     game.resolve_top_of_stack(&at_resolution).expect("the spell resolves");
 
     assert_eq!(names_of_questions_asked(&at_resolution), ["ChooseWithoutTargeting"], "the choice");
-    assert!(has_keyword(&game, lions, KeywordFlag::Indestructible) && !has_keyword(&game, bears, KeywordFlag::Indestructible));
+    assert!(has_keyword(&game, lions, FlagKeyword::Indestructible) && !has_keyword(&game, bears, FlagKeyword::Indestructible));
     assert_eq!(game.battlefield[&theirs].damage_marked, 4);
     assert!(game.battlefield[&theirs].tapped, "\"tap it\" is the target's");
     assert!(!game.battlefield[&lions].tapped && game.battlefield[&lions].damage_marked == 0, "the choice's creature is the choice's only");
@@ -148,7 +148,7 @@ fn a_choice_beside_a_target_is_never_asked_when_the_target_is_gone() {
     game.resolve_top_of_stack(&at_resolution).expect("removed from the stack");
 
     assert!(names_of_questions_asked(&at_resolution).is_empty(), "nothing chosen for a spell that does not resolve");
-    assert!(!has_keyword(&game, lions, KeywordFlag::Indestructible));
+    assert!(!has_keyword(&game, lions, FlagKeyword::Indestructible));
     assert!(game.stack.is_empty());
 }
 
@@ -167,7 +167,7 @@ fn a_spell_that_chooses_is_castable_with_nothing_to_choose() {
 
     game.cast_spell(0, showdown, &ManaWindowStop::new(test_dp())).expect("cast with no creature to choose");
     game.resolve_top_of_stack(&test_dp()).expect("it resolves, choosing nothing");
-    assert!(!has_keyword(&game, theirs, KeywordFlag::Indestructible), "another player's creature is no choice");
+    assert!(!has_keyword(&game, theirs, FlagKeyword::Indestructible), "another player's creature is no choice");
     assert!(game.continuous_effects.is_empty());
 }
 
@@ -183,13 +183,13 @@ fn a_spell_that_chooses_is_castable_with_nothing_to_choose() {
 fn shroud_does_not_stop_a_choice() {
     let mut game = setup_game(2);
     put_on_battlefield(&mut game, grizzly_bears(), 0);
-    let shrouded = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[KeywordFlag::Shroud]), 0);
+    let shrouded = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[FlagKeyword::Shroud]), 0);
     cast(showdown_fixture()).paying_with(&[(ManaType::White, 1)]).on(&mut game);
     let at_resolution = ScriptedDecisionProvider::new();
     chooses_without_targeting(&at_resolution, vec![DecisionOption::Object(shrouded)]);
     game.resolve_top_of_stack(&at_resolution).expect("the spell resolves");
     assert_eq!(names_of_questions_asked(&at_resolution), ["ChooseWithoutTargeting"]);
-    assert!(has_keyword(&game, shrouded, KeywordFlag::Indestructible));
+    assert!(has_keyword(&game, shrouded, FlagKeyword::Indestructible));
 }
 
 /// CR 608.2d: a division among objects not targeted is chosen and divided as
@@ -299,8 +299,8 @@ fn final_showdown_chooses_its_creature_as_it_resolves() {
     game.resolve_top_of_stack(&at_resolution).expect("it resolves");
 
     assert_eq!(names_of_questions_asked(&at_resolution), ["ChooseWithoutTargeting"]);
-    assert!(has_keyword(&game, lions, KeywordFlag::Indestructible));
-    assert!(!has_keyword(&game, bears, KeywordFlag::Indestructible));
+    assert!(has_keyword(&game, lions, FlagKeyword::Indestructible));
+    assert!(!has_keyword(&game, bears, FlagKeyword::Indestructible));
 }
 
 /// All three modes, in printed order (CR 700.2): every creature loses its
@@ -314,7 +314,7 @@ fn final_showdown_spares_the_creature_it_chose() {
     let mut game = setup_game(2);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let lions = put_on_battlefield(&mut game, savannah_lions(), 0);
-    let theirs = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[KeywordFlag::Indestructible]), 1);
+    let theirs = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[FlagKeyword::Indestructible]), 1);
 
     cast_final_showdown(&mut game, &[1, 2, 3]);
     let at_resolution = ScriptedDecisionProvider::new();
@@ -413,7 +413,7 @@ fn feast_of_the_victorious_dead_does_not_trigger_without_a_death() {
 fn feast_of_the_victorious_dead_counts_a_token_and_a_card_no_longer_in_the_graveyard() {
     let (mut game, bears, _, theirs) = feast_board();
     let before = game.battlefield_ids();
-    let token = TokenDef::creature(1, 1, &[Color::White], &[]);
+    let token = TokenDefinition::creature(1, 1, &[Color::White], &[]);
     game.execute_action(GameAction::CreateTokens { defs: vec![token], controller: 1, attacking: None }, &test_ctx()).unwrap();
     let token = game.battlefield_ids().into_iter().find(|id| !before.contains(id)).expect("the token entered");
     sacrifice_directly(&mut game, token);

@@ -11,7 +11,7 @@ use crate::cards::registry::CardRegistry;
 use crate::objects::card_data::CardData;
 use crate::types::card_types::{CardType, Supertype};
 use crate::types::colors::Color;
-use crate::types::effects::{Effect, Primitive};
+use crate::types::effects::{Effect, EffectPrimitive};
 use crate::types::mana::ManaType;
 
 /// Map a Color to its corresponding basic land name.
@@ -224,7 +224,7 @@ pub fn random_deck(
 pub fn land_mana_colors(card: &CardData) -> Vec<Color> {
     let mut colors = Vec::new();
     for ability in card.abilities.iter() {
-        let Effect::Atom(Primitive::ProduceMana(output), _) = &ability.effect else {
+        let Effect::Instruction(EffectPrimitive::ProduceMana(output), _) = &ability.effect else {
             continue;
         };
         for (mana_type, _) in &output.mana {

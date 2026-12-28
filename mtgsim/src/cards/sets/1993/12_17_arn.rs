@@ -38,7 +38,7 @@ use crate::types::replacement::{AmountRewrite, EventPattern, LifeLossCausePatter
 /// # The rulings, and where each is tested
 ///
 /// - *"This effect does not apply to effects which reduce your life without
-///   doing damage."* → test: a `Primitive::LoseLife` is an effect's loss with
+///   doing damage."* → test: an `EffectPrimitive::LoseLife` is an effect's loss with
 ///   no damage source, which the pattern does not match, and the player goes to -7.
 ///   → `ali_from_cairo_does_not_clamp_a_loss_that_is_not_damage`, with
 ///   `ali_from_cairo_does_not_clamp_a_life_payment` for the `Cost` arm nothing
@@ -83,7 +83,7 @@ pub fn ali_from_cairo() -> Arc<CardData> {
 ///
 /// **The cheapest printed conditional static there is**, and the one that
 /// needs no new condition leaf: "you control a Forest", `PlayerFact::ControlsPermanent`, over an
-/// `Implicit` recipient, which is one layer-7c row whose *existence* is a
+/// `NoneNamed` recipient, which is one layer-7c row whose *existence* is a
 /// question asked every pass (CR 604.2, `board::static_ability_still_exists`).
 /// Asymmetric, so a row applied twice or transposed fails an assertion.
 ///

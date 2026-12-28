@@ -20,11 +20,11 @@ use mtgsim::cards::printings::forest;
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{
-    AffectedSet, AmountExpr, ColorChange, Condition, CopyException, CounterType, Duration, Effect, EffectRecipient, ObjectFilter,
-    ObjectSet, PlayerRef, Primitive, SelectionFilter, TargetCount, TypeChange,
+    AffectedSet, AmountExpr, ColorChange, Condition, CopyException, CounterKind, Duration, Effect, EffectRecipient, ObjectFilter,
+    ObjectSet, PlayerRef, EffectPrimitive, ObjectOrPlayerFilter, TargetCount, TypeChange,
 };
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
-use mtgsim::types::keywords::KeywordFlag;
+use mtgsim::types::keywords::FlagKeyword;
 use mtgsim::types::replacement::{
     CopyDonor, EnterModsTemplate, EntryCopyTemplate, EventPattern, GameActionTemplate, ReplacementDef, Rewrite,
 };
@@ -74,8 +74,8 @@ fn test_a_resolving_set_power_toughness_over_a_filter_affects_each_creature_it_n
     ];
     let mine = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
 
-    let effect = Effect::Atom(
-        Primitive::SetPowerToughness(AmountExpr::Fixed(0), AmountExpr::Fixed(2), Duration::UntilEndOfTurn),
+    let effect = Effect::Instruction(
+        EffectPrimitive::SetPowerToughness(AmountExpr::Fixed(0), AmountExpr::Fixed(2), Duration::UntilEndOfTurn),
         opponents_creatures(),
     );
     resolve(&mut game, 0, &effect, Vec::new());
@@ -89,9 +89,9 @@ fn test_a_resolving_set_power_toughness_over_a_filter_affects_each_creature_it_n
     // turn is not in the set, whether it arrives or changes hands.
     let later = put_on_battlefield(&mut game, vanilla_creature(3, 3, &[]), 1);
     assert_eq!(power_toughness(&game, later), (Some(3), Some(3)));
-    let gain_control = Effect::Atom(
-        Primitive::GainControl { to: PlayerRef::You, duration: Duration::Indefinite },
-        EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
+    let gain_control = Effect::Instruction(
+        EffectPrimitive::GainControl { new_controller: PlayerRef::You, duration: Duration::Indefinite },
+        EffectRecipient::Target(ObjectOrPlayerFilter::Creature, TargetCount::Exactly(1)),
     );
     resolve(&mut game, 1, &gain_control, vec![ObjectOrPlayerId::Object(mine)]);
     assert_eq!(get_effective_controller(&game, mine), Some(1));
@@ -102,7 +102,7 @@ fn test_a_resolving_set_power_toughness_over_a_filter_affects_each_creature_it_n
 /// whether a creature shows its effect.
 struct Case {
     name: &'static str,
-    primitive: Primitive,
+    primitive: EffectPrimitive,
     creature: fn() -> std::sync::Arc<mtgsim::objects::card_data::CardData>,
     shows: fn(&GameState, ObjectId) -> bool,
 }
@@ -113,8 +113,8 @@ fn shared_ability() -> mtgsim::objects::card_data::AbilityDef {
     static ABILITY: OnceLock<mtgsim::objects::card_data::AbilityDef> = OnceLock::new();
     ABILITY
         .get_or_init(|| {
-            textless_static(Effect::Atom(
-                Primitive::ModifyPowerToughness(AmountExpr::Fixed(1), AmountExpr::Fixed(0), Duration::Indefinite),
+            textless_static(Effect::Instruction(
+                EffectPrimitive::ModifyPowerToughness(AmountExpr::Fixed(1), AmountExpr::Fixed(0), Duration::Indefinite),
                 EffectRecipient::ThisObject,
             ))
         })
@@ -127,8 +127,8 @@ fn granted_anthem() -> mtgsim::objects::card_data::AbilityDef {
     static ABILITY: OnceLock<mtgsim::objects::card_data::AbilityDef> = OnceLock::new();
     ABILITY
         .get_or_init(|| {
-            textless_static(Effect::Atom(
-                Primitive::ModifyPowerToughness(AmountExpr::Fixed(1), AmountExpr::Fixed(1), Duration::Indefinite),
+            textless_static(Effect::Instruction(
+                EffectPrimitive::ModifyPowerToughness(AmountExpr::Fixed(1), AmountExpr::Fixed(1), Duration::Indefinite),
                 EffectRecipient::ThisObject,
             ))
         })
@@ -139,19 +139,19 @@ fn cases() -> Vec<Case> {
     vec![
         Case {
             name: "SwitchPowerToughness",
-            primitive: Primitive::SwitchPowerToughness(Duration::UntilEndOfTurn),
+            primitive: EffectPrimitive::SwitchPowerToughness(Duration::UntilEndOfTurn),
             creature: || vanilla_creature(1, 3, &[]),
             shows: |game, id| power_toughness(game, id) == (Some(3), Some(1)),
         },
         Case {
             name: "ChangeColor",
-            primitive: Primitive::ChangeColor(ColorChange::Add(Color::Blue), Duration::UntilEndOfTurn),
+            primitive: EffectPrimitive::ChangeColor(ColorChange::Add(Color::Blue), Duration::UntilEndOfTurn),
             creature: || vanilla_creature(2, 2, &[]),
             shows: |game, id| get_effective_colors(game, id).contains(&Color::Blue),
         },
         Case {
             name: "ChangeType",
-            primitive: Primitive::ChangeType(
+            primitive: EffectPrimitive::ChangeType(
                 TypeChange { add_types: vec![CardType::Artifact], ..TypeChange::NONE },
                 Duration::UntilEndOfTurn,
             ),
@@ -162,7 +162,7 @@ fn cases() -> Vec<Case> {
         // (CR 613.7a), so the +1/+1 is the check.
         Case {
             name: "GrantAbility",
-            primitive: Primitive::GrantAbility(std::sync::Arc::new(granted_anthem()), Duration::UntilEndOfTurn),
+            primitive: EffectPrimitive::GrantAbility(std::sync::Arc::new(granted_anthem()), Duration::UntilEndOfTurn),
             creature: || vanilla_creature(2, 2, &[]),
             shows: |game, id| {
                 get_effective_abilities(game, id).iter().any(|a| a.id.definition() == granted_anthem().id.definition())
@@ -170,22 +170,22 @@ fn cases() -> Vec<Case> {
             },
         },
         Case {
-            name: "RemoveKeywordFlag",
-            primitive: Primitive::RemoveKeywordFlag(KeywordFlag::Flying, Duration::UntilEndOfTurn),
-            creature: || vanilla_creature(2, 2, &[KeywordFlag::Flying]),
-            shows: |game, id| !has_keyword(game, id, KeywordFlag::Flying),
+            name: "LoseFlagKeyword",
+            primitive: EffectPrimitive::LoseFlagKeyword(FlagKeyword::Flying, Duration::UntilEndOfTurn),
+            creature: || vanilla_creature(2, 2, &[FlagKeyword::Flying]),
+            shows: |game, id| !has_keyword(game, id, FlagKeyword::Flying),
         },
         Case {
             name: "LoseAbility",
-            primitive: Primitive::LoseAbility(shared_ability().id, Duration::UntilEndOfTurn),
+            primitive: EffectPrimitive::LoseAbility(shared_ability().id, Duration::UntilEndOfTurn),
             creature: || creature_with_abilities("A6m Bear", 2, 2, vec![shared_ability()]),
             shows: |game, id| !get_effective_abilities(game, id).iter().any(|a| a.id == shared_ability().id),
         },
         Case {
             name: "LoseAllAbilities",
-            primitive: Primitive::LoseAllAbilities(Duration::UntilEndOfTurn),
-            creature: || vanilla_creature(2, 2, &[KeywordFlag::Flying]),
-            shows: |game, id| !has_keyword(game, id, KeywordFlag::Flying),
+            primitive: EffectPrimitive::LoseAllAbilities(Duration::UntilEndOfTurn),
+            creature: || vanilla_creature(2, 2, &[FlagKeyword::Flying]),
+            shows: |game, id| !has_keyword(game, id, FlagKeyword::Flying),
         },
     ]
 }
@@ -203,7 +203,7 @@ fn test_each_characteristic_changing_primitive_takes_a_filtered_set_at_resolutio
         let mine = put_on_battlefield(&mut game, (case.creature)(), 0);
         assert!(!(case.shows)(&game, theirs[0]), "{}: the board starts unaffected", case.name);
 
-        resolve(&mut game, 0, &Effect::Atom(case.primitive.clone(), opponents_creatures()), Vec::new());
+        resolve(&mut game, 0, &Effect::Instruction(case.primitive.clone(), opponents_creatures()), Vec::new());
         let later = put_on_battlefield(&mut game, (case.creature)(), 1);
 
         if !theirs.iter().all(|&id| (case.shows)(&game, id)) {
@@ -228,7 +228,7 @@ fn test_gaining_control_of_a_filtered_set_takes_the_permanents_it_names_then() {
         put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 1),
         put_on_battlefield(&mut game, vanilla_creature(3, 3, &[]), 1),
     ];
-    let effect = Effect::Atom(Primitive::GainControl { to: PlayerRef::You, duration: Duration::UntilEndOfTurn }, opponents_creatures());
+    let effect = Effect::Instruction(EffectPrimitive::GainControl { new_controller: PlayerRef::You, duration: Duration::UntilEndOfTurn }, opponents_creatures());
     resolve(&mut game, 0, &effect, Vec::new());
     let later = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 1);
 
@@ -251,8 +251,8 @@ fn test_regenerate_each_creature_you_control_shields_each_one() {
         put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0),
         put_on_battlefield(&mut game, vanilla_creature(3, 3, &[]), 0),
     ];
-    let effect = Effect::Atom(
-        Primitive::Regenerate,
+    let effect = Effect::Instruction(
+        EffectPrimitive::Regenerate,
         EffectRecipient::FilteredPermanents(ObjectFilter::And(
             Box::new(ObjectFilter::ByType(CardType::Creature)),
             Box::new(ObjectFilter::ByController(PlayerRef::You)),
@@ -282,8 +282,8 @@ fn test_remove_from_combat_and_remove_all_damage_take_a_filtered_set() {
         game.battlefield.get_mut(&id).expect("on the battlefield").damage_marked = 2;
     }
 
-    resolve(&mut game, 0, &Effect::Atom(Primitive::RemoveFromCombat, opponents_creatures()), Vec::new());
-    resolve(&mut game, 0, &Effect::Atom(Primitive::RemoveAllDamage, opponents_creatures()), Vec::new());
+    resolve(&mut game, 0, &Effect::Instruction(EffectPrimitive::RemoveFromCombat, opponents_creatures()), Vec::new());
+    resolve(&mut game, 0, &Effect::Instruction(EffectPrimitive::RemoveAllDamage, opponents_creatures()), Vec::new());
 
     for id in theirs {
         let entry = game.battlefield.get(&id).expect("on the battlefield");
@@ -308,8 +308,8 @@ fn test_a_resolving_restriction_over_a_filter_reaches_creatures_that_arrive_late
     let mut game = setup_two_player_game();
     let theirs = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 1);
     let mine = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
-    let effect = Effect::Atom(
-        Primitive::Restrict(
+    let effect = Effect::Instruction(
+        EffectPrimitive::Restrict(
             RestrictionDef::new(Restriction::Event {
                 pattern: EventPattern::Destroy { source: None },
                 affected: AffectedSet::NOTHING,
@@ -340,19 +340,19 @@ fn test_a_granted_conditional_restriction_is_the_boards_only_restriction_and_app
     // by a resolution: no printed source, no registry row, so the gate opens
     // on the summary's granted leg or not at all.
     let cant_be_destroyed_while_untapped = textless_static(Effect::Conditional(
-        Condition::SourceUntapped,
+        Condition::ThisObjectUntapped,
         Box::new(Effect::Restriction(Box::new(RestrictionDef::new(Restriction::Event {
             pattern: EventPattern::Destroy { source: None },
-            affected: AffectedSet::objects(ObjectSet::SourceOnly),
+            affected: AffectedSet::objects(ObjectSet::ThisObjectOnly),
             by: None,
         })))),
     ));
     let mut game = setup_two_player_game();
     let untapped = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 1);
     let tapped = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 1);
-    let grant = Effect::Atom(
-        Primitive::GrantAbility(std::sync::Arc::new(cant_be_destroyed_while_untapped), Duration::UntilEndOfTurn),
-        EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(2)),
+    let grant = Effect::Instruction(
+        EffectPrimitive::GrantAbility(std::sync::Arc::new(cant_be_destroyed_while_untapped), Duration::UntilEndOfTurn),
+        EffectRecipient::Target(ObjectOrPlayerFilter::Creature, TargetCount::Exactly(2)),
     );
     resolve(&mut game, 1, &grant, vec![ObjectOrPlayerId::Object(untapped), ObjectOrPlayerId::Object(tapped)]);
     game.battlefield.get_mut(&tapped).expect("on the battlefield").tapped = true;
@@ -492,7 +492,7 @@ fn test_a_cause_its_owner_controls_is_the_sources_owner() {
 }
 
 /// A replacement's pattern names "another creature" against the effect's own
-/// source, which the pattern's filter was not given: `NotSource` was refused,
+/// source, which the pattern's filter was not given: `NotThisObject` was refused,
 /// and a debug build panicked.
 #[test]
 fn test_a_pattern_filter_knows_its_effects_source() {
@@ -500,7 +500,7 @@ fn test_a_pattern_filter_knows_its_effects_source() {
     let another = ReplacementDef::new(
         EventPattern::ZoneChange {
             change: ZoneChangePattern { from: Some(Zone::Battlefield), to: Some(Zone::Graveyard), act: None },
-            object: Some(creature().and(ObjectFilter::NotSource)),
+            object: Some(creature().and(ObjectFilter::NotThisObject)),
         },
         ObjectSet::battlefield_filter(ObjectFilter::All),
         Rewrite::Instead(GameActionTemplate::ZoneChangeTo { to: Zone::Exile }),
@@ -523,14 +523,14 @@ fn small_artifact_copier() -> Arc<CardData> {
         Box::new(ObjectFilter::ByType(CardType::Artifact)),
         Box::new(ObjectFilter::ByController(PlayerRef::You)),
     );
-    let counter = CopyException::Additionally(EnterModsTemplate::with_counters(CounterType::PlusOnePlusOne, 1));
+    let counter = CopyException::Additionally(EnterModsTemplate::with_counters(CounterKind::PlusOnePlusOne, 1));
     let copy = Rewrite::EnterAsCopy(EntryCopyTemplate {
-        donor: CopyDonor::Chosen(SelectionFilter::Permanent(artifact_you_control)),
+        donor: CopyDonor::Chosen(ObjectOrPlayerFilter::Permanent(artifact_you_control)),
         except: vec![CopyException::If(mtgsim::cards::authoring::power_at_most(2), vec![counter])],
     });
     let def = ReplacementDef {
         optional: true,
-        ..ReplacementDef::new(EventPattern::EnterBattlefield { cast: None }, ObjectSet::SourceOnly, copy)
+        ..ReplacementDef::new(EventPattern::EnterBattlefield { cast: None }, ObjectSet::ThisObjectOnly, copy)
     };
     CardDataBuilder::new("A6m Small Copier")
         .card_type(CardType::Artifact)
@@ -555,5 +555,5 @@ fn test_an_entry_copy_condition_a_noncreature_cannot_answer_is_no() {
 
     assert!(dp.answer_queue_is_empty());
     assert_eq!(get_effective_name(&game, copier), "A6m Relic");
-    assert_eq!(game.battlefield[&copier].counter_count(CounterType::PlusOnePlusOne), 0);
+    assert_eq!(game.battlefield[&copier].counter_count(CounterKind::PlusOnePlusOne), 0);
 }

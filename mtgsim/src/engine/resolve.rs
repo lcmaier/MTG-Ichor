@@ -23,11 +23,11 @@ use crate::state::tally::Tally;
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
 use crate::types::effects::{
-    AmountExpr, AnswerFilter, AnsweredBy, Antecedent, Choice, ChoiceAnswer, ChoiceKind, ChoiceScope, ChosenHow, ChosenValue,
+    AmountExpr, AnswerFilter, AnsweredBy, ObjectAntecedent, Choice, ChoiceAnswer, ChoiceKind, ChoiceScope, Choosers, ChosenValue,
     Condition,
     CopyException, CopyRoles, CostAnswer,
     DiscardChooser, Duration, Effect, EffectRecipient, ModeIndex, NamedPlayers, ObjectFilter, ObjectValue, PatternFill, PickCount,
-    PickTotal, PlayerAntecedent, PlayerGroup, PlayerRef, PlayerSet, Primitive, SelectionFilter, TargetCount, TurnOrderStart, ValueChoice, ValueIs,
+    ChoiceTotalBound, PlayerAntecedent, Players, PlayerRef, PlayerSet, EffectPrimitive, ObjectOrPlayerFilter, TargetCount, TurnOrderStart, ValueChoice, ValueIs,
 };
 use crate::oracle::characteristics::{controls, defending_player_for, get_effective_controller};
 use crate::state::replacement_effects::{RegisteredReplacementEffect, ReplacementEffectId};
@@ -50,7 +50,7 @@ use crate::decision::provider::DecisionProvider;
 /// Context passed through effect resolution.
 ///
 /// Tracks the source of the spell/ability, its controller, and resolved
-/// targets so that each `Primitive` knows what it's acting on.
+/// targets so that each `EffectPrimitive` knows what it's acting on.
 #[derive(Debug, Clone)]
 pub struct ResolutionContext {
     /// The resolving stack object — the spell, or for an ability the
@@ -61,7 +61,7 @@ pub struct ResolutionContext {
     /// CR 113.7a — for an activated or triggered ability, the permanent whose
     /// ability is resolving, and which existence of it (CR 400.7); `None` for
     /// a spell (whose source is `source`) and for a CR 615.5 rider. "This
-    /// permanent" in an ability's text reads this: `Primitive::Attach` attaches
+    /// permanent" in an ability's text reads this: `EffectPrimitive::Attach` attaches
     /// it and `EffectRecipient::ThisObject` finds it.
     pub ability_source: Option<ObjectRef>,
     /// The player who controls the spell/ability
@@ -84,8 +84,8 @@ pub struct ResolutionContext {
     /// question has no answer rather than a default one.
     pub replaced_event: Option<ReplacedEvent>,
     /// A triggered ability's bound facts, for the resolution of one and for
-    /// nothing else (`triggers-architecture.md` §6.3): `Triggering`,
-    /// `TriggeringPlayer` and `TriggeringAmount` read it, and refuse outside
+    /// nothing else (`triggers-architecture.md` §6.3): `TriggerEventObject`,
+    /// `TriggerEventPlayer` and `TriggerEventAmount` read it, and refuse outside
     /// a trigger rather than reading a default.
     pub trigger: Option<crate::types::triggers::TriggerBinding>,
 }
@@ -187,7 +187,7 @@ struct ResolutionWalk {
     /// for an effect with no modes, or resolved with nothing announced.
     chosen_modes: Option<Vec<ModeIndex>>,
     last_cost_answer: Option<CostAnswer>,
-    /// The extra turn this resolution's last `ExtraTurn` scheduled: what
+    /// The extra turn this resolution's last `TakeExtraTurn` scheduled: what
     /// "that turn" names (Final Fortune; CR 500.7).
     extra_turn: Option<ExtraTurnId>,
     /// While `Effect::Remember`'s instruction runs, the objects and players
@@ -249,7 +249,7 @@ impl GameState {
     ///
     /// This is the main entry point for spell/ability resolution.
     /// It recursively walks the `Effect` combinator tree and dispatches
-    /// each `Primitive` to the appropriate game-state mutation.
+    /// each `EffectPrimitive` to the appropriate game-state mutation.
     ///
     /// A combinator with no arm (`Conditional`, `Optional`, `Modal`, `ForEach`,
     /// `Repeat`) returns `Err` naming it rather than silently doing nothing.
@@ -260,7 +260,7 @@ impl GameState {
         dp: &dyn DecisionProvider,
     ) -> Result<(), String> {
         // Nothing was announced for a bare effect — CR 615.5's rider, or a
-        // test that staged `ctx` by hand — so a `SameInstanceAs` atom reads its
+        // test that staged `ctx` by hand — so a `SameTargetInstanceAs` atom reads its
         // clause off the tree (`DeclaredInstances::Effect`). The stack's path
         // is [`Self::resolve_effect_with_announced_targets`].
         let mut walk = ResolutionWalk::start();
@@ -316,8 +316,8 @@ impl GameState {
         walk: &mut ResolutionWalk,
     ) -> Result<(), String> {
         let takes_an_action = match effect {
-            Effect::Atom(Primitive::CreateDelayedTrigger(_), _) => false,
-            Effect::Atom(..) | Effect::Optional { .. } => true,
+            Effect::Instruction(EffectPrimitive::CreateDelayedTrigger(_), _) => false,
+            Effect::Instruction(..) | Effect::Optional { .. } => true,
             Effect::Sequence(_)
             | Effect::Replacement(_)
             | Effect::Restriction(_)
@@ -352,13 +352,13 @@ impl GameState {
             dependencies.iter().any(|dependency| self.answers_for(dependency.kind, dependency.scope, ctx).is_none())
         };
         match effect {
-            Effect::Atom(Primitive::ChooseValue { value, .. }, _) => never_made(amounts_a_choice_reads(value)),
-            Effect::Atom(primitive, recipient) => never_made(atom_reads(primitive, recipient)),
+            Effect::Instruction(EffectPrimitive::Choose { value, .. }, _) => never_made(amounts_a_choice_reads(value)),
+            Effect::Instruction(primitive, recipient) => never_made(atom_reads(primitive, recipient)),
             Effect::Conditional(condition, _) => never_made(condition_reads(condition)),
             // "You may draw that many cards": a "may" on one instruction
             // that won't happen is no choice to offer.
             Effect::Optional { chooser, effect: offered } => {
-                never_made(player_ref_reads(chooser)) || (matches!(offered.as_ref(), Effect::Atom(..)) && self.reads_a_choice_never_made(offered, ctx))
+                never_made(player_ref_reads(chooser)) || (matches!(offered.as_ref(), Effect::Instruction(..)) && self.reads_a_choice_never_made(offered, ctx))
             }
             Effect::ForEach(over, _) => never_made(object_set_reads(over)),
             Effect::Repeat(times, _) => never_made(amount_reads(times)),
@@ -396,19 +396,19 @@ impl GameState {
                 // it, and its instances as a false one does.
                 Effect::Conditional(condition, inner) => {
                     if !condition.names_a_casting_choice() {
-                        walk.instance_cursor += inner.instances().len();
+                        walk.instance_cursor += inner.target_instances().len();
                     }
                 }
                 Effect::Optional { .. } => {
-                    walk.instance_cursor += effect.instances().len();
+                    walk.instance_cursor += effect.target_instances().len();
                     walk.last_cost_answer = Some(CostAnswer::Doesnt);
                 }
                 // CR 118.12: an action that could not be started.
-                Effect::Atom(..) => {
-                    walk.instance_cursor += effect.instances().len();
+                Effect::Instruction(..) => {
+                    walk.instance_cursor += effect.target_instances().len();
                     walk.last_cost_answer = Some(CostAnswer::Cant);
                 }
-                Effect::ForEach(..) | Effect::Repeat(..) => walk.instance_cursor += effect.instances().len(),
+                Effect::ForEach(..) | Effect::Repeat(..) => walk.instance_cursor += effect.target_instances().len(),
                 Effect::Sequence(_)
                 | Effect::Replacement(_)
                 | Effect::Restriction(_)
@@ -425,14 +425,14 @@ impl GameState {
         // for the clause after it. One whose words need the one answer says
         // so before it acts, where a walk left several: the registry's test
         // refuses such a card, and this is that refusal for one it never saw.
-        if let Effect::Atom(primitive, recipient) = effect {
+        if let Effect::Instruction(primitive, recipient) = effect {
             for dependency in crate::engine::choice_dependencies::atom_reads(primitive, recipient).those_needing_exactly_one_answer() {
                 self.the_single_answer(dependency.kind, dependency.scope, ctx)?;
             }
             walk.last_cost_answer = Some(CostAnswer::Does);
         }
         match effect {
-            Effect::Atom(primitive, recipient) => match self.recipients_for(primitive, recipient, declared, walk, ctx, dp)? {
+            Effect::Instruction(primitive, recipient) => match self.recipients_for(primitive, recipient, declared, walk, ctx, dp)? {
                 Recipients::Nothing => Ok(()),
                 Recipients::Each { clause, found } => self.resolve_primitive(primitive, clause, &found, ctx, dp, walk),
                 Recipients::Divided { clause, shares } => self.resolve_divided(primitive, clause, &shares, ctx, dp, walk),
@@ -451,11 +451,11 @@ impl GameState {
             Effect::Replacement(_) => Err(
                 "a replacement effect created by a resolution needs a CR 614.3 \
                  duration, which `Effect::Replacement` does not carry. Use \
-                 `Primitive::CreateReplacement`, which takes a `Duration` \
+                 `EffectPrimitive::CreateReplacement`, which takes a `Duration` \
                  argument. A static ability's replacement effect does not \
                  resolve at all — put it on an `AbilityType::Static` ability and \
                  `engine::replacement::gather` will find it. For CR 701.19a's \
-                 regeneration shield, use `Primitive::Regenerate`."
+                 regeneration shield, use `EffectPrimitive::Regenerate`."
                     .to_string(),
             ),
 
@@ -466,7 +466,7 @@ impl GameState {
                 "a \"can't\" effect created by a resolution needs a duration, \
                  which `Effect::Restriction` does not carry. CR 608.2c makes the \
                  scope unrecoverable from the restriction's own text, so it has \
-                 to be authored: use `Primitive::Restrict`, which takes a \
+                 to be authored: use `EffectPrimitive::Restrict`, which takes a \
                  `Duration` argument. A static ability's restriction does not \
                  resolve at all — put it on an `AbilityType::Static` ability and \
                  `engine::restriction::is_prohibited` will find it."
@@ -514,7 +514,7 @@ impl GameState {
                 } else if !condition.names_a_casting_choice() {
                     // Its targets were announced all the same (CR 601.2c), so
                     // the instances after it are read past them.
-                    walk.instance_cursor += inner.instances().len();
+                    walk.instance_cursor += inner.target_instances().len();
                 }
                 Ok(())
             }
@@ -534,7 +534,7 @@ impl GameState {
             Effect::Optional { chooser, effect: inner } => {
                 // CR 118.12's payment, and "any player may" asked of each in
                 // turn until one pays (CR 101.4).
-                if let Effect::Atom(Primitive::Pay { mana, others }, _) = inner.as_ref() {
+                if let Effect::Instruction(EffectPrimitive::Pay { mana, others }, _) = inner.as_ref() {
                     let payers = match chooser {
                         PlayerRef::AnyPlayer => self.players_in_game_apnap(),
                         one => vec![self.player_the_instruction_names(one, &[], ctx, dp)?],
@@ -554,7 +554,7 @@ impl GameState {
                 if !crate::decision::ask::ask_yes_or_no(question, dp, self, chooser, ctx.source) {
                     // Its targets were announced all the same, so the instances
                     // after it are read past them.
-                    walk.instance_cursor += inner.instances().len();
+                    walk.instance_cursor += inner.target_instances().len();
                     walk.last_cost_answer = Some(CostAnswer::Doesnt);
                     return Ok(());
                 }
@@ -571,7 +571,7 @@ impl GameState {
             // delayed trigger created after it, read back off the records it
             // performed once it has.
             Effect::Remember(inner) => {
-                let Effect::Atom(primitive, _) = inner.as_ref() else {
+                let Effect::Instruction(primitive, _) = inner.as_ref() else {
                     return Err(format!(
                         "`Effect::Remember` on {:?} marks {:?}, which is not one instruction",
                         ctx.source, inner
@@ -636,7 +636,7 @@ impl GameState {
     /// instance where it is named.
     fn recipients_for<'a>(
         &mut self,
-        primitive: &Primitive,
+        primitive: &EffectPrimitive,
         recipient: &'a EffectRecipient,
         declared: DeclaredInstances<'a>,
         walk: &mut ResolutionWalk,
@@ -647,7 +647,7 @@ impl GameState {
         match recipient {
             // "That creature", "that player": not an instance of "target" but
             // a fact bound at dispatch — empty when CR 603.6 finds nothing.
-            EffectRecipient::Triggering(_) | EffectRecipient::TriggeringPlayer | EffectRecipient::Referred => {
+            EffectRecipient::TriggerEventObject(_) | EffectRecipient::TriggerEventPlayer | EffectRecipient::Referenced => {
                 each(self.bound_targets(recipient, ctx)?)
             }
             // "The player or planeswalker it's attacking", "defending player":
@@ -671,7 +671,7 @@ impl GameState {
             // player (CR 121.2c); damage to them, or a loss of life, is one
             // event, a member each.
             EffectRecipient::EachOf(group) => {
-                if !matches!(primitive, Primitive::DrawCards(_) | Primitive::DealDamage { .. } | Primitive::LoseLife(_)) {
+                if !matches!(primitive, EffectPrimitive::DrawCards(_) | EffectPrimitive::DealDamage { .. } | EffectPrimitive::LoseLife(_)) {
                     return Err(format!(
                         "{:?} on {:?} is not built for {:?}; a draw, damage and a life loss are",
                         recipient, ctx.source, primitive
@@ -682,7 +682,7 @@ impl GameState {
             // "That creature and this creature": each member found as it would
             // be alone, and every object they find acted on in one instruction
             // (CR 608.2f).
-            EffectRecipient::Group(members) => {
+            EffectRecipient::AllOf(members) => {
                 let mut found: Vec<ObjectOrPlayerId> = Vec::new();
                 for member in members {
                     for target in self.resolve_group_member(member, ctx)? {
@@ -725,11 +725,11 @@ impl GameState {
                 // card-authoring error, loud rather than silently
                 // targetless. `cards::registry`'s own test refuses one at
                 // registration, so this is the belt to that's braces.
-                None if matches!(recipient, EffectRecipient::SameInstanceAs(_)) => Err(format!(
+                None if matches!(recipient, EffectRecipient::SameTargetInstanceAs(_)) => Err(format!(
                     "{:?} on {:?} names an instance of \"target\" the effect never declared (CR 115.3)",
                     recipient, ctx.source
                 )),
-                // Implicit, Controller, the other filtered sweeps, Host —
+                // NoneNamed, Controller, the other filtered sweeps, Host —
                 // none names an object.
                 None => each(Vec::new()),
             },
@@ -756,9 +756,9 @@ impl GameState {
     fn pick_objects(
         &mut self,
         asked_as: &EffectRecipient,
-        filter: &SelectionFilter,
+        filter: &ObjectOrPlayerFilter,
         count: &TargetCount,
-        total: Option<&PickTotal>,
+        total: Option<&ChoiceTotalBound>,
         chooser: Option<PlayerId>,
         ctx: &ResolutionContext,
         dp: &dyn DecisionProvider,
@@ -766,7 +766,7 @@ impl GameState {
         // "Choose a player" is a choose step's own kind (`ChoosePlayer`), and
         // "another" reads the targets an announcement chose before it, which
         // a choice has none of.
-        if matches!(filter, SelectionFilter::Player(_) | SelectionFilter::Any | SelectionFilter::Another(_)) {
+        if matches!(filter, ObjectOrPlayerFilter::Player(_) | ObjectOrPlayerFilter::Any | ObjectOrPlayerFilter::Another(_)) {
             return Err(format!("{asked_as:?} on {:?} is not built: a choice here names objects", ctx.source));
         }
         let candidates = crate::oracle::legality::enumerate_legal_selections_excluding(
@@ -786,7 +786,7 @@ impl GameState {
                 }
                 (Some(player), Some(total)) => {
                     let total_bound = self.total_limit_as_read(total, ctx)?;
-                    let object_contributions_to_total = self.each_candidates_number(&candidates, total.of);
+                    let object_contributions_to_total = self.each_candidates_number(&candidates, total.value);
                     let bounds = (bounds.fewest.min(most), most);
                     // Open: a secret choice of objects errs before it asks.
                     let (is_secret_choice, choosing_for_player) = (false, player);
@@ -799,7 +799,7 @@ impl GameState {
                         ctx.source,
                         is_secret_choice,
                         choosing_for_player,
-                        total.of,
+                        total.value,
                         total_bound,
                         &object_contributions_to_total,
                         bounds,
@@ -840,7 +840,7 @@ impl GameState {
     /// What `total` says a pick must add up to, with its amount read as the
     /// step runs (CR 608.2h). "Less than 5" is 4 or less, a total being a
     /// whole number.
-    fn total_limit_as_read(&self, total: &PickTotal, ctx: &ResolutionContext) -> Result<TotalBound, String> {
+    fn total_limit_as_read(&self, total: &ChoiceTotalBound, ctx: &ResolutionContext) -> Result<TotalBound, String> {
         let amount = i64::try_from(self.evaluate_amount(total.is.amount(), ctx, None)?).unwrap_or(i64::MAX);
         match &total.is {
             ValueIs::AtMost(_) => Ok(TotalBound::AtMost(amount)),
@@ -869,10 +869,10 @@ impl GameState {
             .collect()
     }
 
-    /// [`Primitive::ChooseValue`]: make the choice `how` describes, and keep
+    /// [`EffectPrimitive::Choose`]: make the choice `choosers` describes, and keep
     /// it for the steps after this one (`state::kept_choices`).
     ///
-    /// **One answer** is asked of the player `how` names, or drawn at
+    /// **One answer** is asked of the player `choosers` names, or drawn at
     /// random. With no one to ask, nothing left to choose, or a choice it
     /// reads never made, the choice is never made, and the step keeps that:
     /// a step that reads it does not happen (CR 608.2b). Objects with none
@@ -881,7 +881,7 @@ impl GameState {
     /// **Players in turn order** are asked one after another: each player of
     /// the group still in the game, from the player it starts with (CR 101.4,
     /// 608.2e, 701.38a):
-    /// each player for themselves, or the one player `how` names once for
+    /// each player for themselves, or the one player `choosers` names once for
     /// each ("for each player, choose friend or foe"), or an answer drawn at
     /// random for each ("each player chooses one of their piles at random"),
     /// each answer kept for the player reached. The choice is opened with no answers before the
@@ -898,7 +898,7 @@ impl GameState {
     fn choose_and_keep(
         &mut self,
         value: &ValueChoice,
-        how: &ChosenHow,
+        choosers: &Choosers,
         excludes_previous_choices: bool,
         is_secret_choice: bool,
         ctx: &ResolutionContext,
@@ -919,18 +919,18 @@ impl GameState {
             return Err(format!("{:?} chooses objects secretly, which is not built: their question cannot say it is secret", ctx.source));
         }
 
-        // The one player `how` names, found once: the step's one chooser, or
+        // The one player `choosers` names, found once: the step's one chooser, or
         // the one who answers for each player asked in turn order. With nobody
         // to name, the choice is never made.
-        let named_chooser = match &how.answered_by {
+        let named_chooser = match &choosers.answered_by {
             AnsweredBy::AtRandom | AnsweredBy::EachPlayerForThemselves => None,
             AnsweredBy::Player(named) => match self.chooser_named_by(named, walk, ctx)? {
                 Some(player) => Some(player),
                 None => return self.keep_choice(kind, None, excludes_previous_choices, ctx),
             },
         };
-        let Some(in_turn_order) = &how.in_turn_order else {
-            if how.answered_by == AnsweredBy::EachPlayerForThemselves {
+        let Some(in_turn_order) = &choosers.in_turn_order else {
+            if choosers.answered_by == AnsweredBy::EachPlayerForThemselves {
                 return Err(format!("{:?} has each player choose for themselves, and names no players to ask", ctx.source));
             }
             let answering = match named_chooser {
@@ -941,7 +941,7 @@ impl GameState {
             let answers = chosen.map(|chosen| vec![ChoiceAnswer { choosing_for_player: named_chooser, value: chosen }]);
             return self.keep_choice(kind, answers, excludes_previous_choices, ctx);
         };
-        if in_turn_order.is_a_vote && how.answered_by == AnsweredBy::AtRandom {
+        if in_turn_order.is_a_vote && choosers.answered_by == AnsweredBy::AtRandom {
             return Err(format!("{:?} draws votes at random, and a vote is each voter's own (CR 701.38a)", ctx.source));
         }
         if named_chooser.is_some() && kind == ChoiceKind::Objects {
@@ -954,7 +954,7 @@ impl GameState {
         let players = self.players_in_turn_order_from(&in_turn_order.players, start, ctx)?;
         self.keep_choice(kind, Some(Vec::new()), excludes_previous_choices, ctx)?;
         for player in players {
-            let answering = match how.answered_by {
+            let answering = match choosers.answered_by {
                 AnsweredBy::AtRandom => AnsweringHow::AtRandom { choosing_for_player: Some(player) },
                 _ => AnsweringHow::Asked { chooser: named_chooser.unwrap_or(player), is_secret_choice, choosing_for_player: player },
             };
@@ -998,7 +998,7 @@ impl GameState {
 
     /// The players of `group`, from `start` in turn order (CR 701.38a), as
     /// [`Self::players_in`] reads them.
-    fn players_in_turn_order_from(&self, group: &PlayerGroup, start: PlayerId, ctx: &ResolutionContext) -> Result<Vec<PlayerId>, String> {
+    fn players_in_turn_order_from(&self, group: &Players, start: PlayerId, ctx: &ResolutionContext) -> Result<Vec<PlayerId>, String> {
         let mut players = self.players_in(group, ctx)?;
         players.sort_by_key(|&player| self.turn_order_index_from(start, player));
         Ok(players)
@@ -1144,7 +1144,7 @@ impl GameState {
     /// 400.7). None is a target (CR 115.10a), so hexproof keeps none out.
     /// Only the resolving spell or ability itself is left out, never the
     /// permanent whose ability it is.
-    fn objects_to_choose_among(&self, filter: &SelectionFilter, ctx: &ResolutionContext) -> Vec<ObjectRef> {
+    fn objects_to_choose_among(&self, filter: &ObjectOrPlayerFilter, ctx: &ResolutionContext) -> Vec<ObjectRef> {
         let identity = self.filter_identity_for(ctx);
         crate::oracle::legality::enumerate_legal_selections_excluding(self, filter, Some(ctx.source), ctx.controller, identity)
             .into_iter()
@@ -1247,7 +1247,7 @@ impl GameState {
                 walk.instance_cursor += 1;
                 players_among(ctx.targets.instance(ix))
             }
-            EffectRecipient::SameInstanceAs(ix) => players_among(ctx.targets.instance(*ix)),
+            EffectRecipient::SameTargetInstanceAs(ix) => players_among(ctx.targets.instance(*ix)),
             other => self
                 .players_named_by(other, ctx)?
                 .ok_or_else(|| format!("{other:?} names no player to make {:?}'s choice", ctx.source))?,
@@ -1461,14 +1461,14 @@ impl GameState {
             // "Creatures target player controls": that player, as it applies.
             ObjectFilter::ByController(PlayerRef::NamedBy(named)) => ObjectFilter::ByController(PlayerRef::Player(self.player_named_by(named, ctx)?)),
             ObjectFilter::ByOwner(PlayerRef::NamedBy(named)) => ObjectFilter::ByOwner(PlayerRef::Player(self.player_named_by(named, ctx)?)),
-            ObjectFilter::WithValue { of, is } => {
+            ObjectFilter::WithValue { value, is } => {
                 if let AmountExpr::TheChosen(kind) = is.amount()
                     && self.answers_for(*kind, AnswerScope::LatestChoice, ctx).is_none()
                 {
                     return Ok(None);
                 }
                 let amount = self.evaluate_amount(is.amount(), ctx, None)?;
-                ObjectFilter::WithValue { of: *of, is: Box::new(is.with_amount(AmountExpr::Fixed(amount))) }
+                ObjectFilter::WithValue { value: *value, is: Box::new(is.with_amount(AmountExpr::Fixed(amount))) }
             }
             ObjectFilter::And(a, b) => match (read(a)?, read(b)?) {
                 (Some(a), Some(b)) => ObjectFilter::And(a, b),
@@ -1490,14 +1490,14 @@ impl GameState {
     /// permanents' filter, read now for the player the answer is for.
     fn selection_as_read_now_choosing_for<'f>(
         &self,
-        filter: &'f SelectionFilter,
+        filter: &'f ObjectOrPlayerFilter,
         ctx: &ResolutionContext,
         choosing_for_player: Option<PlayerId>,
-    ) -> Result<Option<Cow<'f, SelectionFilter>>, String> {
-        let SelectionFilter::Permanent(among) = filter else { return Ok(Some(Cow::Borrowed(filter))) };
+    ) -> Result<Option<Cow<'f, ObjectOrPlayerFilter>>, String> {
+        let ObjectOrPlayerFilter::Permanent(among) = filter else { return Ok(Some(Cow::Borrowed(filter))) };
         Ok(self.filter_as_read_now_choosing_for(among, ctx, choosing_for_player)?.map(|read| match read {
             Cow::Borrowed(_) => Cow::Borrowed(filter),
-            Cow::Owned(read) => Cow::Owned(SelectionFilter::Permanent(read)),
+            Cow::Owned(read) => Cow::Owned(ObjectOrPlayerFilter::Permanent(read)),
         }))
     }
 
@@ -1509,7 +1509,7 @@ impl GameState {
     /// A verb no text divides is refused rather than given the whole amount.
     fn resolve_divided(
         &mut self,
-        primitive: &Primitive,
+        primitive: &EffectPrimitive,
         clause: &EffectRecipient,
         shares: &[(ObjectOrPlayerId, u64)],
         ctx: &ResolutionContext,
@@ -1521,20 +1521,20 @@ impl GameState {
         }
         let targets: Vec<ObjectOrPlayerId> = shares.iter().map(|&(target, _)| target).collect();
         match primitive {
-            Primitive::DealDamage { unpreventable, .. } => {
+            EffectPrimitive::DealDamage { unpreventable, .. } => {
                 walk.note_acted_on(&targets);
                 self.deal_resolution_damage(shares.iter().copied(), *unpreventable, ctx, dp)
             }
             // One batch, as `AddCounters` undivided is (CR 608.2f).
-            Primitive::AddCounters { counter, by, .. } => {
+            EffectPrimitive::AddCounters { kind, put_by, .. } => {
                 walk.note_acted_on(&targets);
-                let by = PlayerRef::Player(self.player_the_instruction_names(by, &targets, ctx, dp)?);
+                let put_by = PlayerRef::Player(self.player_the_instruction_names(put_by, &targets, ctx, dp)?);
                 let mut batch = Vec::new();
                 for &(target, share) in shares {
                     let ObjectOrPlayerId::Object(id) = target else {
                         return Err(format!("{:?} divides counters onto a player, and `AddCounters` puts them on permanents", ctx.source));
                     };
-                    let put = Primitive::AddCounters { counter: *counter, amount: AmountExpr::Fixed(share), by: by.clone() };
+                    let put = EffectPrimitive::AddCounters { kind: *kind, amount: AmountExpr::Fixed(share), put_by: put_by.clone() };
                     batch.extend(self.event_for(&put, id, &targets, ctx)?);
                 }
                 self.execute_actions(batch, &ActionContext::resolving(dp, ctx))?;
@@ -1542,9 +1542,9 @@ impl GameState {
             }
             // Each target a shield of its own share (CR 615.7 states a shield
             // on one permanent or player, and no count shared across them).
-            Primitive::CreateReplacement(def, duration, pattern_fill) if matches!(def.uses, Uses::NextDamage(_)) => {
+            EffectPrimitive::CreateReplacement(def, duration, pattern_fill) if matches!(def.uses, Uses::NextDamage(_)) => {
                 for &(target, share) in shares {
-                    let shield = Primitive::CreateReplacement(Box::new((**def).clone().next_damage(share)), *duration, *pattern_fill);
+                    let shield = EffectPrimitive::CreateReplacement(Box::new((**def).clone().next_damage(share)), *duration, *pattern_fill);
                     self.resolve_primitive(&shield, clause, &[target], ctx, dp, walk)?;
                 }
                 Ok(())
@@ -1592,11 +1592,11 @@ impl GameState {
     /// instance of "target" (CR 115.3), already filtered by CR 608.2b and not
     /// the spell's whole list, or the objects and players a sweep, a choice or
     /// a bound fact names. `recipient` is the clause it was found with, which
-    /// for an `EffectRecipient::SameInstanceAs` atom is the *declaring* atom's
+    /// for an `EffectRecipient::SameTargetInstanceAs` atom is the *declaring* atom's
     /// clause, so the two atoms of Ensoul Artifact behave identically.
     fn resolve_primitive(
         &mut self,
-        primitive: &Primitive,
+        primitive: &EffectPrimitive,
         recipient: &EffectRecipient,
         targets: &[ObjectOrPlayerId],
         ctx: &ResolutionContext,
@@ -1610,22 +1610,22 @@ impl GameState {
         match primitive {
             // === One-shot primitives ===
 
-            Primitive::DealDamage { amount: amount_expr, unpreventable } => {
-                let amount = self.evaluate_amount(amount_expr, ctx, None)?;
+            EffectPrimitive::DealDamage { amount, unpreventable } => {
+                let amount = self.evaluate_amount(amount, ctx, None)?;
                 let targets: Vec<ObjectOrPlayerId> = match recipient {
                     // CR 120.1 — damage is dealt to permanents and players, so
                     // a zone-reaching recipient has nothing to be dealt to.
                     EffectRecipient::FilteredObjectsIn(..) => {
                         return Err(format!(
-                            "a `Primitive::DealDamage` on {:?} has a zone-reaching recipient (CR 120.1)",
+                            "an `EffectPrimitive::DealDamage` on {:?} has a zone-reaching recipient (CR 120.1)",
                             ctx.source
                         ));
                     }
                     // "Deals 2 damage to you": Char, a painland.
                     EffectRecipient::Controller => vec![ObjectOrPlayerId::Player(ctx.controller)],
-                    EffectRecipient::Implicit => {
+                    EffectRecipient::NoneNamed => {
                         return Err(format!(
-                            "a `Primitive::DealDamage` on {:?} names no recipient; damage is dealt to \
+                            "an `EffectPrimitive::DealDamage` on {:?} names no recipient; damage is dealt to \
                              a permanent or a player (CR 120.1), and \"you\" is `Controller`",
                             ctx.source
                         ));
@@ -1634,9 +1634,9 @@ impl GameState {
                     // left, "enchanted creature" is what it last enchanted
                     // (CR 608.2h), which the live attachment no longer says.
                     EffectRecipient::Host => {
-                        return Err(format!("a `Host` recipient on a `Primitive::DealDamage` on {:?} is not built", ctx.source));
+                        return Err(format!("a `Host` recipient on an `EffectPrimitive::DealDamage` on {:?} is not built", ctx.source));
                     }
-                    EffectRecipient::SameInstanceAs(_) => return Err(back_reference(recipient, ctx)),
+                    EffectRecipient::SameTargetInstanceAs(_) => return Err(back_reference(recipient, ctx)),
                     // Each of these was found before the primitive, into
                     // `targets`.
                     EffectRecipient::ThisObject
@@ -1644,13 +1644,13 @@ impl GameState {
                     | EffectRecipient::Choose(..)
                     | EffectRecipient::TheChosen(_)
                     | EffectRecipient::ChosenThisWay(_)
-                    | EffectRecipient::Triggering(_)
-                    | EffectRecipient::TriggeringPlayer
-                    | EffectRecipient::Referred
+                    | EffectRecipient::TriggerEventObject(_)
+                    | EffectRecipient::TriggerEventPlayer
+                    | EffectRecipient::Referenced
                     | EffectRecipient::AttackedBy(_)
                     | EffectRecipient::DefendingPlayer(_)
                     | EffectRecipient::EachOf(_)
-                    | EffectRecipient::Group(_)
+                    | EffectRecipient::AllOf(_)
                     | EffectRecipient::FilteredPermanents(_)
                     | EffectRecipient::ChosenBy(_) => targets.to_vec(),
                 };
@@ -1660,8 +1660,8 @@ impl GameState {
                 self.deal_resolution_damage(targets.into_iter().map(|target| (target, amount)), *unpreventable, ctx, dp)
             }
 
-            Primitive::DrawCards(amount_expr) => {
-                let count = self.evaluate_amount(amount_expr, ctx, None)?;
+            EffectPrimitive::DrawCards(amount) => {
+                let count = self.evaluate_amount(amount, ctx, None)?;
                 // **One instruction per player, whatever `count` is** (CR 121.2a;
                 // Alms Collector's ruling counts the word "draw"), its performer
                 // doing the draws. Players draw in `players_in`'s APNAP order (CR 121.2c).
@@ -1679,8 +1679,8 @@ impl GameState {
             // move, so a "one or more cards" trigger fires once (CR 603.2c) and each
             // card is its own event for Leyline of the Void (CR 614.5). A short
             // library mills what it has (CR 701.17b), every card taken before any moves.
-            Primitive::Mill(amount_expr) => {
-                let count = self.evaluate_amount(amount_expr, ctx, None)? as usize;
+            EffectPrimitive::Mill(amount) => {
+                let count = self.evaluate_amount(amount, ctx, None)? as usize;
                 let Some(player_id) = self.player_acted_on(recipient, targets, ctx) else {
                     return Ok(());
                 };
@@ -1705,8 +1705,8 @@ impl GameState {
             // not a draw. It is built like `Mill`, with the hand for the
             // graveyard: one batch, the cards taken before any moves, so a short
             // library gives as many as there are and an empty one gives nothing.
-            Primitive::PutTopCardsIntoHand(amount_expr) => {
-                let count = self.evaluate_amount(amount_expr, ctx, None)? as usize;
+            EffectPrimitive::PutTopCardsIntoHand(amount) => {
+                let count = self.evaluate_amount(amount, ctx, None)? as usize;
                 let Some(player_id) = self.player_acted_on(recipient, targets, ctx) else {
                     return Ok(());
                 };
@@ -1731,8 +1731,8 @@ impl GameState {
             // together, so "one or more cards" fires once for a Mind Rot, and each
             // card is a CR 616.1 decision of its own (Library of Leng's ruling). CR
             // 701.9b's chooser: `Affected` asks the player, `AtRandom` reads `rng`.
-            Primitive::Discard(amount_expr, chooser) => {
-                let count = self.evaluate_amount(amount_expr, ctx, None)? as usize;
+            EffectPrimitive::Discard(amount, chooser) => {
+                let count = self.evaluate_amount(amount, ctx, None)? as usize;
                 let Some(player_id) = self.player_acted_on(recipient, targets, ctx) else {
                     return Ok(());
                 };
@@ -1762,8 +1762,8 @@ impl GameState {
             }
 
             // CR 701.22 — the instruction, and the performer does the rest.
-            Primitive::Scry(amount_expr) => {
-                let n = self.evaluate_amount(amount_expr, ctx, None)?;
+            EffectPrimitive::Scry(amount) => {
+                let n = self.evaluate_amount(amount, ctx, None)?;
                 let Some(player_id) = self.player_acted_on(recipient, targets, ctx) else {
                     return Ok(());
                 };
@@ -1771,8 +1771,8 @@ impl GameState {
                 Ok(())
             }
 
-            Primitive::GainLife(amount_expr) => {
-                let amount = self.evaluate_amount(amount_expr, ctx, None)?;
+            EffectPrimitive::GainLife(amount) => {
+                let amount = self.evaluate_amount(amount, ctx, None)?;
                 let Some(player_id) = self.player_acted_on(recipient, targets, ctx) else {
                     return Ok(());
                 };
@@ -1786,8 +1786,8 @@ impl GameState {
 
             // "Each opponent loses 1 life" is one event, a member each, in the
             // APNAP order `players_in` gave them.
-            Primitive::LoseLife(amount_expr) => {
-                let amount = self.evaluate_amount(amount_expr, ctx, None)?;
+            EffectPrimitive::LoseLife(amount) => {
+                let amount = self.evaluate_amount(amount, ctx, None)?;
                 let players = self.each_player_acted_on(recipient, targets, ctx);
                 let batch = players
                     .into_iter()
@@ -1802,8 +1802,8 @@ impl GameState {
             // "-4 becomes 20 is a 24-life gain" is what a Rhox Faithmender doubles and
             // a Skullcrack refuses. Equal totals propose nothing; a 0 gain is a
             // non-event (CR 119.10) and a 0 loss a no-op.
-            Primitive::SetLifeTotal(amount_expr) => {
-                let target = self.evaluate_amount(amount_expr, ctx, None)? as i64;
+            EffectPrimitive::SetLifeTotal(amount) => {
+                let target = self.evaluate_amount(amount, ctx, None)? as i64;
                 let Some(player) = self.player_acted_on(recipient, targets, ctx) else {
                     return Ok(());
                 };
@@ -1828,7 +1828,7 @@ impl GameState {
             // "you can't lose" refuses one and "if you would lose" replaces
             // one, exactly as for a state-based loss; a player who has
             // already left is gated here, as the SBA check gates them.
-            Primitive::LoseGame => {
+            EffectPrimitive::LoseGame => {
                 let Some(player) = self.player_acted_on(recipient, targets, ctx) else {
                     return Ok(());
                 };
@@ -1840,7 +1840,7 @@ impl GameState {
                 }
                 Ok(())
             }
-            Primitive::WinGame => {
+            EffectPrimitive::WinGame => {
                 let Some(player) = self.player_acted_on(recipient, targets, ctx) else {
                     return Ok(());
                 };
@@ -1855,10 +1855,10 @@ impl GameState {
             // "exile this creature" on a rider (Exquisite Archangel) and "Exile
             // Stunning Reversal" as a spell's last instruction, which CR 608.2m lets
             // finish resolving from exile. One batch, for `Destroy`'s reason (CR 608.2f).
-            Primitive::Exile => {
-                if let EffectRecipient::Implicit = recipient {
+            EffectPrimitive::Exile => {
+                if let EffectRecipient::NoneNamed = recipient {
                     return Err(format!(
-                        "a `Primitive::Exile` on {:?} names nothing to exile; use `ThisObject` or a target",
+                        "an `EffectPrimitive::Exile` on {:?} names nothing to exile; use `ThisObject` or a target",
                         ctx.source
                     ));
                 }
@@ -1870,7 +1870,7 @@ impl GameState {
             // CR 610.3 — the exile, unless its event has already happened
             // since the spell was cast or the ability triggered (610.3a, b).
             // Then the return it waits to make, of what it exiled.
-            Primitive::ExileUntil { until, refers_to, under } => {
+            EffectPrimitive::ExileUntil { until, refers_to, under } => {
                 let referred: Vec<ObjectRef> = match refers_to {
                     None => Vec::new(),
                     Some(_) => {
@@ -1895,7 +1895,7 @@ impl GameState {
                     return Ok(());
                 }
                 let mark = self.events.next_seq();
-                let batch = self.events_for(&Primitive::Exile, targets, ctx)?;
+                let batch = self.events_for(&EffectPrimitive::Exile, targets, ctx)?;
                 if batch.is_empty() {
                     return Ok(());
                 }
@@ -1909,7 +1909,7 @@ impl GameState {
             // `GameAction::BeginTurn` proposal when the drainer reaches it, which is
             // what a skip replaces (CR 614.10a). Pushed, because "the most recently
             // created turn will be taken first".
-            Primitive::ExtraTurn => {
+            EffectPrimitive::TakeExtraTurn => {
                 let Some(player) = self.player_acted_on(recipient, targets, ctx) else {
                     return Ok(());
                 };
@@ -1922,7 +1922,7 @@ impl GameState {
             // object whose replacement a rider is (603.7f) — never an ability's stack
             // object, which CR 608.2n removes. X is CR 107.3n's. A reflexive one
             // (CR 603.12) asks about "that action", the walk's last.
-            Primitive::CreateDelayedTrigger(template) => {
+            EffectPrimitive::CreateDelayedTrigger(template) => {
                 let resolving = self.resolving_for(ctx);
                 let resolution =
                     resolving.map(|_| CreatingResolution { stamp: ctx.stamp(), that_action: walk.last_action });
@@ -1976,7 +1976,7 @@ impl GameState {
             // resolution outside a phase splices nothing: the cursor is `None` only
             // between a turn beginning and its first phase, when nothing can be
             // resolving, and a `Vec` insert past its end would panic.
-            Primitive::ExtraPhases { phases, after } => {
+            EffectPrimitive::AddPhases { phases, after } => {
                 let Some(cursor) = self.turn_plan.cursor else {
                     return Ok(());
                 };
@@ -1996,12 +1996,12 @@ impl GameState {
             // is `false` by CR 106.12's definition and CR 605.5b ("a spell can
             // never be a mana ability"), which is why Mana Reflection leaves
             // it at three: its first ruling, and the definition says it first.
-            Primitive::ProduceMana(output) => {
+            EffectPrimitive::ProduceMana(output) => {
                 let producer = crate::engine::mana::ManaProducer { id: ctx.effect_source(), tapped_for_mana: false, lki: None };
                 self.produce_mana(output, ctx.controller, producer, ctx, &actx)
             }
 
-            Primitive::CounterSpell => {
+            EffectPrimitive::CounterSpell => {
                 for target in targets {
                     if let ObjectOrPlayerId::Object(id) = target {
                         self.counter_spell(*id, ctx, &actx)?;
@@ -2010,7 +2010,7 @@ impl GameState {
                 Ok(())
             }
 
-            Primitive::CounterAbility => {
+            EffectPrimitive::CounterAbility => {
                 for target in targets {
                     if let ObjectOrPlayerId::Object(id) = target {
                         self.counter_ability(*id, ctx, &actx)?;
@@ -2020,7 +2020,7 @@ impl GameState {
             }
 
             // CR 701.6a — "counter that spell or ability", by what it is.
-            Primitive::Counter => {
+            EffectPrimitive::CounterSpellOrAbility => {
                 for target in targets {
                     if let ObjectOrPlayerId::Object(id) = target {
                         if self.is_spell_on_stack(*id) {
@@ -2037,13 +2037,13 @@ impl GameState {
             // the steps after it. Nothing chosen (no one to choose, no player
             // to name) keeps nothing, and a step that reads it does not
             // happen.
-            Primitive::ChooseValue { value, how, excludes_previous_choices, is_secret_choice } => {
-                self.choose_and_keep(value, how, *excludes_previous_choices, *is_secret_choice, ctx, dp, walk)
+            EffectPrimitive::Choose { value, choosers, excludes_previous_choices, is_secret_choice } => {
+                self.choose_and_keep(value, choosers, *excludes_previous_choices, *is_secret_choice, ctx, dp, walk)
             }
             // "Then those numbers are revealed": one record, which every
             // player sees. A kind nothing chose was passed over before this
             // step acts (CR 608.2b), so there is something to reveal.
-            Primitive::RevealChoices(kind) => {
+            EffectPrimitive::RevealChoices(kind) => {
                 let answers = self.answers_for(*kind, AnswerScope::AllChoices, ctx).unwrap_or_default().into_iter().cloned().collect();
                 self.emit_event(GameEvent::ChoicesRevealed { answers }, ctx.cause())
             }
@@ -2051,7 +2051,7 @@ impl GameState {
             // CR 118.12's payment is the whole of an `Effect::Optional`, whose
             // arm offers it to its chooser. A mandatory one answers "started
             // to pay" whatever the payment then does, and is not built.
-            Primitive::Pay { .. } => Err(format!(
+            EffectPrimitive::Pay { .. } => Err(format!(
                 "a payment on {:?} is not the whole of an `Effect::Optional`: \"[a player] may pay\" and \"unless [a player] pays\" are, \
                  their chooser paying (CR 118.12a)",
                 ctx.source
@@ -2059,7 +2059,7 @@ impl GameState {
 
             // === Destroy and untap ===
 
-            Primitive::Destroy { .. } => {
+            EffectPrimitive::Destroy { .. } => {
                 // CR 701.8a. **One batch** (CR 608.2f): a wipe's deaths are one event,
                 // which CR 615.7's allocation and CR 603.2c's "one or more" read.
                 // Indestructible is a "can't" (CR 702.12b, 614.17) that `is_prohibited`
@@ -2070,11 +2070,11 @@ impl GameState {
                 Ok(())
             }
 
-            Primitive::Attach => {
+            EffectPrimitive::Attach => {
                 // "Attach this permanent to target ..." (CR 702.6a). The
                 // attachment is the ability's source; a spell has none to attach.
                 if ctx.ability_source.is_none() {
-                    return Err("Primitive::Attach resolved from a spell: only an ability has a permanent to attach".to_string());
+                    return Err("EffectPrimitive::Attach resolved from a spell: only an ability has a permanent to attach".to_string());
                 }
                 // CR 608.2b partial resolution: the performer is loud, so the caller
                 // checks. The Equipment may have left after activation (CR 301.5b: nothing
@@ -2099,13 +2099,13 @@ impl GameState {
                 Ok(())
             }
 
-            Primitive::Untap => {
+            EffectPrimitive::Untap => {
                 // CR 701.26b, in the order found (a sweep's in id order): stun
                 // counters (CR 122.1d) make two effects want one untap, so the members
                 // reach a CR 616.1 prompt. CR 608.2b: a spell whose targets are not *all*
                 // illegal still resolves and does as much as it can, so a target that
                 // has left is skipped. The performer is loud, which makes checking here
-                // the caller's job — the shape `Primitive::Destroy` above has.
+                // the caller's job — the shape `EffectPrimitive::Destroy` above has.
                 let ids = self.permanents_among(targets);
                 if ids.is_empty() {
                     return Ok(());
@@ -2122,7 +2122,7 @@ impl GameState {
 
             // === Continuous effect primitives ===
 
-            Primitive::ModifyPowerToughness(power_expr, toughness_expr, duration) => {
+            EffectPrimitive::ModifyPowerToughness(power_expr, toughness_expr, duration) => {
                 let power = self.evaluate_amount(power_expr, ctx, None)? as i32;
                 let toughness = self.evaluate_amount(toughness_expr, ctx, None)? as i32;
                 // CR 608.2h — a resolving spell locks its value in as it
@@ -2139,7 +2139,7 @@ impl GameState {
                 Ok(())
             }
 
-            Primitive::SetPowerToughness(power_expr, toughness_expr, duration) => {
+            EffectPrimitive::SetPowerToughness(power_expr, toughness_expr, duration) => {
                 let power = self.evaluate_amount(power_expr, ctx, None)? as i32;
                 let toughness = self.evaluate_amount(toughness_expr, ctx, None)? as i32;
                 self.add_resolution_effect(
@@ -2154,11 +2154,11 @@ impl GameState {
             }
 
             // === Copy effects (CR 707, layer 1a) ===
-            Primitive::Copy { roles, except, duration } => {
+            EffectPrimitive::Copy { roles, except, duration } => {
                 self.apply_copy(roles, except, *duration, targets, ctx, dp)
             }
 
-            Primitive::SwitchPowerToughness(duration) => {
+            EffectPrimitive::SwitchPowerToughness(duration) => {
                 self.add_resolution_effect(
                     ctx,
                     &actx,
@@ -2172,7 +2172,7 @@ impl GameState {
 
             // === Layer 5: color-changing effects ===
 
-            Primitive::ChangeColor(color_change, duration) => {
+            EffectPrimitive::ChangeColor(color_change, duration) => {
                 use crate::types::effects::ColorChange;
                 let modification = match color_change {
                     ColorChange::Add(c) => EffectModification::AddColor(*c),
@@ -2192,7 +2192,7 @@ impl GameState {
 
             // === Layer 4: type-changing effects ===
 
-            Primitive::ChangeType(type_change, duration) => {
+            EffectPrimitive::ChangeType(type_change, duration) => {
                 let affected = self.permanents_among(targets);
                 if affected.is_empty() || self.never_starts(*duration, ctx) {
                     return Ok(());
@@ -2214,31 +2214,31 @@ impl GameState {
             // The resolution half: "target creature gains/loses ..." spells, whose
             // affected set is fixed as the effect begins (CR 611.2c).
 
-            Primitive::GrantKeywordFlag(keyword, duration) => {
+            EffectPrimitive::GrantFlagKeyword(keyword, duration) => {
                 self.add_resolution_effect(
                     ctx,
                     &actx,
                     Layer::Layer6Ability,
                     *duration,
                     self.permanents_among(targets),
-                    EffectModification::GrantKeywordFlag(*keyword),
+                    EffectModification::GrantFlagKeyword(*keyword),
                 )?;
                 Ok(())
             }
 
-            Primitive::RemoveKeywordFlag(keyword, duration) => {
+            EffectPrimitive::LoseFlagKeyword(keyword, duration) => {
                 self.add_resolution_effect(
                     ctx,
                     &actx,
                     Layer::Layer6Ability,
                     *duration,
                     self.permanents_among(targets),
-                    EffectModification::RemoveKeywordFlag(*keyword),
+                    EffectModification::LoseFlagKeyword(*keyword),
                 )?;
                 Ok(())
             }
 
-            Primitive::LoseAbility(ability_id, duration) => {
+            EffectPrimitive::LoseAbility(ability_id, duration) => {
                 self.add_resolution_effect(
                     ctx,
                     &actx,
@@ -2250,7 +2250,7 @@ impl GameState {
                 Ok(())
             }
 
-            Primitive::LoseAllAbilities(duration) => {
+            EffectPrimitive::LoseAllAbilities(duration) => {
                 self.add_resolution_effect(
                     ctx,
                     &actx,
@@ -2262,7 +2262,7 @@ impl GameState {
                 Ok(())
             }
 
-            Primitive::GrantAbility(def, duration) => {
+            EffectPrimitive::GrantAbility(def, duration) => {
                 let grantees = self.permanents_among(targets);
                 let granted = self.add_resolution_effect(
                     ctx,
@@ -2291,8 +2291,8 @@ impl GameState {
             // "one or more tokens"; `create_tokens` makes its entries one batch. The
             // def repeated `count` times lets a doubler repeat each def in place
             // (`replacement-architecture.md` §3.1).
-            Primitive::CreateToken(token_def, amount_expr) => {
-                let count = self.evaluate_amount(amount_expr, ctx, None)?;
+            EffectPrimitive::CreateTokens(definition, amount) => {
+                let count = self.evaluate_amount(amount, ctx, None)?;
                 let Some(controller) = self.player_acted_on(recipient, targets, ctx) else {
                     return Ok(());
                 };
@@ -2303,8 +2303,8 @@ impl GameState {
                 if self.left_a_multiplayer_game(controller) {
                     return Ok(());
                 }
-                let defs = vec![token_def.clone(); count as usize];
-                let attacking = token_def.enters_attacking.as_ref().map(|word| self.enters_attacking_candidates(word, ctx)).transpose()?;
+                let defs = vec![definition.clone(); count as usize];
+                let attacking = definition.enters_attacking.as_ref().map(|word| self.enters_attacking_candidates(word, ctx)).transpose()?;
                 self.execute_action(
                     GameAction::CreateTokens { defs, controller, attacking },
                     &ActionContext::resolving(dp, ctx),
@@ -2316,7 +2316,7 @@ impl GameState {
             // CR 701.19a's shield, built by the engine because the rule names every
             // part: `Uses::Once` "the next time", `UntilEndOfTurn` "this turn",
             // `Prevent` "instead", and the `then` rider its sentence.
-            Primitive::Regenerate => {
+            EffectPrimitive::Regenerate => {
                 let recorded = self.target_refs(targets);
                 for object in self.permanents_among(targets) {
                     let controller = get_effective_controller(self, object)
@@ -2351,9 +2351,9 @@ impl GameState {
             // duration, the resolution supplies targets, controller (CR 611.2c) and
             // turn. The recipient says when the set is fixed: `Target`, `Choose` and
             // `FilteredPermanents` now, one row each (CR 615.11, Samite
-            // Censer-Bearer's ruling); `Implicit` at each event (Safe Passage's).
+            // Censer-Bearer's ruling); `NoneNamed` at each event (Safe Passage's).
             // Per-target shapes author an empty `Fixed`, as `Restrict` does.
-            Primitive::CreateReplacement(def, duration, pattern_fill) => {
+            EffectPrimitive::CreateReplacement(def, duration, pattern_fill) => {
                 if self.never_starts(*duration, ctx) {
                     return Ok(());
                 }
@@ -2393,16 +2393,16 @@ impl GameState {
                     | EffectRecipient::Choose(..)
                     | EffectRecipient::TheChosen(_)
                     | EffectRecipient::ChosenThisWay(_)
-                    | EffectRecipient::Group(_)
+                    | EffectRecipient::AllOf(_)
                     | EffectRecipient::ThisObject
-                    | EffectRecipient::Triggering(_)
-                    | EffectRecipient::TriggeringPlayer
-                    | EffectRecipient::Referred
+                    | EffectRecipient::TriggerEventObject(_)
+                    | EffectRecipient::TriggerEventPlayer
+                    | EffectRecipient::Referenced
                     | EffectRecipient::AttackedBy(_)
                     | EffectRecipient::DefendingPlayer(_) => {
                         debug_assert!(
                             authored_empty,
-                            "a `Primitive::CreateReplacement` on {:?} with a targeting \
+                            "an `EffectPrimitive::CreateReplacement` on {:?} with a targeting \
                              recipient authored a non-empty affected set, which the \
                              resolution then overwrote with its own targets. Write \
                              `AffectedSet::NOTHING`.",
@@ -2422,17 +2422,17 @@ impl GameState {
                             })
                             .collect()
                     }
-                    EffectRecipient::SameInstanceAs(_) => return Err(back_reference(recipient, ctx)),
+                    EffectRecipient::SameTargetInstanceAs(_) => return Err(back_reference(recipient, ctx)),
                     // A row per player (Kitsune Palliator) is `codebase-state.md` item 94's.
                     EffectRecipient::EachOf(_) => {
                         return Err(format!(
-                            "a `Primitive::CreateReplacement` on {:?} names each of several players; item 94",
+                            "an `EffectPrimitive::CreateReplacement` on {:?} names each of several players; item 94",
                             ctx.source
                         ));
                     }
                     // A row on a permanent of a player's choice waits for its card.
                     EffectRecipient::ChosenBy(_) => {
-                        return Err(format!("{:?} on a `Primitive::CreateReplacement` is not built", recipient));
+                        return Err(format!("{:?} on an `EffectPrimitive::CreateReplacement` is not built", recipient));
                     }
                     // CR 615.11 — one row per applicable *permanent*, fixed at resolution and
                     // ordered because the rows are offered to CR 616.1 prompts in registration
@@ -2440,14 +2440,14 @@ impl GameState {
                     // CR 113.6 (`roadmap-v2.md` A5) before it could fire.
                     EffectRecipient::FilteredObjectsIn(..) => {
                         return Err(format!(
-                            "a `Primitive::CreateReplacement` on {:?} has a zone-reaching recipient; see roadmap-v2.md A5",
+                            "an `EffectPrimitive::CreateReplacement` on {:?} has a zone-reaching recipient; see roadmap-v2.md A5",
                             ctx.source
                         ));
                     }
                     EffectRecipient::FilteredPermanents(_) => {
                         debug_assert!(
                             authored_empty,
-                            "a `Primitive::CreateReplacement` on {:?} with a filter \
+                            "an `EffectPrimitive::CreateReplacement` on {:?} with a filter \
                              recipient authored a non-empty affected set; the filter \
                              is what names the permanents, one row each (CR 615.11).",
                             ctx.source
@@ -2457,10 +2457,10 @@ impl GameState {
                     // As authored — a `Filter` and/or a `PlayerSet`, asked at
                     // each event. "You" is `PlayerSet::You`, resolved against
                     // the row's controller; there is no second way to say it.
-                    EffectRecipient::Implicit | EffectRecipient::Controller => {
+                    EffectRecipient::NoneNamed | EffectRecipient::Controller => {
                         if authored_empty {
                             return Err(format!(
-                                "a `Primitive::CreateReplacement` on {:?} names no target, \
+                                "an `EffectPrimitive::CreateReplacement` on {:?} names no target, \
                                  no filter and no player, so its row could never apply. \
                                  Give it a `Target` recipient, a `FilteredPermanents` \
                                  recipient, or an `ObjectSet::Filter`/`PlayerSet` of \
@@ -2472,7 +2472,7 @@ impl GameState {
                     }
                     EffectRecipient::Host => {
                         return Err(format!(
-                            "a `Primitive::CreateReplacement` on {:?} has a `Host` recipient, \
+                            "an `EffectPrimitive::CreateReplacement` on {:?} has a `Host` recipient, \
                              which only a static ability's continuous effect can have.",
                             ctx.source
                         ))
@@ -2500,11 +2500,11 @@ impl GameState {
 
             // One registry row per resolved target, and the **resolution supplies
             // the affected set** — a card file cannot name a target it has not yet
-            // chosen (`Primitive::Regenerate`'s reason). The authored set is therefore
+            // chosen (`EffectPrimitive::Regenerate`'s reason). The authored set is therefore
             // required to be an empty `Fixed`, and the `debug_assert` says so. The
             // `Duration` is the card's, never the engine's: CR 608.2c hands scope to a
             // human reader (`cant-effects-architecture.md` §9 finding 1).
-            Primitive::Restrict(def, duration) => {
+            EffectPrimitive::Restrict(def, duration) => {
                 if self.never_starts(*duration, ctx) {
                     return Ok(());
                 }
@@ -2555,7 +2555,7 @@ impl GameState {
             // (Diabolic Edict): the resolution-time selection whose candidates
             // `cant-effects-architecture.md` §4.9 filters, so Sigarda asks nothing.
             // Not destruction (CR 701.21a), hence its own `ZoneChangeAct`.
-            Primitive::Sacrifice => {
+            EffectPrimitive::Sacrifice => {
                 // A named permanent is the resolution's controller's to
                 // sacrifice, and only while they control it and no "can't"
                 // forbids it; a chosen one was chosen from its chooser's own,
@@ -2581,7 +2581,7 @@ impl GameState {
 
             // === Combat and damage housekeeping ===
 
-            Primitive::Tap | Primitive::BecomeBlocked => {
+            EffectPrimitive::Tap | EffectPrimitive::BecomeBlocked => {
                 // One batch: CR 608.2f processes a spell's actions over several
                 // objects simultaneously.
                 let batch = self.events_for(primitive, targets, ctx)?;
@@ -2596,7 +2596,7 @@ impl GameState {
             // consulted by each (`cant-effects-architecture.md`) and not a
             // replaceable event here → `replacement-architecture.md` §8a. It is
             // announced, as every cause announces it.
-            Primitive::RemoveFromCombat => {
+            EffectPrimitive::RemoveFromCombat => {
                 let objects = self.permanents_among(targets);
                 let removed = self.remove_from_combat(&objects);
                 self.announce_removal_from_combat(removed, ctx.cause())
@@ -2607,7 +2607,7 @@ impl GameState {
             // substituted event. Not by analogy to the CR 514.2 cleanup wipe, a
             // rule's action a card can switch off (`Restriction::RuleDoesNotApply`),
             // where this is an effect's.
-            Primitive::RemoveAllDamage => {
+            EffectPrimitive::RemoveAllDamage => {
                 for object in self.permanents_among(targets) {
                     if let Some(entry) = self.battlefield.get_mut(&object) {
                         entry.damage_marked = 0;
@@ -2628,7 +2628,7 @@ impl GameState {
             // doubler see all of them.
             // "Each creature you control" is the permanents the filter matches
             // as the effect resolves (CR 611.2c's set, fixed then).
-            Primitive::AddCounters { .. } | Primitive::RemoveCounters(..) => {
+            EffectPrimitive::AddCounters { .. } | EffectPrimitive::RemoveCounters(..) => {
                 let objects: Vec<ObjectOrPlayerId> = self
                     .permanents_among(targets)
                     .into_iter()
@@ -2638,9 +2638,9 @@ impl GameState {
                 // it applies (CR 608.2d), and `event_for` reads it per object.
                 let named;
                 let primitive = match primitive {
-                    Primitive::AddCounters { counter, amount, by } if !objects.is_empty() => {
-                        let by = PlayerRef::Player(self.player_the_instruction_names(by, targets, ctx, dp)?);
-                        named = Primitive::AddCounters { counter: *counter, amount: amount.clone(), by };
+                    EffectPrimitive::AddCounters { kind, amount, put_by } if !objects.is_empty() => {
+                        let put_by = PlayerRef::Player(self.player_the_instruction_names(put_by, targets, ctx, dp)?);
+                        named = EffectPrimitive::AddCounters { kind: *kind, amount: amount.clone(), put_by };
                         &named
                     }
                     _ => primitive,
@@ -2653,16 +2653,16 @@ impl GameState {
             // "You get {E}{E}" — the same event with a player as its subject,
             // so Winding Constrictor's "if you would get one or more counters"
             // watches it through the one arm.
-            Primitive::GetCounters { counter, amount, by } => {
+            EffectPrimitive::GetCounters { kind, amount, put_by } => {
                 let n = self.evaluate_amount(amount, ctx, None)? as u32;
                 let Some(player) = self.player_acted_on(recipient, targets, ctx) else {
                     return Ok(());
                 };
-                let by = self.player_the_instruction_names(by, targets, ctx, dp)?;
+                let by = self.player_the_instruction_names(put_by, targets, ctx, dp)?;
                 self.execute_action(
                     GameAction::AddCounters {
                         subject: ObjectOrPlayerId::Player(player),
-                        counter: *counter,
+                        counter: *kind,
                         n,
                         by,
                     },
@@ -2673,7 +2673,7 @@ impl GameState {
 
             // === Layer 2 — control-changing effects (CR 613.1b) ===
 
-            Primitive::GainControl { to, duration } => {
+            EffectPrimitive::GainControl { new_controller, duration } => {
                 // A filter names permanents (Mob Rule); a target may also be a
                 // spell, which has a controller too (CR 108.4).
                 let affected = self.collect_permanent_or_spell_targets(targets);
@@ -2687,8 +2687,8 @@ impl GameState {
                 // locked at resolution. `Owner` is each object's own (CR
                 // 108.3), read per object by the walk (Homeward Path).
                 // Anyone else is settled now.
-                let to = match to {
-                    PlayerRef::You | PlayerRef::Owner => to.clone(),
+                let new_controller = match new_controller {
+                    PlayerRef::You | PlayerRef::Owner => new_controller.clone(),
                     other => PlayerRef::Player(self.player_the_instruction_names(other, targets, ctx, dp)?),
                 };
                 self.add_resolution_effect(
@@ -2697,7 +2697,7 @@ impl GameState {
                     Layer::Layer2Control,
                     *duration,
                     affected,
-                    EffectModification::SetController(to),
+                    EffectModification::SetController(new_controller),
                 )?;
                 Ok(())
             }
@@ -2707,13 +2707,13 @@ impl GameState {
             // already moved it (Darksteel Colossus), read wherever the card went (CR
             // 108.3); a commander sent to the command zone instead still shuffles it
             // (CR 701.24c). No card shuffles per matching object, so filters are refused.
-            Primitive::ShuffleLibrary => {
+            EffectPrimitive::ShuffleLibrary => {
                 let players: Vec<PlayerId> = match recipient {
                     EffectRecipient::Controller => vec![ctx.controller],
                     EffectRecipient::ThisObject => vec![self.source_owner_of(ctx)?],
-                    EffectRecipient::Implicit => {
+                    EffectRecipient::NoneNamed => {
                         return Err(format!(
-                            "a `Primitive::ShuffleLibrary` on {:?} names no library; use `Controller` or `ThisObject`",
+                            "an `EffectPrimitive::ShuffleLibrary` on {:?} names no library; use `Controller` or `ThisObject`",
                             ctx.source
                         ));
                     }
@@ -2721,10 +2721,10 @@ impl GameState {
                     | EffectRecipient::Choose(..)
                     | EffectRecipient::TheChosen(_)
                     | EffectRecipient::ChosenThisWay(_)
-                    | EffectRecipient::Group(_)
-                    | EffectRecipient::Triggering(_)
-                    | EffectRecipient::TriggeringPlayer
-                    | EffectRecipient::Referred
+                    | EffectRecipient::AllOf(_)
+                    | EffectRecipient::TriggerEventObject(_)
+                    | EffectRecipient::TriggerEventPlayer
+                    | EffectRecipient::Referenced
                     | EffectRecipient::AttackedBy(_)
                     | EffectRecipient::DefendingPlayer(_) => targets
                         .iter()
@@ -2735,17 +2735,17 @@ impl GameState {
                             }
                         })
                         .collect(),
-                    EffectRecipient::SameInstanceAs(_) => return Err(back_reference(recipient, ctx)),
+                    EffectRecipient::SameTargetInstanceAs(_) => return Err(back_reference(recipient, ctx)),
                     // Refused at the atom: "each player shuffles" waits for its card,
                     // and a library is no object to choose.
                     EffectRecipient::EachOf(_) | EffectRecipient::ChosenBy(_) => {
-                        return Err(format!("{:?} on a `Primitive::ShuffleLibrary` is not built", recipient));
+                        return Err(format!("{:?} on an `EffectPrimitive::ShuffleLibrary` is not built", recipient));
                     }
                     EffectRecipient::FilteredPermanents(_)
                     | EffectRecipient::FilteredObjectsIn(..)
                     | EffectRecipient::Host => {
                         return Err(format!(
-                            "a `Primitive::ShuffleLibrary` on {:?} has a filter recipient, \
+                            "an `EffectPrimitive::ShuffleLibrary` on {:?} has a filter recipient, \
                              and a library is a player's, not an object's",
                             ctx.source
                         ));
@@ -2767,7 +2767,7 @@ impl GameState {
 
             // Each object from where it is now, as one event (CR 608.2f),
             // under its owner's control or the effect's controller's.
-            Primitive::ReturnToBattlefield { under, counters, tapped, attacking } => {
+            EffectPrimitive::ReturnToBattlefield { under, counters, tapped, attacking } => {
                 let attacking = attacking.as_ref().map(|word| self.enters_attacking_candidates(word, ctx)).transpose()?;
                 let mut returns = Vec::new();
                 for target in targets {
@@ -2786,7 +2786,7 @@ impl GameState {
                 self.return_objects(&returns, &actx)
             }
 
-            Primitive::ReturnToHand => {
+            EffectPrimitive::ReturnToHand => {
                 let batch = self.events_for(primitive, targets, ctx)?;
                 self.execute_actions(batch, &actx)?;
                 Ok(())
@@ -2794,7 +2794,7 @@ impl GameState {
 
             // Into its owner's library, then each such library is shuffled
             // (CR 701.24a), as one event of one member per library.
-            Primitive::ShuffleIntoLibrary => {
+            EffectPrimitive::ShuffleIntoLibrary => {
                 let batch = self.events_for(primitive, targets, ctx)?;
                 let mut owners: Vec<PlayerId> = Vec::new();
                 for action in &batch {
@@ -2815,11 +2815,11 @@ impl GameState {
 
             // === Unimplemented primitives — `backlog.md` §2.5 ===
 
-            Primitive::PutOnTopOfLibrary
-            | Primitive::PutOnBottomOfLibrary
-            | Primitive::Surveil(_)
-            | Primitive::Fight => {
-                Err(format!("Primitive {:?} not yet implemented", primitive))
+            EffectPrimitive::PutOnTopOfLibrary
+            | EffectPrimitive::PutOnBottomOfLibrary
+            | EffectPrimitive::Surveil(_)
+            | EffectPrimitive::Fight => {
+                Err(format!("EffectPrimitive {:?} not yet implemented", primitive))
             }
         }
     }
@@ -3169,8 +3169,8 @@ impl GameState {
     /// to what `CardDataBuilder::build` does, its instances of "target" listed.
     fn with_this_ability(&self, except: &[CopyException], ctx: &ResolutionContext) -> Result<Vec<CopyException>, String> {
         use crate::objects::card_data::AbilityType;
-        use crate::types::effects::CharacteristicEdit;
-        let names_it = |e: &CopyException| matches!(e, CopyException::Modifies(CharacteristicEdit::GainsThisAbility));
+        use crate::types::effects::CharacteristicChange;
+        let names_it = |e: &CopyException| matches!(e, CopyException::Modifies(CharacteristicChange::GainsThisAbility));
         if !except.iter().any(names_it) {
             return Ok(except.to_vec());
         }
@@ -3199,7 +3199,7 @@ impl GameState {
         };
         Ok(except
             .iter()
-            .map(|e| if names_it(e) { CopyException::Modifies(CharacteristicEdit::GainsAbility(this.clone())) } else { e.clone() })
+            .map(|e| if names_it(e) { CopyException::Modifies(CharacteristicChange::GainsAbility(this.clone())) } else { e.clone() })
             .collect())
     }
 
@@ -3234,7 +3234,7 @@ impl GameState {
     }
 
     /// CR 609.7a — ask for the source of damage a
-    /// [`Primitive::CreateReplacement`] names and write it into the def's
+    /// [`EffectPrimitive::CreateReplacement`] names and write it into the def's
     /// pattern.
     ///
     /// > 609.7a ... The source is chosen when the effect is created.
@@ -3259,7 +3259,7 @@ impl GameState {
 
         let EventPattern::DealDamage { source: Some(pattern), .. } = &def.pattern else {
             return Err(format!(
-                "a `Primitive::CreateReplacement` on {:?} asks for CR 609.7a's chosen \
+                "an `EffectPrimitive::CreateReplacement` on {:?} asks for CR 609.7a's chosen \
                  source, but its pattern is {:?} — only an \
                  `EventPattern::DealDamage` with a `SourcePattern` has a field to \
                  write the choice into.",
@@ -3268,10 +3268,10 @@ impl GameState {
         };
         // The shape is the card's and the object is the resolution's, so an
         // authored id would be one the choice then overwrote —
-        // `Primitive::Restrict`'s `debug_assert` one level down.
+        // `EffectPrimitive::Restrict`'s `debug_assert` one level down.
         debug_assert!(
             pattern.object.is_none(),
-            "a `Primitive::CreateReplacement` on {:?} authored a chosen damage source \
+            "an `EffectPrimitive::CreateReplacement` on {:?} authored a chosen damage source \
              ({:?}) that the resolution then overwrote. Write \
              `SourcePattern::chosen()` or `SourcePattern::matching(..)`.",
             ctx.source,
@@ -3298,7 +3298,7 @@ impl GameState {
     /// the verb's own event may act on (CR 101.2).
     fn choose_as_it_applies(
         &mut self,
-        primitive: &Primitive,
+        primitive: &EffectPrimitive,
         choice: &Choice,
         declared: DeclaredInstances<'_>,
         walk: &mut ResolutionWalk,
@@ -3306,7 +3306,7 @@ impl GameState {
         dp: &dyn DecisionProvider,
     ) -> Result<Vec<ObjectOrPlayerId>, String> {
         let choosers: Vec<PlayerId> = match &choice.chooser {
-            chooser @ (EffectRecipient::Target(..) | EffectRecipient::SameInstanceAs(_)) => {
+            chooser @ (EffectRecipient::Target(..) | EffectRecipient::SameTargetInstanceAs(_)) => {
                 match instance_of(chooser, declared, &mut walk.instance_cursor) {
                     Some((ix, _)) => ctx
                         .targets
@@ -3367,48 +3367,48 @@ impl GameState {
     /// on no object.
     fn event_for(
         &self,
-        primitive: &Primitive,
+        primitive: &EffectPrimitive,
         object: ObjectId,
         targets: &[ObjectOrPlayerId],
         ctx: &ResolutionContext,
     ) -> Result<Option<GameAction>, String> {
         let is_permanent = self.battlefield.contains_key(&object);
         Ok(match primitive {
-            Primitive::Destroy { cant_be_regenerated } => {
+            EffectPrimitive::Destroy { cant_be_regenerated } => {
                 is_permanent.then_some(GameAction::Destroy { object, cant_be_regenerated: *cant_be_regenerated })
             }
             // CR 701.13a — from wherever the object is.
-            Primitive::Exile => self.objects.get(&object).map(|obj| GameAction::ZoneChange {
+            EffectPrimitive::Exile => self.objects.get(&object).map(|obj| GameAction::ZoneChange {
                 object,
                 from: obj.zone,
                 to: Zone::Exile,
                 act: ZoneChangeAct::Put,
             }),
-            Primitive::Sacrifice => is_permanent.then_some(GameAction::ZoneChange {
+            EffectPrimitive::Sacrifice => is_permanent.then_some(GameAction::ZoneChange {
                 object,
                 from: Zone::Battlefield,
                 to: Zone::Graveyard,
                 act: ZoneChangeAct::Sacrificed,
             }),
             // To its owner's hand or library (CR 400.3), from wherever it is.
-            Primitive::ReturnToHand | Primitive::ShuffleIntoLibrary => {
-                let to = if matches!(primitive, Primitive::ReturnToHand) { Zone::Hand } else { Zone::Library };
+            EffectPrimitive::ReturnToHand | EffectPrimitive::ShuffleIntoLibrary => {
+                let to = if matches!(primitive, EffectPrimitive::ReturnToHand) { Zone::Hand } else { Zone::Library };
                 self.objects.get(&object).map(|obj| GameAction::ZoneChange { object, from: obj.zone, to, act: ZoneChangeAct::Put })
             }
-            Primitive::Tap => is_permanent.then_some(GameAction::Tap { object }),
-            Primitive::BecomeBlocked => is_permanent.then_some(GameAction::BecomeBlocked { attacker: object }),
-            Primitive::Untap => is_permanent.then_some(GameAction::Untap { object }),
-            Primitive::AddCounters { counter, amount, by } => match is_permanent {
+            EffectPrimitive::Tap => is_permanent.then_some(GameAction::Tap { object }),
+            EffectPrimitive::BecomeBlocked => is_permanent.then_some(GameAction::BecomeBlocked { attacker: object }),
+            EffectPrimitive::Untap => is_permanent.then_some(GameAction::Untap { object }),
+            EffectPrimitive::AddCounters { kind, amount, put_by } => match is_permanent {
                 false => None,
                 true => Some(GameAction::AddCounters {
                     subject: ObjectOrPlayerId::Object(object),
-                    counter: *counter,
+                    counter: *kind,
                     n: self.evaluate_amount(amount, ctx, None)? as u32,
-                    by: self.resolve_player_ref(by, targets, ctx)?,
+                    by: self.resolve_player_ref(put_by, targets, ctx)?,
                 }),
             },
             // CR 608.2c: the resolution's controller removes them.
-            Primitive::RemoveCounters(counter, amount) => match is_permanent {
+            EffectPrimitive::RemoveCounters(counter, amount) => match is_permanent {
                 false => None,
                 true => Some(GameAction::RemoveCounters {
                     subject: ObjectOrPlayerId::Object(object),
@@ -3424,7 +3424,7 @@ impl GameState {
     /// [`Self::event_for`] over the objects of a target slice, in its order.
     fn events_for(
         &self,
-        primitive: &Primitive,
+        primitive: &EffectPrimitive,
         targets: &[ObjectOrPlayerId],
         ctx: &ResolutionContext,
     ) -> Result<Vec<GameAction>, String> {
@@ -3442,7 +3442,7 @@ impl GameState {
     /// `cant-effects-architecture.md` §4.9's candidate filter).
     fn admits(
         &self,
-        primitive: &Primitive,
+        primitive: &EffectPrimitive,
         object: ObjectId,
         targets: &[ObjectOrPlayerId],
         ctx: &ResolutionContext,
@@ -3510,7 +3510,7 @@ impl GameState {
         Ok(())
     }
 
-    /// The objects or players one member of a `Group` recipient names, as that
+    /// The objects or players one member of an `AllOf` recipient names, as that
     /// recipient would on its own: this object, the object or player that
     /// played a part in the triggering event, the object a delayed trigger
     /// refers to, or each permanent a filter matches now. A member that
@@ -3519,7 +3519,7 @@ impl GameState {
     fn resolve_group_member(&self, member: &EffectRecipient, ctx: &ResolutionContext) -> Result<Vec<ObjectOrPlayerId>, String> {
         Ok(match member {
             EffectRecipient::ThisObject => self.this_object(ctx).map(ObjectOrPlayerId::Object).into_iter().collect(),
-            EffectRecipient::Triggering(_) | EffectRecipient::TriggeringPlayer | EffectRecipient::Referred => {
+            EffectRecipient::TriggerEventObject(_) | EffectRecipient::TriggerEventPlayer | EffectRecipient::Referenced => {
                 self.bound_targets(member, ctx)?
             }
             EffectRecipient::FilteredPermanents(filter) => {
@@ -3527,7 +3527,7 @@ impl GameState {
             }
             other => {
                 return Err(format!(
-                    "{other:?} is no member a `Group` resolves on {:?}: a member is this object, a trigger's bound fact or a filtered sweep",
+                    "{other:?} is no member an `AllOf` resolves on {:?}: a member is this object, a trigger's bound fact or a filtered sweep",
                     ctx.source
                 ));
             }
@@ -3611,11 +3611,11 @@ impl GameState {
     /// the X of the object resolving.
     pub(crate) fn evaluate_amount(
         &self,
-        expr: &AmountExpr,
+        amount: &AmountExpr,
         _ctx: &ResolutionContext,
         announced_x: Option<u64>,
     ) -> Result<u64, String> {
-        match expr {
+        match amount {
             AmountExpr::Fixed(n) => Ok(*n),
             // CR 107.3 — the X chosen for the spell or ability resolving, which
             // its stack entry carried since the cast, and a delayed trigger's
@@ -3643,7 +3643,7 @@ impl GameState {
                 };
                 let filter = self
                     .filter_as_read_now(filter, _ctx)?
-                    .ok_or_else(|| format!("{expr:?} on {:?} counts what a choice describes, and the choice was never made", _ctx.source))?;
+                    .ok_or_else(|| format!("{amount:?} on {:?} counts what a choice describes, and the choice was never made", _ctx.source))?;
                 let counted = self.battlefield.keys().filter(|&id| self.matches_for_effect(id, &filter, _ctx));
                 Ok(counted.count() as u64)
             }
@@ -3665,29 +3665,29 @@ impl GameState {
             // "That many" on a triggered ability: the matched records' amount,
             // through the arm's projection. Refused outside a trigger and for
             // an arm that carries no quantity, rather than answering 0.
-            AmountExpr::TriggeringAmount => {
+            AmountExpr::TriggerEventAmount => {
                 let binding = _ctx.trigger.as_ref().ok_or_else(|| {
-                    "TriggeringAmount has no meaning outside a triggered ability's resolution".to_string()
+                    "TriggerEventAmount has no meaning outside a triggered ability's resolution".to_string()
                 })?;
                 self.note_binding_read(_ctx, TriggerBindingReads::AMOUNT);
                 self.bound_amount(binding).ok_or_else(|| {
-                    format!("{:?} carries no amount for TriggeringAmount to read", binding.event())
+                    format!("{:?} carries no amount for TriggerEventAmount to read", binding.event())
                 })
             }
             // "The sacrificed creature's power": the one object its payment
             // used by that act, as it last existed (CR 608.2h), since the move
             // that paid the cost ended that existence.
             AmountExpr::ValueOf(object, value) => {
-                let Antecedent::PaidWith(act) = object else {
-                    return Err(format!("{expr:?}: only an object a payment used is read as a `ValueOf` yet"));
+                let ObjectAntecedent::PaidWith(act) = object else {
+                    return Err(format!("{amount:?}: only an object a payment used is read as a `ValueOf` yet"));
                 };
-                let resolving = self.resolving_for(_ctx).ok_or_else(|| format!("{expr:?} has no meaning outside a resolving spell or ability"))?;
+                let resolving = self.resolving_for(_ctx).ok_or_else(|| format!("{amount:?} has no meaning outside a resolving spell or ability"))?;
                 let mut used = resolving.cost_choices.used_by(*act);
                 let (Some(one), None) = (used.next(), used.next()) else {
-                    return Err(format!("{expr:?} reads one object, and {} used none or several", _ctx.source));
+                    return Err(format!("{amount:?} reads one object, and {} used none or several", _ctx.source));
                 };
                 let chars = one.object().and_then(|existence| self.lki(existence)).map(Lki::characteristics).ok_or_else(|| {
-                    format!("{expr:?}: {one:?} moved to pay a cost, and no last known information answers for it, which is a missed capture")
+                    format!("{amount:?}: {one:?} moved to pay a cost, and no last known information answers for it, which is a missed capture")
                 })?;
                 let read = match value {
                     ObjectValue::Power => chars.power,
@@ -3705,35 +3705,35 @@ impl GameState {
                 let highest = self.filtered_answers(AnswerFilter::HighestNumber, _ctx)?.unwrap_or_default().first().map(|answer| &answer.value);
                 match highest {
                     Some(ChosenValue::Number(number)) => Ok(*number),
-                    Some(other) => Err(format!("{expr:?} on {:?} reads a number, and the answer is {other:?}", _ctx.source)),
-                    None => Err(format!("{expr:?} on {:?} reads the highest number chosen, and no number was", _ctx.source)),
+                    Some(other) => Err(format!("{amount:?} on {:?} reads a number, and the answer is {other:?}", _ctx.source)),
+                    None => Err(format!("{amount:?} on {:?} reads the highest number chosen, and no number was", _ctx.source)),
                 }
             }
             AmountExpr::CountOfAnswers(filter) => match self.filtered_answers(*filter, _ctx)? {
                 Some(answers) => Ok(answers.len() as u64),
-                None => Err(format!("{expr:?} on {:?} counts the answers to a choice never made", _ctx.source)),
+                None => Err(format!("{amount:?} on {:?} counts the answers to a choice never made", _ctx.source)),
             },
             AmountExpr::TheChosen(kind) => match self.the_single_answer(*kind, AnswerScope::LatestChoice, _ctx)? {
                 Some(ChosenValue::Number(number)) => Ok(*number),
-                Some(other) => Err(format!("{expr:?} on {:?} reads a number, and the choice kept {other:?}", _ctx.source)),
-                None => Err(format!("{expr:?} on {:?} reads a number no choose step has kept", _ctx.source)),
+                Some(other) => Err(format!("{amount:?} on {:?} reads a number, and the choice kept {other:?}", _ctx.source)),
+                None => Err(format!("{amount:?} on {:?} reads a number no choose step has kept", _ctx.source)),
             },
             // "Its power", "its toughness" (CR 608.2h). A negative value is
             // no amount: Paladin of Atonement's ruling gains nothing, and
             // loses nothing, for toughness below 0.
-            AmountExpr::TriggeringPower(role) | AmountExpr::TriggeringToughness(role) => {
+            AmountExpr::TriggerEventPower(role) | AmountExpr::TriggerEventToughness(role) => {
                 let binding = _ctx.trigger.as_ref().ok_or_else(|| {
-                    format!("{:?} has no meaning outside a triggered ability's resolution", expr)
+                    format!("{:?} has no meaning outside a triggered ability's resolution", amount)
                 })?;
                 self.note_binding_read(_ctx, TriggerBindingReads::CHARACTERISTICS | TriggerBindingReads::event_role(*role));
                 let chars = self.bound_characteristics(binding, *role).ok_or_else(|| {
                     format!(
                         "{:?}: the bound object has left since the event and no last known information answers for it, which is a missed capture",
-                        expr
+                        amount
                     )
                 })?;
-                let value = match expr {
-                    AmountExpr::TriggeringPower(_) => chars.power,
+                let value = match amount {
+                    AmountExpr::TriggerEventPower(_) => chars.power,
                     _ => chars.toughness,
                 };
                 Ok(value.unwrap_or(0).max(0) as u64)
@@ -3742,7 +3742,7 @@ impl GameState {
             // once it has left, a dies trigger's own or a sacrifice paid as the
             // cost; on the battlefield, where the ability expected it, while
             // it is still that object. Neither is a missed capture.
-            AmountExpr::SourceCounters(kind) => {
+            AmountExpr::ThisObjectsCounters(kind) => {
                 self.note_binding_read(_ctx, TriggerBindingReads::SOURCE);
                 if let Some(lki) = self.source_lki(_ctx) {
                     return Ok(u64::from(lki.counters(*kind)));
@@ -3750,7 +3750,7 @@ impl GameState {
                 let source = self.this_object(_ctx).ok_or_else(|| {
                     format!(
                         "{:?}: the source of {} has left and no last known information answers for it, which is a missed capture",
-                        expr, _ctx.source
+                        amount, _ctx.source
                     )
                 })?;
                 Ok(self.battlefield.get(&source).map_or(0, |entry| u64::from(entry.counter_count(*kind))))
@@ -3759,8 +3759,8 @@ impl GameState {
             // asks it of a permanent about to enter, and
             // `replacement::evaluate_enter_template` is the one evaluator that knows
             // whether to read the board or the look-ahead frame (Master Biomancer).
-            AmountExpr::SourcePower => Err(
-                "SourcePower has no meaning at resolution time; it is evaluated against the CR 614.12 frame when an entry replacement is applied"
+            AmountExpr::ThisObjectsPower => Err(
+                "ThisObjectsPower has no meaning at resolution time; it is evaluated against the CR 614.12 frame when an entry replacement is applied"
                     .to_string(),
             ),
             AmountExpr::TargetToughness => {
@@ -3771,7 +3771,7 @@ impl GameState {
             // ability's are another resolution's. The window holds them
             // until the resolution ends.
             AmountExpr::DamageDealtThisWay | AmountExpr::ExcessDamageDealtThisWay => {
-                let excess_only = matches!(expr, AmountExpr::ExcessDamageDealtThisWay);
+                let excess_only = matches!(amount, AmountExpr::ExcessDamageDealtThisWay);
                 Ok(self
                     .events
                     .resolution_records(_ctx.stamp(), self.resolution_began_at()?)
@@ -3843,7 +3843,7 @@ impl GameState {
     }
 
     /// The player an instruction names as it is applied (CR 608.2d): who
-    /// puts the counters on for `Primitive::AddCounters` and `GetCounters`
+    /// puts the counters on for `EffectPrimitive::AddCounters` and `GetCounters`
     /// (CR 122.6a's shape on a proposal), who chooses for `Effect::Optional`,
     /// and who gains control for `GainControl`. "An opponent" none of its
     /// recipients is (Akroan Horse's, which targets no one) is its
@@ -3957,7 +3957,7 @@ impl GameState {
     /// found is a card written against a recipient that cannot name one.
     fn player_named_by(&self, recipient: &EffectRecipient, ctx: &ResolutionContext) -> Result<PlayerId, String> {
         let named = match recipient {
-            EffectRecipient::SameInstanceAs(ix) => ctx.targets.instance(*ix).to_vec(),
+            EffectRecipient::SameTargetInstanceAs(ix) => ctx.targets.instance(*ix).to_vec(),
             // "That player", where a choose step kept one. A chosen object's
             // controller is no word yet.
             EffectRecipient::TheChosen(kind) => match self.the_single_answer(*kind, AnswerScope::LatestChoice, ctx)? {
@@ -3968,7 +3968,7 @@ impl GameState {
                 Some(ChosenValue::Player(player)) => vec![ObjectOrPlayerId::Player(*player)],
                 _ => Vec::new(),
             },
-            EffectRecipient::TriggeringPlayer | EffectRecipient::Triggering(_) | EffectRecipient::Referred => {
+            EffectRecipient::TriggerEventPlayer | EffectRecipient::TriggerEventObject(_) | EffectRecipient::Referenced => {
                 self.bound_targets(recipient, ctx)?
             }
             other => {
@@ -4099,7 +4099,7 @@ impl GameState {
     /// The players `group` names, over the seats still in the game, each once,
     /// in APNAP order (CR 101.4): the active player first, then the rest in
     /// turn order.
-    fn players_in(&self, group: &PlayerGroup, ctx: &ResolutionContext) -> Result<Vec<PlayerId>, String> {
+    fn players_in(&self, group: &Players, ctx: &ResolutionContext) -> Result<Vec<PlayerId>, String> {
         let named = match group.named {
             NamedPlayers::Nobody => None,
             NamedPlayers::ReplacedEventsPlayer => ctx.targets.instance(0).iter().find_map(|t| match t {
@@ -4145,15 +4145,15 @@ impl GameState {
                 !players.is_empty() && players.iter().all(|player| who_chose.contains(player))
             }
             Condition::GetsMoreVotes(word) => self.gets_more_votes(word, ctx)?,
-            Condition::All(clauses) => {
-                for clause in clauses {
-                    if !self.resolution_condition_holds(clause, ctx, walk)? {
+            Condition::AllOf(conditions) => {
+                for condition in conditions {
+                    if !self.resolution_condition_holds(condition, ctx, walk)? {
                         return Ok(false);
                     }
                 }
                 true
             }
-            Condition::Not(clause) => !self.resolution_condition_holds(clause, ctx, walk)?,
+            Condition::Not(condition) => !self.resolution_condition_holds(condition, ctx, walk)?,
             // CR 109.5 — a resolving spell's or ability's "you" is its
             // controller, whatever has become of its source since; and the
             // source and "it" are read as they last existed once they have
@@ -4212,7 +4212,7 @@ impl GameState {
     /// on the battlefield answers with its attack now, and nothing once it has
     /// left combat; one that left the battlefield answers with the attack it
     /// left with (Fathom Fleet Swordjack's ruling).
-    fn attacked_by(&self, creature: Antecedent, ctx: &ResolutionContext) -> Vec<ObjectOrPlayerId> {
+    fn attacked_by(&self, creature: ObjectAntecedent, ctx: &ResolutionContext) -> Vec<ObjectOrPlayerId> {
         let objects = self.condition_objects(ctx.ability_source, ctx.trigger.as_ref());
         let attack = objects.object_for(creature, ctx.effect_source()).and_then(|it| it.attacking(self));
         match attack {
@@ -4277,10 +4277,10 @@ impl GameState {
     /// only through an instance of "target", which the walk reads.
     fn players_named_by(&self, recipient: &EffectRecipient, ctx: &ResolutionContext) -> Result<Option<Vec<PlayerId>>, String> {
         Ok(Some(match recipient {
-            EffectRecipient::Implicit | EffectRecipient::Controller => vec![ctx.controller],
+            EffectRecipient::NoneNamed | EffectRecipient::Controller => vec![ctx.controller],
             EffectRecipient::EachOf(group) => self.players_in(group, ctx)?,
             EffectRecipient::DefendingPlayer(creature) => self.defending_player_of(*creature, ctx).into_iter().collect(),
-            EffectRecipient::TriggeringPlayer | EffectRecipient::Triggering(_) | EffectRecipient::Referred => self
+            EffectRecipient::TriggerEventPlayer | EffectRecipient::TriggerEventObject(_) | EffectRecipient::Referenced => self
                 .bound_targets(recipient, ctx)?
                 .into_iter()
                 .filter_map(|target| match target {
@@ -4308,8 +4308,8 @@ impl GameState {
             EffectRecipient::ThisObject
             | EffectRecipient::Target(..)
             | EffectRecipient::Choose(..)
-            | EffectRecipient::SameInstanceAs(_)
-            | EffectRecipient::Group(_)
+            | EffectRecipient::SameTargetInstanceAs(_)
+            | EffectRecipient::AllOf(_)
             | EffectRecipient::AttackedBy(_)
             | EffectRecipient::FilteredPermanents(_)
             | EffectRecipient::FilteredObjectsIn(..)
@@ -4320,7 +4320,7 @@ impl GameState {
 
     /// "Defending player" for `creature` (CR 508.5), read as `attacked_by`
     /// reads it.
-    fn defending_player_of(&self, creature: Antecedent, ctx: &ResolutionContext) -> Option<PlayerId> {
+    fn defending_player_of(&self, creature: ObjectAntecedent, ctx: &ResolutionContext) -> Option<PlayerId> {
         let objects = self.condition_objects(ctx.ability_source, ctx.trigger.as_ref());
         objects.object_for(creature, ctx.effect_source())?.defending_player(self, &|_| {})
     }
@@ -4343,7 +4343,7 @@ impl GameState {
     /// object it acted on, as it is. Either way, each player it named.
     fn remembered_since(
         &self,
-        primitive: &Primitive,
+        primitive: &EffectPrimitive,
         acted_on: &[ObjectOrPlayerId],
         ctx: &ResolutionContext,
         mark: crate::events::event::EventId,
@@ -4473,7 +4473,7 @@ impl GameState {
     /// nothing; it never falls to the controller.
     fn player_acted_on(&self, recipient: &EffectRecipient, targets: &[ObjectOrPlayerId], ctx: &ResolutionContext) -> Option<PlayerId> {
         match recipient {
-            EffectRecipient::Implicit | EffectRecipient::Controller => Some(ctx.controller),
+            EffectRecipient::NoneNamed | EffectRecipient::Controller => Some(ctx.controller),
             _ => targets.iter().find_map(|target| match target {
                 ObjectOrPlayerId::Player(player) if self.in_game(*player) => Some(*player),
                 _ => None,
@@ -4484,7 +4484,7 @@ impl GameState {
 
 /// `resolve_primitive` is handed the clause an instance was **declared** with,
 /// never a back-reference to it — `targeting::instance_of` resolves
-/// `EffectRecipient::SameInstanceAs` before the primitive sees it. Reaching one here
+/// `EffectRecipient::SameTargetInstanceAs` before the primitive sees it. Reaching one here
 /// means the walk was bypassed, which is a wiring error rather than a card's.
 fn back_reference(recipient: &EffectRecipient, ctx: &ResolutionContext) -> String {
     format!(
@@ -4503,10 +4503,10 @@ fn mana_then(mana: Option<ManaCost>, others: &[Cost]) -> Vec<Cost> {
 /// than those chosen", for a choice or a vote past earlier ones. Built for a
 /// permanent's filter, the only one such a step reads.
 fn other_than_chosen_before<'a>(
-    filter: Cow<'a, SelectionFilter>,
+    filter: Cow<'a, ObjectOrPlayerFilter>,
     chosen_before: &[ChosenValue],
     source: ObjectId,
-) -> Result<Cow<'a, SelectionFilter>, String> {
+) -> Result<Cow<'a, ObjectOrPlayerFilter>, String> {
     let objects: Vec<ObjectRef> = chosen_before
         .iter()
         .flat_map(|answer| match answer {
@@ -4517,7 +4517,7 @@ fn other_than_chosen_before<'a>(
         .collect();
     Ok(match &*filter {
         _ if objects.is_empty() => filter,
-        SelectionFilter::Permanent(among) => Cow::Owned(SelectionFilter::Permanent(among.clone().other_than(ObjectFilter::OneOf(objects)))),
+        ObjectOrPlayerFilter::Permanent(among) => Cow::Owned(ObjectOrPlayerFilter::Permanent(among.clone().other_than(ObjectFilter::OneOf(objects)))),
         other => return Err(format!("{source:?} chooses {other:?} other than those chosen, which is built for a permanent's filter")),
     })
 }
@@ -4562,7 +4562,7 @@ mod tests {
     fn a_riders_numbers_are_read_only_inside_a_rider() {
         let game = GameState::new(2, 20);
         let outside = ResolutionContext::untargeted(crate::types::ids::ObjectId::UNASSIGNED, 0, GeneratedBy::Spell);
-        let read = |expr: AmountExpr, ctx: &ResolutionContext| game.evaluate_amount(&expr, ctx, None);
+        let read = |amount: AmountExpr, ctx: &ResolutionContext| game.evaluate_amount(&amount, ctx, None);
         let inside = |event: ReplacedEvent| ResolutionContext { replaced_event: Some(event), ..outside.clone() };
         assert!(read(AmountExpr::ReplacedAmount, &outside).is_err_and(|e| e.contains("outside a CR 615.5 rider")));
         assert!(read(AmountExpr::DamagePrevented, &outside).is_err_and(|e| e.contains("outside a CR 615.5 rider")));
@@ -4623,9 +4623,9 @@ mod tests {
     fn test_deal_damage_to_creature() {
         let (mut game, bears_id) = setup_game_with_creature();
 
-        let bolt = Effect::Atom(
-            Primitive::DealDamage { amount: AmountExpr::Fixed(3), unpreventable: false },
-            EffectRecipient::Target(SelectionFilter::Any, crate::types::effects::TargetCount::Exactly(1)),
+        let bolt = Effect::Instruction(
+            EffectPrimitive::DealDamage { amount: AmountExpr::Fixed(3), unpreventable: false },
+            EffectRecipient::Target(ObjectOrPlayerFilter::Any, crate::types::effects::TargetCount::Exactly(1)),
         );
 
         let ctx = bolt_ctx(bears_id, vec![ObjectOrPlayerId::Object(bears_id)]);
@@ -4638,9 +4638,9 @@ mod tests {
     fn test_deal_damage_to_player() {
         let (mut game, bears_id) = setup_game_with_creature();
 
-        let bolt = Effect::Atom(
-            Primitive::DealDamage { amount: AmountExpr::Fixed(3), unpreventable: false },
-            EffectRecipient::Target(SelectionFilter::Any, crate::types::effects::TargetCount::Exactly(1)),
+        let bolt = Effect::Instruction(
+            EffectPrimitive::DealDamage { amount: AmountExpr::Fixed(3), unpreventable: false },
+            EffectRecipient::Target(ObjectOrPlayerFilter::Any, crate::types::effects::TargetCount::Exactly(1)),
         );
 
         let ctx = bolt_ctx(bears_id, vec![ObjectOrPlayerId::Player(1)]);
@@ -4663,8 +4663,8 @@ mod tests {
             game.players[0].library.push(oid);
         }
 
-        let draw = Effect::Atom(
-            Primitive::DrawCards(AmountExpr::Fixed(2)),
+        let draw = Effect::Instruction(
+            EffectPrimitive::DrawCards(AmountExpr::Fixed(2)),
             EffectRecipient::Controller,
         );
         let ctx = bolt_ctx(bears_id, vec![]);
@@ -4678,8 +4678,8 @@ mod tests {
     fn test_gain_life() {
         let (mut game, bears_id) = setup_game_with_creature();
 
-        let heal = Effect::Atom(
-            Primitive::GainLife(AmountExpr::Fixed(5)),
+        let heal = Effect::Instruction(
+            EffectPrimitive::GainLife(AmountExpr::Fixed(5)),
             EffectRecipient::Controller,
         );
         let ctx = bolt_ctx(bears_id, vec![]);
@@ -4703,12 +4703,12 @@ mod tests {
         }
 
         let effect = Effect::Sequence(vec![
-            Effect::Atom(
-                Primitive::DealDamage { amount: AmountExpr::Fixed(2), unpreventable: false },
-                EffectRecipient::Target(SelectionFilter::Any, crate::types::effects::TargetCount::Exactly(1)),
+            Effect::Instruction(
+                EffectPrimitive::DealDamage { amount: AmountExpr::Fixed(2), unpreventable: false },
+                EffectRecipient::Target(ObjectOrPlayerFilter::Any, crate::types::effects::TargetCount::Exactly(1)),
             ),
-            Effect::Atom(
-                Primitive::DrawCards(AmountExpr::Fixed(1)),
+            Effect::Instruction(
+                EffectPrimitive::DrawCards(AmountExpr::Fixed(1)),
                 EffectRecipient::Controller,
             ),
         ]);
@@ -4731,7 +4731,7 @@ mod tests {
             .card_type(CardType::Creature)
             .subtype(Subtype::Creature(CreatureType::Myr))
             .power_toughness(0, 1)
-            .keyword_flag(crate::types::keywords::KeywordFlag::Indestructible)
+            .flag_keyword(crate::types::keywords::FlagKeyword::Indestructible)
             .build();
         let obj = GameObject::new(data, 0, Zone::Battlefield);
         let target_id = game.add_object(obj);
@@ -4745,9 +4745,9 @@ mod tests {
         let bolt_obj = GameObject::new(bolt_data, 0, Zone::Hand);
         let source_id = game.add_object(bolt_obj);
 
-        let destroy = Effect::Atom(
-            Primitive::Destroy { cant_be_regenerated: false },
-            EffectRecipient::Target(SelectionFilter::Creature, crate::types::effects::TargetCount::Exactly(1)),
+        let destroy = Effect::Instruction(
+            EffectPrimitive::Destroy { cant_be_regenerated: false },
+            EffectRecipient::Target(ObjectOrPlayerFilter::Creature, crate::types::effects::TargetCount::Exactly(1)),
         );
         let ctx = bolt_ctx(source_id, vec![ObjectOrPlayerId::Object(target_id)]);
         game.resolve_effect(&destroy, &ctx, &test_dp()).unwrap();

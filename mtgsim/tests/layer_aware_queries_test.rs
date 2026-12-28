@@ -18,7 +18,7 @@ use mtgsim::objects::card_data::CardDataBuilder;
 use mtgsim::oracle::characteristics::is_creature;
 use mtgsim::types::card_types::{CardType, Supertype};
 use mtgsim::types::effects::{
-    CounterType, Duration, EffectRecipient, ObjectFilter, SelectionFilter, TargetCount,
+    CounterKind, Duration, EffectRecipient, ObjectFilter, ObjectOrPlayerFilter, TargetCount,
 };
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId};
 use mtgsim::decision::question::{Question, DecisionOption};
@@ -63,7 +63,7 @@ fn test_animated_artifact_is_a_legal_creature_target() {
     );
 
     let recipient =
-        EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1));
+        EffectRecipient::Target(ObjectOrPlayerFilter::Creature, TargetCount::Exactly(1));
     let targets = vec![ObjectOrPlayerId::Object(artifact_id)];
 
     // Before: not a creature, so targeting must fail.
@@ -94,7 +94,7 @@ fn test_detyped_creature_is_not_a_legal_creature_target() {
     );
 
     let recipient =
-        EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1));
+        EffectRecipient::Target(ObjectOrPlayerFilter::Creature, TargetCount::Exactly(1));
     let targets = vec![ObjectOrPlayerId::Object(bears_id)];
     assert!(game.validate_targets(&recipient, &targets, mtgsim::test_support::fixed_target_bounds(&recipient), 0, FilterIdentity::NONE).is_ok());
 
@@ -125,7 +125,7 @@ fn test_permanent_filter_by_type_sees_layer4() {
     );
 
     let recipient = EffectRecipient::Target(
-        SelectionFilter::Permanent(ObjectFilter::ByType(CardType::Creature)),
+        ObjectOrPlayerFilter::Permanent(ObjectFilter::ByType(CardType::Creature)),
         TargetCount::Exactly(1),
     );
     let targets = vec![ObjectOrPlayerId::Object(artifact_id)];
@@ -205,7 +205,7 @@ fn test_zero_loyalty_sba_sees_granted_planeswalker_type() {
         game.battlefield
             .get(&artifact_id)
             .unwrap()
-            .counter_count(CounterType::Loyalty),
+            .counter_count(CounterKind::Loyalty),
         0
     );
 

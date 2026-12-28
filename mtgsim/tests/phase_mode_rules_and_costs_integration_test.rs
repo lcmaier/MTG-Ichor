@@ -35,7 +35,7 @@ use mtgsim::oracle::mana_helpers::{can_activate, can_cast, CannotActivate};
 use mtgsim::test_support::{fill_library, pass_turn, put_in_hand, put_on_battlefield, setup_game, setup_two_player_game, test_dp};
 use mtgsim::types::costs::Cost;
 use mtgsim::types::card_types::CardType;
-use mtgsim::types::effects::{ChosenBefore, PlayerSet, SelectionFilter};
+use mtgsim::types::effects::{ChosenBefore, PlayerSet, ObjectOrPlayerFilter};
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayer, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::decision::question::{Reask, Question, DecisionOption};
@@ -132,7 +132,7 @@ fn any_other_target_is_not_the_player_the_first_instance_took() {
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
     let first = ChosenTargets::one(vec![ObjectOrPlayerId::Player(1)]);
     let identity = FilterIdentity::for_text_of(ObjectId::UNASSIGNED, EarlierTargets::Chosen(&first));
-    let other = SelectionFilter::Another(Box::new(SelectionFilter::Any));
+    let other = ObjectOrPlayerFilter::Another(Box::new(ObjectOrPlayerFilter::Any));
 
     let offered = enumerate_legal_selections_excluding(&game, &other, None, 0, identity);
 
@@ -150,7 +150,7 @@ fn any_other_target_is_not_the_player_the_first_instance_took() {
 #[test]
 fn target_opponent_is_each_opponent_and_never_the_controller() {
     let game = setup_game(3);
-    let opponents = SelectionFilter::Player(PlayerSet::Opponents);
+    let opponents = ObjectOrPlayerFilter::Player(PlayerSet::Opponents);
     for controller in 0..3 {
         let others: Vec<ObjectOrPlayerId> = (0..3).filter(|&seat| seat != controller).map(ObjectOrPlayerId::Player).collect();
         assert_eq!(enumerate_legal_selections_excluding(&game, &opponents, None, controller, FilterIdentity::NONE), others);
@@ -446,7 +446,7 @@ fn a_later_mode_is_not_offered_the_player_an_earlier_mode_took() {
     let mut game = setup_game(3);
     cast(divided_envoy()).paying_with(&[(ManaType::White, 1), (ManaType::Black, 1), (ManaType::Green, 3)]).and_resolve().on(&mut game);
     let trigger_source = game.pending_triggers[0].origin.identity().source.id;
-    let legal = enumerate_legal_selections_excluding(&game, &SelectionFilter::Player(PlayerSet::Everyone), None, 0, FilterIdentity::NONE);
+    let legal = enumerate_legal_selections_excluding(&game, &ObjectOrPlayerFilter::Player(PlayerSet::Everyone), None, 0, FilterIdentity::NONE);
     assert_eq!(legal.len(), 3, "the control: every seat is a player target");
 
     let answers = ScriptedDecisionProvider::new();
@@ -835,7 +835,7 @@ fn demonic_pact_with_no_mode_left_is_removed() {
     let pact = put_on_battlefield(&mut game, demonic_pact(), 0);
     let ability = get_effective_abilities(&game, pact)[0].id;
     let identity = AbilityRef { source: game.object_ref(pact).expect("on the battlefield"), ability };
-    let record = ModesChosen { turn: game.turn_number, scope: ChosenBefore::WhileItExists, modes: modes_numbered(&[1, 2, 3, 4]) };
+    let record = ModesChosen { turn: game.turn_number, scope: ChosenBefore::WhileTheObjectExists, modes: modes_numbered(&[1, 2, 3, 4]) };
     game.history.modes_chosen.insert(identity, record);
     to_upkeep(&mut game, 0);
 

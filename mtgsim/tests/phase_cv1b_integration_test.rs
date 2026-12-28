@@ -62,7 +62,7 @@ use mtgsim::cards::printings::lightning_bolt;
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{
-    AffectedSet, AmountExpr, CounterType, Duration, Effect, EffectRecipient, ObjectSet, PlayerSet, Primitive, SelectionFilter,
+    AffectedSet, AmountExpr, CounterKind, Duration, Effect, EffectRecipient, ObjectSet, PlayerSet, EffectPrimitive, ObjectOrPlayerFilter,
     TargetCount,
 };
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, RowId};
@@ -169,7 +169,7 @@ fn a_creature_exiled_and_returned_is_a_new_object() {
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     resolve_uncast_on_the_stack(&mut game, giant_growth(), 0, vec![ObjectOrPlayerId::Object(bears)]);
     game.execute_action(
-        GameAction::AddCounters { subject: ObjectOrPlayerId::Object(bears), counter: CounterType::PlusOnePlusOne, n: 1, by: 0 },
+        GameAction::AddCounters { subject: ObjectOrPlayerId::Object(bears), counter: CounterKind::PlusOnePlusOne, n: 1, by: 0 },
         &test_ctx(),
     )
     .unwrap();
@@ -181,7 +181,7 @@ fn a_creature_exiled_and_returned_is_a_new_object() {
 
     assert_eq!(power_toughness(&game, bears), (Some(2), Some(2)), "no pump, no counter");
     assert!(game.continuous_effects.is_empty(), "the pump's row named only the old object");
-    assert_eq!(game.battlefield[&bears].counter_count(CounterType::PlusOnePlusOne), 0);
+    assert_eq!(game.battlefield[&bears].counter_count(CounterKind::PlusOnePlusOne), 0);
     assert_eq!(game.battlefield[&aura].attached_to, None, "the Aura is left for CR 704.5m");
     assert!(has_summoning_sickness(&game, bears));
 }
@@ -403,7 +403,7 @@ fn a_stolen_creature_destroyed_goes_home_as_a_new_object() {
     resolve_uncast_on_the_stack(&mut game, mtgsim::cards::printings::act_of_treason(), 0, vec![ObjectOrPlayerId::Object(bears)]);
     assert_eq!(mtgsim::oracle::characteristics::get_effective_controller(&game, bears), Some(0));
     game.execute_action(
-        GameAction::AddCounters { subject: ObjectOrPlayerId::Object(bears), counter: CounterType::PlusOnePlusOne, n: 1, by: 0 },
+        GameAction::AddCounters { subject: ObjectOrPlayerId::Object(bears), counter: CounterKind::PlusOnePlusOne, n: 1, by: 0 },
         &test_ctx(),
     )
     .unwrap();
@@ -469,8 +469,8 @@ fn anthem_bearer() -> Arc<CardData> {
         .color(Color::White)
         .card_type(CardType::Creature)
         .power_toughness(2, 2)
-        .ability(mtgsim::test_support::textless_static(Effect::Atom(
-            Primitive::ModifyPowerToughness(AmountExpr::Fixed(1), AmountExpr::Fixed(1), Duration::WhileSourceOnBattlefield),
+        .ability(mtgsim::test_support::textless_static(Effect::Instruction(
+            EffectPrimitive::ModifyPowerToughness(AmountExpr::Fixed(1), AmountExpr::Fixed(1), Duration::WhileThisObjectOnBattlefield),
             EffectRecipient::FilteredPermanents(ObjectFilter::And(
                 Box::new(ObjectFilter::ByType(CardType::Creature)),
                 Box::new(ObjectFilter::ByController(PlayerRef::You)),
@@ -528,13 +528,13 @@ fn lasting_shape() -> Arc<CardData> {
         .card_type(CardType::Sorcery)
         .ability(spell_ability(
             "Choose a creature. Target creature becomes a copy of it.",
-            Effect::Atom(
-                Primitive::Copy {
-                    roles: CopyRoles::RecipientsCopyChosen(SelectionFilter::Creature),
+            Effect::Instruction(
+                EffectPrimitive::Copy {
+                    roles: CopyRoles::RecipientsCopyChosen(ObjectOrPlayerFilter::Creature),
                     except: Vec::new(),
                     duration: Duration::Indefinite,
                 },
-                EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
+                EffectRecipient::Target(ObjectOrPlayerFilter::Creature, TargetCount::Exactly(1)),
             ),
         ))
         .build()
@@ -650,7 +650,7 @@ fn mirrorform_copies_enter_nothing_and_trigger_nothing() {
 
     resolve_uncast_on_the_stack(&mut game, mirrorform(), 0, vec![ObjectOrPlayerId::Object(breaker)]);
     assert_eq!(get_effective_name(&game, bears), "Chainbreaker");
-    assert_eq!(counters(&game, bears, CounterType::MinusOneMinusOne), 0);
+    assert_eq!(counters(&game, bears, CounterKind::MinusOneMinusOne), 0);
     assert_eq!(power_toughness(&game, bears), (Some(3), Some(3)));
 }
 
@@ -666,14 +666,14 @@ fn mirrorform_copies_enter_nothing_and_trigger_nothing() {
 fn mirrorform_copies_only_the_printed_values() {
     let mut game = setup_two_player_game();
     let angel = put_on_battlefield(&mut game, serra_angel(), 1);
-    game.add_counters(angel, CounterType::PlusOnePlusOne, 1);
+    game.add_counters(angel, CounterKind::PlusOnePlusOne, 1);
     game.battlefield.get_mut(&angel).unwrap().tapped = true;
     resolve_uncast_on_the_stack(&mut game, giant_growth(), 1, vec![ObjectOrPlayerId::Object(angel)]);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
 
     resolve_uncast_on_the_stack(&mut game, mirrorform(), 0, vec![ObjectOrPlayerId::Object(angel)]);
     assert_eq!(power_toughness(&game, bears), (Some(4), Some(4)));
-    assert_eq!(counters(&game, bears, CounterType::PlusOnePlusOne), 0);
+    assert_eq!(counters(&game, bears, CounterKind::PlusOnePlusOne), 0);
     assert!(!game.battlefield[&bears].tapped);
     assert_eq!(get_effective_colors(&game, bears), std::collections::HashSet::from([Color::White]));
 }
@@ -760,10 +760,10 @@ fn another_pumper() -> Arc<CardData> {
         .ability(activated_ability(
             "{T}: Another target creature gets +1/+1 until end of turn.",
             vec![mtgsim::types::costs::Cost::TapSelf],
-            Effect::Atom(
-                Primitive::ModifyPowerToughness(AmountExpr::Fixed(1), AmountExpr::Fixed(1), Duration::UntilEndOfTurn),
+            Effect::Instruction(
+                EffectPrimitive::ModifyPowerToughness(AmountExpr::Fixed(1), AmountExpr::Fixed(1), Duration::UntilEndOfTurn),
                 EffectRecipient::Target(
-                    SelectionFilter::Permanent(mtgsim::cards::authoring::another(ObjectFilter::ByType(CardType::Creature))),
+                    ObjectOrPlayerFilter::Permanent(mtgsim::cards::authoring::another(ObjectFilter::ByType(CardType::Creature))),
                     TargetCount::Exactly(1),
                 ),
             ),
@@ -1057,16 +1057,16 @@ fn a_declined_may_keeps_the_next_instance_on_its_own_target() {
     let mut game = setup_two_player_game();
     let (first, second) = (put_on_battlefield(&mut game, grizzly_bears(), 0), put_on_battlefield(&mut game, grizzly_bears(), 0));
     let pump = |n: u64| {
-        Effect::Atom(
-            Primitive::ModifyPowerToughness(AmountExpr::Fixed(n), AmountExpr::Fixed(n), Duration::UntilEndOfTurn),
-            EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
+        Effect::Instruction(
+            EffectPrimitive::ModifyPowerToughness(AmountExpr::Fixed(n), AmountExpr::Fixed(n), Duration::UntilEndOfTurn),
+            EffectRecipient::Target(ObjectOrPlayerFilter::Creature, TargetCount::Exactly(1)),
         )
     };
     let effect = Effect::Sequence(vec![
         Effect::Optional { chooser: mtgsim::types::effects::PlayerRef::You, effect: Box::new(pump(2)) },
         pump(1),
     ]);
-    assert_eq!(effect.instances().len(), 2, "the may's target is an instance");
+    assert_eq!(effect.target_instances().len(), 2, "the may's target is an instance");
 
     let source = game.add_object(GameObject::new(grizzly_bears(), 0, Zone::Stack));
     let mut targets = ChosenTargets::NONE;
@@ -1139,7 +1139,7 @@ fn a_later_copy_takes_back_the_counters_a_doubler_made_of_the_exception() {
     assert!(dp.answer_queue_is_empty());
 
     assert_eq!(get_effective_name(&game, spark), "Essence of Might");
-    assert_eq!(counters(&game, spark, CounterType::PlusOnePlusOne), 0);
+    assert_eq!(counters(&game, spark, CounterKind::PlusOnePlusOne), 0);
     assert_eq!(power_toughness(&game, spark), (Some(6), Some(6)));
 }
 
@@ -1157,8 +1157,8 @@ fn shared_shape() -> Arc<CardData> {
         .card_type(CardType::Sorcery)
         .ability(spell_ability(
             "Each creature you control becomes a copy of target creature until end of turn, except it doesn't copy that creature's color.",
-            Effect::Atom(
-                Primitive::Copy {
+            Effect::Instruction(
+                EffectPrimitive::Copy {
                     roles: CopyRoles::FilteredCopyRecipient {
                         filter: ObjectFilter::And(
                             Box::new(ObjectFilter::ByType(CardType::Creature)),
@@ -1169,7 +1169,7 @@ fn shared_shape() -> Arc<CardData> {
                     except: vec![CopyException::DoesNotCopy(Characteristic::Color)],
                     duration: Duration::UntilEndOfTurn,
                 },
-                EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
+                EffectRecipient::Target(ObjectOrPlayerFilter::Creature, TargetCount::Exactly(1)),
             ),
         ))
         .build()

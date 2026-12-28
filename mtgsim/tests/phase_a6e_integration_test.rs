@@ -20,7 +20,7 @@ use mtgsim::test_support::{
     copy_onto, creature_with_abilities, effect_ctx, place_on_battlefield, put_in_hand, put_on_battlefield,
     setup_two_player_game, textless_static, test_ctx, vanilla_creature, deal_noncombat_damage_directly,
 };
-use mtgsim::types::effects::{CounterType, Effect, ObjectFilter, ObjectSet};
+use mtgsim::types::effects::{CounterKind, Effect, ObjectFilter, ObjectSet};
 use mtgsim::types::ids::ObjectOrPlayerId;
 use mtgsim::types::replacement::{EnterMods, EntryCounters, EnterModsTemplate, EventPattern, ReplacementDef, Rewrite};
 use mtgsim::types::zones::{Zone, ZoneChangeAct, ZoneChangePattern};
@@ -34,7 +34,7 @@ use mtgsim::types::zones::{Zone, ZoneChangeAct, ZoneChangePattern};
 fn warded(name: &str) -> Arc<CardData> {
     creature_with_abilities(name, 2, 2, vec![textless_static(Effect::Replacement(Box::new(ReplacementDef::new(
             EventPattern::DealDamage { source: None, combat: None },
-            ObjectSet::SourceOnly,
+            ObjectSet::ThisObjectOnly,
             Rewrite::Prevent,
         ))))])
 }
@@ -43,7 +43,7 @@ fn warded(name: &str) -> Arc<CardData> {
 fn enters_tapped() -> Arc<CardData> {
     creature_with_abilities("Tapped Arrival", 2, 2, vec![textless_static(Effect::Replacement(Box::new(ReplacementDef::new(
             EventPattern::EnterBattlefield { cast: None },
-            ObjectSet::SourceOnly,
+            ObjectSet::ThisObjectOnly,
             Rewrite::EnterWith(EnterModsTemplate::tapped()),
         ))))])
 }
@@ -83,13 +83,13 @@ fn a_pattern_watches_an_entry_only_where_the_move_could_be_one() {
 fn an_entry_that_affects_only_its_own_object_is_never_watched_from_in_place() {
     let entry = EventPattern::EnterBattlefield { cast: None };
     let tapped = Rewrite::EnterWith(EnterModsTemplate::tapped());
-    let own = ReplacementDef::new(entry.clone(), ObjectSet::SourceOnly, tapped.clone());
+    let own = ReplacementDef::new(entry.clone(), ObjectSet::ThisObjectOnly, tapped.clone());
     let others = ReplacementDef::new(entry, ObjectSet::battlefield_filter(ObjectFilter::All), tapped);
 
     assert!(own.action_kinds_in_place().is_empty());
     assert_eq!(others.action_kinds_in_place(), GameActionKindMask::of(GameActionKind::EnterBattlefield));
 
-    let counters = ReplacementDef::new(EventPattern::AddCounters { counter: None, by: None }, ObjectSet::SourceOnly, Rewrite::Prevent);
+    let counters = ReplacementDef::new(EventPattern::AddCounters { counter: None, by: None }, ObjectSet::ThisObjectOnly, Rewrite::Prevent);
     assert_eq!(
         counters.action_kinds_in_place(),
         GameActionKindMask::of(GameActionKind::AddCounters),
@@ -186,13 +186,13 @@ fn a_permanent_is_a_holder_while_it_has_a_replacement_counter() {
     let bear = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     let holds = |game: &GameState| game.replacement_counter_holders.contains_key(&bear);
 
-    game.add_counters(bear, CounterType::PlusOnePlusOne, 1);
+    game.add_counters(bear, CounterKind::PlusOnePlusOne, 1);
     assert!(!holds(&game), "a +1/+1 counter makes no replacement");
-    game.add_counters(bear, CounterType::Shield, 1);
+    game.add_counters(bear, CounterKind::Shield, 1);
     assert!(holds(&game));
-    game.remove_counters(bear, CounterType::PlusOnePlusOne, 1);
+    game.remove_counters(bear, CounterKind::PlusOnePlusOne, 1);
     assert!(holds(&game), "the shield is still on it");
-    game.remove_counters(bear, CounterType::Shield, 1);
+    game.remove_counters(bear, CounterKind::Shield, 1);
     assert!(!holds(&game), "its last replacement counter is gone");
 }
 
@@ -204,7 +204,7 @@ fn a_permanent_is_a_holder_while_it_has_a_replacement_counter() {
 fn a_permanent_that_enters_with_a_shield_counter_is_a_holder_as_it_lands() {
     let mut game = setup_two_player_game();
     let bear = game.add_object(GameObject::new(vanilla_creature(2, 2, &[]), 0, Zone::Battlefield));
-    let mods = EnterMods { counters: vec![EntryCounters { counter: CounterType::Shield, n: 1, by: None }], ..EnterMods::NONE };
+    let mods = EnterMods { counters: vec![EntryCounters { counter: CounterKind::Shield, n: 1, by: None }], ..EnterMods::NONE };
     place_on_battlefield(&mut game, bear, 0, &mods);
     assert!(game.replacement_counter_holders.contains_key(&bear));
 
@@ -212,10 +212,10 @@ fn a_permanent_that_enters_with_a_shield_counter_is_a_holder_as_it_lands() {
     game.execute_action(GameAction::Destroy { object: bear, cant_be_regenerated: false }, &effect_ctx(&game, source)).unwrap();
 
     assert!(game.battlefield.contains_key(&bear), "the shield replaced the destruction");
-    assert_eq!(game.battlefield[&bear].counter_count(CounterType::Shield), 0, "and was removed doing it");
+    assert_eq!(game.battlefield[&bear].counter_count(CounterKind::Shield), 0, "and was removed doing it");
     assert!(!game.replacement_counter_holders.contains_key(&bear));
 
-    game.add_counters(bear, CounterType::Stun, 1);
+    game.add_counters(bear, CounterKind::Stun, 1);
     game.change_zone(bear, Zone::Graveyard, ZoneChangeAct::Put, &test_ctx()).unwrap();
     assert!(!game.replacement_counter_holders.contains_key(&bear), "its counters ceased to exist as it left (CR 122.2)");
 }

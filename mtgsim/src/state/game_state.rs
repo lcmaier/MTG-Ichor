@@ -16,7 +16,7 @@ use crate::state::replacement_effects::{
 use crate::state::restrictions::RestrictionRegistry;
 use crate::state::shared_stores::{ObjectTable, SharedList};
 use crate::state::player::PlayerState;
-use crate::types::effects::{CounterType, Effect};
+use crate::types::effects::{CounterKind, Effect};
 use crate::types::mana::ManaSpent;
 use crate::types::ids::{
     AbilityId, ExtraTurnId, IdCollection, IdMap, IdSet, ObjectId, ObjectRef, PlayerId, Timestamp, ZoneChangeEpoch,
@@ -355,7 +355,7 @@ pub struct GameState {
     /// needs CR 110.2b's *default* controller — "the player who put that spell
     /// onto the stack" — and the `StackEntry` that recorded it has been taken by
     /// the time a permanent spell enters. The other two readers are the layer
-    /// walk's controller lookup and `Primitive::Exile`'s "is the source still
+    /// walk's controller lookup and `EffectPrimitive::Exile`'s "is the source still
     /// here" (CR 608.2m).
     ///
     /// Always `None` outside a resolution. `resolve_top_of_stack` clears it on
@@ -405,7 +405,7 @@ pub struct GameState {
     /// another on Wednesday. The id does not: it names the entry, and the
     /// turn that begins from it carries it (`Self::extra_turn`).
     ///
-    /// Pushed by `Primitive::ExtraTurn` and drained by
+    /// Pushed by `EffectPrimitive::TakeExtraTurn` and drained by
     /// [`Self::next_turn_taker`]. Only extra turns are stored: a natural turn
     /// is the rotation's next seat (`turn_rotation`), computed rather than
     /// queued, since that order changes when a player leaves (CR 800.4).
@@ -539,7 +539,7 @@ pub struct GameState {
 
     /// The permanents holding a counter that generates a replacement effect:
     /// a shield, stun or finality counter (CR 122.1c/d/h,
-    /// `CounterType::makes_a_replacement`). The gather's counter leg reads
+    /// `CounterKind::makes_a_replacement`). The gather's counter leg reads
     /// these in place of every permanent's counters. Not hung off the ability
     /// list: such a counter works on a permanent that lost its abilities
     /// (Balustrade Wurm's ruling, 2024-09-20).
@@ -676,7 +676,7 @@ pub struct GameState {
     /// `GameState` because the entry that announces the creation is a member
     /// of a batch `create_tokens` proposes, which carries no definition.
     /// Saved and restored by `create_tokens` for a nested creation.
-    pub(crate) tokens_being_created: IdMap<ObjectId, Arc<crate::types::effects::TokenDef>>,
+    pub(crate) tokens_being_created: IdMap<ObjectId, Arc<crate::types::effects::TokenDefinition>>,
 
     /// CR 120.10's lethal damage, for the batch being performed: each
     /// creature or planeswalker its decided damage is dealt to, and how much
@@ -1621,7 +1621,7 @@ impl GameState {
         mods: &EnterMods,
         cause: EventCause,
     ) -> Result<(), String> {
-        let mut so_far: Vec<(CounterType, u32)> = Vec::new();
+        let mut so_far: Vec<(CounterKind, u32)> = Vec::new();
         for row in mods.counters.iter().filter(|row| row.n > 0) {
             let now = match so_far.iter_mut().find(|(kind, _)| *kind == row.counter) {
                 Some((_, count)) => {
@@ -1716,7 +1716,7 @@ impl GameState {
     /// timestamp and cannot allocate one, since it has no access to the game.
     /// No-op if `id` is not on the battlefield, and no timestamp is burned in
     /// that case.
-    pub fn add_counters(&mut self, id: ObjectId, counter_type: CounterType, n: u32) {
+    pub fn add_counters(&mut self, id: ObjectId, counter_type: CounterKind, n: u32) {
         if !self.battlefield.contains_key(&id) {
             return;
         }
@@ -1737,7 +1737,7 @@ impl GameState {
     /// route to the entity's method: a counter is a layer-walk input (CR
     /// 122.1a/b), so the write bumps the epoch — when it is a write. Removing
     /// nothing from a permanent carrying nothing writes nothing.
-    pub fn remove_counters(&mut self, id: ObjectId, counter_type: CounterType, n: u32) -> u32 {
+    pub fn remove_counters(&mut self, id: ObjectId, counter_type: CounterKind, n: u32) -> u32 {
         let Some(entry) = self.battlefield.get_mut(&id) else {
             return 0;
         };
@@ -1762,7 +1762,7 @@ impl GameState {
     /// How many counters of `counter_type` `subject` has: a permanent's, or a
     /// player's. 0 for an object off the battlefield, whose counters ceased
     /// to exist as it left (CR 122.2).
-    pub fn counter_count_of(&self, subject: crate::types::ids::ObjectOrPlayerId, counter_type: CounterType) -> u32 {
+    pub fn counter_count_of(&self, subject: crate::types::ids::ObjectOrPlayerId, counter_type: CounterKind) -> u32 {
         match subject {
             crate::types::ids::ObjectOrPlayerId::Object(id) => {
                 self.battlefield.get(&id).map_or(0, |entry| entry.counter_count(counter_type))
@@ -2185,7 +2185,7 @@ impl GameState {
                         source: id,
                         origin: EffectOrigin::StaticAbility { ability: ability.id, clause },
                         layer,
-                        duration: Duration::WhileSourceOnBattlefield,
+                        duration: Duration::WhileThisObjectOnBattlefield,
                         controller,
                         created_on_turn: arrived_on,
                         timestamp,
@@ -2360,7 +2360,7 @@ impl GameState {
         label: &str,
     ) -> Vec<(
         crate::engine::layers::types::RowClause,
-        &'a crate::types::effects::Primitive,
+        &'a crate::types::effects::EffectPrimitive,
         &'a crate::types::effects::EffectRecipient,
     )> {
         use crate::engine::layers::types::RowClause;
@@ -2368,7 +2368,7 @@ impl GameState {
         // CR 113.6b's statement and an "as long as" around the whole body
         // are the ability's, and CR 604.2's existence check asks both at each
         // layer. Only at the root: one anywhere else is loud below.
-        let (ability_condition, body) = ability.effect.with_its_condition();
+        let (ability_condition, body) = ability.effect.condition_and_body();
         let mut atoms = Vec::new();
         match body {
             // CR 113.2c — one paragraph, one ability, effects of several
@@ -2402,18 +2402,18 @@ impl GameState {
         label: &str,
         atoms: &mut Vec<(
             crate::engine::layers::types::RowClause,
-            &'a crate::types::effects::Primitive,
+            &'a crate::types::effects::EffectPrimitive,
             &'a crate::types::effects::EffectRecipient,
         )>,
     ) {
         match member {
-            Effect::Atom(p, r) => atoms.push((clause, p, r)),
+            Effect::Instruction(p, r) => atoms.push((clause, p, r)),
 
             // One sentence's changes to one recipient ("gets +2/+2 and has
             // trample"): one effect, under one clause.
-            Effect::Sequence(chain) if chain.iter().all(|link| matches!(link, Effect::Atom(..))) => {
+            Effect::Sequence(chain) if chain.iter().all(|link| matches!(link, Effect::Instruction(..))) => {
                 atoms.extend(chain.iter().filter_map(|link| match link {
-                    Effect::Atom(p, r) => Some((clause, p, r)),
+                    Effect::Instruction(p, r) => Some((clause, p, r)),
                     _ => None,
                 }));
             }
@@ -2480,7 +2480,7 @@ impl GameState {
             EffectRecipient::FilteredPermanents(filter) => {
                 Some(ObjectSet::battlefield_filter(filter.clone()))
             }
-            EffectRecipient::ThisObject => Some(ObjectSet::SourceOnly),
+            EffectRecipient::ThisObject => Some(ObjectSet::ThisObjectOnly),
             // Likewise unresolved: the host is read during the walk, which is
             // what makes it fine that this runs before the Aura is attached.
             EffectRecipient::Host => Some(ObjectSet::Host),
@@ -2519,50 +2519,50 @@ impl GameState {
     /// callers `debug_assert!` on it — a static ability that lowers to nothing
     /// is a card that silently does nothing.
     pub(crate) fn static_primitive_rows(
-        primitive: &crate::types::effects::Primitive,
+        primitive: &crate::types::effects::EffectPrimitive,
     ) -> Vec<(crate::engine::layers::types::Layer, crate::engine::layers::types::EffectModification)>
     {
         use crate::engine::layers::types::{EffectModification, Layer, PtValue};
-        use crate::types::effects::{ColorChange, Primitive};
+        use crate::types::effects::{ColorChange, EffectPrimitive};
 
         let single = |layer, modification| vec![(layer, modification)];
 
         match primitive {
-            Primitive::ModifyPowerToughness(p_expr, t_expr, _dur) => single(
+            EffectPrimitive::ModifyPowerToughness(p_expr, t_expr, _dur) => single(
                 Layer::Layer7cModifyPT,
                 EffectModification::ModifyPowerToughness {
                     power: PtValue::from_amount(p_expr),
                     toughness: PtValue::from_amount(t_expr),
                 },
             ),
-            Primitive::SetPowerToughness(p_expr, t_expr, _dur) => single(
+            EffectPrimitive::SetPowerToughness(p_expr, t_expr, _dur) => single(
                 Layer::Layer7bSetPT,
                 EffectModification::SetPowerToughness {
                     power: PtValue::from_amount(p_expr),
                     toughness: PtValue::from_amount(t_expr),
                 },
             ),
-            Primitive::SwitchPowerToughness(_dur) => {
+            EffectPrimitive::SwitchPowerToughness(_dur) => {
                 single(Layer::Layer7dSwitchPT, EffectModification::SwitchPowerToughness)
             }
-            Primitive::GrantKeywordFlag(kw, _dur) => {
-                single(Layer::Layer6Ability, EffectModification::GrantKeywordFlag(*kw))
+            EffectPrimitive::GrantFlagKeyword(kw, _dur) => {
+                single(Layer::Layer6Ability, EffectModification::GrantFlagKeyword(*kw))
             }
-            Primitive::RemoveKeywordFlag(kw, _dur) => {
-                single(Layer::Layer6Ability, EffectModification::RemoveKeywordFlag(*kw))
+            EffectPrimitive::LoseFlagKeyword(kw, _dur) => {
+                single(Layer::Layer6Ability, EffectModification::LoseFlagKeyword(*kw))
             }
-            Primitive::GrantAbility(def, _dur) => single(
+            EffectPrimitive::GrantAbility(def, _dur) => single(
                 Layer::Layer6Ability,
                 EffectModification::GrantAbility(def.clone()),
             ),
-            Primitive::LoseAbility(ability_id, _dur) => single(
+            EffectPrimitive::LoseAbility(ability_id, _dur) => single(
                 Layer::Layer6Ability,
                 EffectModification::LoseAbility(*ability_id),
             ),
-            Primitive::LoseAllAbilities(_dur) => {
+            EffectPrimitive::LoseAllAbilities(_dur) => {
                 single(Layer::Layer6Ability, EffectModification::LoseAllAbilities)
             }
-            Primitive::ChangeColor(color_change, _dur) => single(
+            EffectPrimitive::ChangeColor(color_change, _dur) => single(
                 Layer::Layer5Color,
                 match color_change {
                     ColorChange::Add(c) => EffectModification::AddColor(*c),
@@ -2573,11 +2573,11 @@ impl GameState {
             // CR 613.1b. The `PlayerRef` rather than a resolved id keeps this a pure
             // map from primitive to rows; `compute::resolve_set_controller` resolves it
             // during the walk, the only place CR 109.5's *current* controller can be asked.
-            Primitive::GainControl { to, .. } => single(
+            EffectPrimitive::GainControl { new_controller, .. } => single(
                 Layer::Layer2Control,
-                EffectModification::SetController(to.clone()),
+                EffectModification::SetController(new_controller.clone()),
             ),
-            Primitive::ChangeType(type_change, _dur) => {
+            EffectPrimitive::ChangeType(type_change, _dur) => {
                 type_change.modifications().into_iter().map(|m| (Layer::Layer4Type, m)).collect()
             }
             _ => Vec::new(),
@@ -2713,18 +2713,18 @@ mod tests {
         use super::*;
         use crate::types::card_types::CardType;
         use crate::types::effects::{
-            AmountExpr, Condition, Duration, Effect, EffectRecipient, ModalCount, ModalNode, Mode, ModeChooser,
-            ObjectFilter, Primitive, SelectionFilter, TargetCount,
+            AmountExpr, Condition, Duration, Effect, EffectRecipient, ModalCount, ModeList, Mode, ModeChooser,
+            ObjectFilter, EffectPrimitive, ObjectOrPlayerFilter, TargetCount,
         };
         use crate::test_support::textless_static;
 
         /// "Creatures you control get +1/+1", as an atom.
         fn anthem_atom() -> Effect {
-            Effect::Atom(
-                Primitive::ModifyPowerToughness(
+            Effect::Instruction(
+                EffectPrimitive::ModifyPowerToughness(
                     AmountExpr::Fixed(1),
                     AmountExpr::Fixed(1),
-                    Duration::WhileSourceOnBattlefield,
+                    Duration::WhileThisObjectOnBattlefield,
                 ),
                 EffectRecipient::FilteredPermanents(ObjectFilter::ByType(CardType::Creature)),
             )
@@ -2762,7 +2762,7 @@ mod tests {
         #[test]
         fn test_conditional_static_body_lowers_to_the_inner_atoms() {
             let ability = textless_static(Effect::Conditional(
-                Condition::SourceUntapped,
+                Condition::ThisObjectUntapped,
                 Box::new(anthem_atom()),
             ));
             let atoms = GameState::static_ability_atoms(&ability, "Test Card");
@@ -2782,7 +2782,7 @@ mod tests {
         #[should_panic(expected = "cannot express")]
         fn test_a_conditional_wrapping_an_unlowerable_body_is_loud() {
             let ability = textless_static(Effect::Conditional(
-                Condition::SourceUntapped,
+                Condition::ThisObjectUntapped,
                 Box::new(Effect::Optional { chooser: crate::types::effects::PlayerRef::You, effect: Box::new(anthem_atom()) }),
             ));
             let _ = GameState::static_ability_atoms(&ability, "Test Card");
@@ -2794,10 +2794,10 @@ mod tests {
         #[test]
         #[should_panic(expected = "cannot express")]
         fn test_modal_static_body_is_loud() {
-            let ability = textless_static(Effect::Modal(Box::new(ModalNode {
+            let ability = textless_static(Effect::Modal(Box::new(ModeList {
                 count: ModalCount::Exactly(1),
                 chooser: ModeChooser::Controller,
-                rules: crate::types::effects::ModeRules::DEFAULT,
+                rules: crate::types::effects::ModeRules::NONE,
                 modes: vec![Mode::new(anthem_atom())],
             })));
             let _ = GameState::static_ability_atoms(&ability, "Test Card");
@@ -2865,7 +2865,7 @@ mod tests {
         #[should_panic(expected = "cannot become an `ObjectSet`")]
         fn test_targeting_recipient_on_a_static_is_loud() {
             let _ = GameState::static_object_set(
-                &EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
+                &EffectRecipient::Target(ObjectOrPlayerFilter::Creature, TargetCount::Exactly(1)),
                 "Test Card",
             );
         }
@@ -2890,10 +2890,10 @@ mod tests {
 
             let card = CardDataBuilder::new("Nonsense Enchantment")
                 .card_type(CardType::Enchantment)
-                .ability(textless_static(Effect::Atom(
+                .ability(textless_static(Effect::Instruction(
                     // Drawing a card is not a continuous effect; there is no
                     // layer for it and never will be.
-                    Primitive::DrawCards(AmountExpr::Fixed(1)),
+                    EffectPrimitive::DrawCards(AmountExpr::Fixed(1)),
                     EffectRecipient::ThisObject,
                 )))
                 .build();
@@ -2980,10 +2980,10 @@ mod tests {
     fn an_announcements_targets_run_mode_after_mode() {
         use crate::engine::announcement::{Announcement, ChosenMode};
         use crate::engine::targeting::TargetInstance;
-        use crate::types::effects::{EffectRecipient, ModeIndex, PlayerSet, SelectionFilter, TargetCount};
+        use crate::types::effects::{EffectRecipient, ModeIndex, PlayerSet, ObjectOrPlayerFilter, TargetCount};
         use crate::types::ids::ObjectOrPlayer;
 
-        let player = EffectRecipient::Target(SelectionFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1));
+        let player = EffectRecipient::Target(ObjectOrPlayerFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1));
         let target = |seat| TargetInstance::new(player.clone(), vec![ObjectOrPlayer::Player(seat)]);
         let announced = Announcement::Modes(vec![
             ChosenMode { mode: ModeIndex::printed(1), targets: vec![target(1)] },
@@ -3004,7 +3004,7 @@ mod tests {
         use crate::cards::printings::{ashaya_soul_of_the_wild, kird_ape, opalescence, urborg_tomb_of_yawgmoth};
         use crate::objects::card_data::{AbilityType, CardData};
         use crate::types::card_types::{CardType, CreatureType, LandType, Subtype, Supertype};
-        use crate::types::keywords::KeywordFlag;
+        use crate::types::keywords::FlagKeyword;
 
         /// A sanity check on the lowering of each card: the rows a static ability
         /// registers are what the tests reason about.
@@ -3057,7 +3057,7 @@ mod tests {
             )]);
             assert_eq!(rows(flight_clause()), vec![(
                 Layer::Layer6Ability,
-                EffectModification::GrantKeywordFlag(KeywordFlag::Flying)
+                EffectModification::GrantFlagKeyword(FlagKeyword::Flying)
             )]);
             assert_eq!(rows(simian_clause()), vec![(
                 Layer::Layer4Type,

@@ -8,7 +8,7 @@ use crate::engine::combat::keywords::{
 use crate::oracle::characteristics::{has_keyword, get_effective_power};
 use crate::state::game_state::GameState;
 use crate::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
-use crate::types::keywords::KeywordFlag;
+use crate::types::keywords::FlagKeyword;
 use crate::decision::ask::ask_assign_combat_damage;
 use crate::decision::provider::DecisionProvider;
 
@@ -57,7 +57,7 @@ pub fn assign_combat_damage(
             }
             let damage = power as u64;
 
-            let has_trample = has_keyword(game, id, KeywordFlag::Trample);
+            let has_trample = has_keyword(game, id, FlagKeyword::Trample);
 
             if !attacking_info.is_blocked {
                 // Unblocked attacker: damage goes to attack target (rule 510.1b)
@@ -214,7 +214,7 @@ mod tests {
     use super::*;
     use crate::test_support::test_ctx;
     use crate::state::battlefield::{AttackTarget, AttackingInfo};
-    use crate::types::keywords::KeywordFlag;
+    use crate::types::keywords::FlagKeyword;
     use crate::decision::question::{Question, DecisionOption};
     use crate::decision::provider::ScriptedDecisionProvider;
     use crate::test_support::{
@@ -386,7 +386,7 @@ mod tests {
     #[test]
     fn test_first_striker_deals_damage_in_first_step_only() {
         let mut game = GameState::new(2, 20);
-        let fs = place_creature_with_keywords(&mut game, 0, 2, 1, &[KeywordFlag::FirstStrike]);
+        let fs = place_creature_with_keywords(&mut game, 0, 2, 1, &[FlagKeyword::FirstStrike]);
         set_attacking(&mut game, fs, 1);
 
         let dp = ScriptedDecisionProvider::new();
@@ -408,7 +408,7 @@ mod tests {
     #[test]
     fn test_double_striker_deals_damage_in_both_steps() {
         let mut game = GameState::new(2, 20);
-        let ds = place_creature_with_keywords(&mut game, 0, 1, 1, &[KeywordFlag::DoubleStrike]);
+        let ds = place_creature_with_keywords(&mut game, 0, 1, 1, &[FlagKeyword::DoubleStrike]);
         set_attacking(&mut game, ds, 1);
 
         let dp = ScriptedDecisionProvider::new();
@@ -451,7 +451,7 @@ mod tests {
     #[test]
     fn test_first_strike_and_normal_in_same_combat() {
         let mut game = GameState::new(2, 20);
-        let fs = place_creature_with_keywords(&mut game, 0, 2, 1, &[KeywordFlag::FirstStrike]);
+        let fs = place_creature_with_keywords(&mut game, 0, 2, 1, &[FlagKeyword::FirstStrike]);
         let normal = place_creature_with_pt(&mut game, 0, 3, 3);
         set_attacking(&mut game, fs, 1);
         set_attacking(&mut game, normal, 1);
@@ -475,7 +475,7 @@ mod tests {
     fn test_first_strike_blocker_deals_in_first_step() {
         let mut game = GameState::new(2, 20);
         let attacker = place_creature_with_pt(&mut game, 0, 3, 3);
-        let fs_blocker = place_creature_with_keywords(&mut game, 1, 2, 2, &[KeywordFlag::FirstStrike]);
+        let fs_blocker = place_creature_with_keywords(&mut game, 1, 2, 2, &[FlagKeyword::FirstStrike]);
         set_attacking(&mut game, attacker, 1);
         set_blocked_by(&mut game, attacker, vec![fs_blocker]);
         set_blocking(&mut game, fs_blocker, vec![attacker]);
@@ -502,7 +502,7 @@ mod tests {
     #[test]
     fn test_trample_excess_damages_player() {
         let mut game = GameState::new(2, 20);
-        let trampler = place_creature_with_keywords(&mut game, 0, 4, 4, &[KeywordFlag::Trample]);
+        let trampler = place_creature_with_keywords(&mut game, 0, 4, 4, &[FlagKeyword::Trample]);
         let blocker = place_creature_with_pt(&mut game, 1, 1, 2);
         set_attacking(&mut game, trampler, 1);
         set_blocked_by(&mut game, trampler, vec![blocker]);
@@ -534,7 +534,7 @@ mod tests {
     #[test]
     fn test_trample_no_blockers_remain_all_to_player() {
         let mut game = GameState::new(2, 20);
-        let trampler = place_creature_with_keywords(&mut game, 0, 3, 3, &[KeywordFlag::Trample]);
+        let trampler = place_creature_with_keywords(&mut game, 0, 3, 3, &[FlagKeyword::Trample]);
         set_attacking(&mut game, trampler, 1);
         // Blocked but all blockers removed
         if let Some(entry) = game.battlefield.get_mut(&trampler) {
@@ -557,7 +557,7 @@ mod tests {
     #[test]
     fn test_trample_not_enough_power_no_overflow() {
         let mut game = GameState::new(2, 20);
-        let trampler = place_creature_with_keywords(&mut game, 0, 2, 2, &[KeywordFlag::Trample]);
+        let trampler = place_creature_with_keywords(&mut game, 0, 2, 2, &[FlagKeyword::Trample]);
         let blocker = place_creature_with_pt(&mut game, 1, 1, 3);
         set_attacking(&mut game, trampler, 1);
         set_blocked_by(&mut game, trampler, vec![blocker]);
@@ -585,7 +585,7 @@ mod tests {
         let mut game = GameState::new(2, 20);
         let trampler = place_creature_with_keywords(
             &mut game, 0, 4, 4,
-            &[KeywordFlag::Trample, KeywordFlag::Deathtouch],
+            &[FlagKeyword::Trample, FlagKeyword::Deathtouch],
         );
         let blocker = place_creature_with_pt(&mut game, 1, 2, 5);
         set_attacking(&mut game, trampler, 1);
@@ -629,9 +629,9 @@ mod tests {
         let mut game = GameState::new(2, 20);
         let trampler = place_creature_with_keywords(
             &mut game, 0, 4, 4,
-            &[KeywordFlag::Trample, KeywordFlag::Deathtouch],
+            &[FlagKeyword::Trample, FlagKeyword::Deathtouch],
         );
-        let blocker = place_creature_with_keywords(&mut game, 1, 2, 2, &[KeywordFlag::Indestructible]);
+        let blocker = place_creature_with_keywords(&mut game, 1, 2, 2, &[FlagKeyword::Indestructible]);
         game.battlefield.get_mut(&blocker).unwrap().damage_marked = 2;
         set_attacking(&mut game, trampler, 1);
         set_blocked_by(&mut game, trampler, vec![blocker]);
@@ -654,8 +654,8 @@ mod tests {
         // the same combat damage step". One blocker on two tramplers: the first
         // owes it all 3, so the second owes it nothing.
         let mut game = GameState::new(2, 20);
-        let first = place_creature_with_keywords(&mut game, 0, 3, 3, &[KeywordFlag::Trample]);
-        let second = place_creature_with_keywords(&mut game, 0, 3, 3, &[KeywordFlag::Trample]);
+        let first = place_creature_with_keywords(&mut game, 0, 3, 3, &[FlagKeyword::Trample]);
+        let second = place_creature_with_keywords(&mut game, 0, 3, 3, &[FlagKeyword::Trample]);
         let blocker = place_creature_with_pt(&mut game, 1, 0, 3);
         for attacker in [first, second] {
             set_attacking(&mut game, attacker, 1);

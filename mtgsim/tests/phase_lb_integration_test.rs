@@ -17,7 +17,7 @@ use mtgsim::oracle::characteristics::{
 };
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::colors::Color;
-use mtgsim::types::keywords::KeywordFlag;
+use mtgsim::types::keywords::FlagKeyword;
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::zones::Zone;
 use mtgsim::decision::question::{Question, DecisionOption, PriorityAction};
@@ -439,8 +439,8 @@ fn zhalfirin_shapecraft_leaves_types_and_abilities_alone() {
     assert_eq!((get_effective_power(&game, angel), get_effective_toughness(&game, angel)), (Some(4), Some(3)));
     assert!(get_effective_types(&game, angel).contains(&CardType::Creature));
     assert!(get_effective_subtypes(&game, angel).contains(&Subtype::Creature(CreatureType::Angel)));
-    assert!(has_keyword(&game, angel, KeywordFlag::Flying));
-    assert!(has_keyword(&game, angel, KeywordFlag::Vigilance));
+    assert!(has_keyword(&game, angel, FlagKeyword::Flying));
+    assert!(has_keyword(&game, angel, FlagKeyword::Vigilance));
 }
 
 // ---------------------------------------------------------------------------

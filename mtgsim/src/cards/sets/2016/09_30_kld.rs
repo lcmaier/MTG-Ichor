@@ -7,7 +7,7 @@ use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
 use crate::types::cost_modification::{CostChange, CostModificationDef};
-use crate::types::effects::{CounterType, Effect};
+use crate::types::effects::{CounterKind, Effect};
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::triggers::{Multiplicity, TriggerCondition, TriggerEvent, TriggerMultiplierDef, TriggerSubject};
 
@@ -46,7 +46,7 @@ pub fn foundry_inspector() -> Arc<CardData> {
 /// > You draw two cards, lose 2 life, and get {E}{E} (two energy counters).
 ///
 /// **The producer of a player's counters, with nothing else in it**: RE-2's
-/// draw instruction, RA's life loss, and `Primitive::GetCounters` — the one
+/// draw instruction, RA's life loss, and `EffectPrimitive::GetCounters` — the one
 /// new primitive, resolved to its controller.
 ///
 /// # The rulings (Scryfall, 2026-09-13), and where each is tested
@@ -77,7 +77,7 @@ pub fn live_fast() -> Arc<CardData> {
             Effect::Sequence(vec![
                 you().draw_cards(2),
                 you().lose_life(2),
-                you().gets_counters(CounterType::Energy, 2),
+                you().gets_counters(CounterKind::Energy, 2),
             ]),
         ))
         .build()

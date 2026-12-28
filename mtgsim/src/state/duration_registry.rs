@@ -550,7 +550,7 @@ mod tests {
         let mut reg: DurationRegistry<KeyedRow> = DurationRegistry::new();
         let src = new_object_id();
         let keyed = |rank: u8| {
-            let mut r = Row::new(src, Duration::WhileSourceOnBattlefield);
+            let mut r = Row::new(src, Duration::WhileThisObjectOnBattlefield);
             r.rank = rank;
             KeyedRow(r)
         };
@@ -648,7 +648,7 @@ mod tests {
         let mut reg: DurationRegistry<Row> = DurationRegistry::new();
         let src = new_object_id();
         reg.add(Row::new(src, Duration::UntilEndOfTurn));
-        reg.add(Row::new(src, Duration::WhileSourceOnBattlefield));
+        reg.add(Row::new(src, Duration::WhileThisObjectOnBattlefield));
         reg.add(Row::new(src, Duration::Indefinite));
 
         assert_eq!(reg.remove_expired_at_cleanup(0, 1).len(), 1);

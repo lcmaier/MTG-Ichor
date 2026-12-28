@@ -11,8 +11,8 @@ use crate::cards::authoring::{
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, EnchantmentType, LandType, PlaneswalkerType, Subtype, Subtypes, Supertype, CardTypes};
 use crate::types::colors::Color;
-use crate::types::effects::{AmountExpr, Condition, ObjectFilter, PlayerFact, PlayerRef, SelectionFilter, TypeChange, Antecedent, CounterType, Duration, Effect, EffectRecipient, Primitive};
-use crate::types::keywords::KeywordFlag;
+use crate::types::effects::{AmountExpr, Condition, ObjectFilter, PlayerFact, PlayerRef, ObjectOrPlayerFilter, TypeChange, ObjectAntecedent, CounterKind, Duration, Effect, EffectRecipient, EffectPrimitive};
+use crate::types::keywords::FlagKeyword;
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::zones::ZoneSet;
 use crate::types::history::CountIs;
@@ -197,7 +197,7 @@ pub fn urborg_effect() -> Arc<CardData> {
 /// [`land_creatures_have_flying`] — the text matches the filter.
 ///
 /// Nonsense as a Magic card, but it is the only ability-granting channel that
-/// exists today: `Primitive::GrantKeywordFlag` registers a real Layer 6 effect
+/// exists today: `EffectPrimitive::GrantFlagKeyword` registers a real Layer 6 effect
 /// through `register_static_effects`. Used by ATOM-305.7-003 to show that an
 /// ability granted by another effect survives Blood Moon — CR 305.7's "this
 /// doesn't remove any abilities that were granted to the land by other effects".
@@ -209,7 +209,7 @@ pub fn lands_have_flying() -> Arc<CardData> {
         .rules_text("Lands have flying.")
         .ability(static_ability(
             "Lands have flying.",
-            each(land()).gains_keyword(KeywordFlag::Flying),
+            each(land()).gains_keyword(FlagKeyword::Flying),
         ))
         .build()
 }
@@ -233,7 +233,7 @@ pub fn lands_have_flying() -> Arc<CardData> {
 /// live, but no card reaches it.
 ///
 /// Nonsense as a Magic card, in the same way and for the same reason as
-/// `lands_have_flying`. `Primitive::GrantKeywordFlag` is used because it is the one
+/// `lands_have_flying`. `EffectPrimitive::GrantFlagKeyword` is used because it is the one
 /// Layer 6 channel wired end to end today.
 ///
 /// Deliberately has NO `Basic` supertype, so Blood Moon's filter matches it.
@@ -243,7 +243,7 @@ pub fn land_creatures_have_flying() -> Arc<CardData> {
         .rules_text("Creatures have flying.")
         .ability(static_ability(
             "Creatures have flying.",
-            each(creature()).gains_keyword(KeywordFlag::Flying),
+            each(creature()).gains_keyword(FlagKeyword::Flying),
         ))
         .build()
 }
@@ -358,10 +358,10 @@ pub fn flight_clause() -> Arc<CardData> {
         // not creature: the condition is what decides whether the grant does
         // anything, and an Aura that could only enchant creatures could not
         // have a condition worth reading.
-        .enchant_filter(SelectionFilter::Permanent(ObjectFilter::All))
+        .enchant_filter(ObjectOrPlayerFilter::Permanent(ObjectFilter::All))
         .ability(static_ability(
             "As long as enchanted permanent is a creature, it has flying.",
-            as_long_as(Condition::HostMatches(creature()), host().gains_keyword(KeywordFlag::Flying)),
+            as_long_as(Condition::HostMatches(creature()), host().gains_keyword(FlagKeyword::Flying)),
         ))
         .build()
 }
@@ -504,7 +504,7 @@ pub fn teferi_flash_clause() -> Arc<CardData> {
                     creature().and(ObjectFilter::ByOwner(PlayerRef::You)),
                     ZoneSet::EVERYWHERE_BUT_BATTLEFIELD,
                 ).gains_keyword(
-                KeywordFlag::Flash,
+                FlagKeyword::Flash,
             ),
         ))
         .build()
@@ -593,7 +593,7 @@ pub fn exiled_ancestor() -> Arc<CardData> {
 /// Legendary Planeswalker Creature — Grist Insect", so on the stack it is a
 /// creature spell (Essence Scatter can counter it, and Thalia, Guardian of
 /// Thraben does not tax it), and once it enters it is a planeswalker and
-/// nothing else. The clause is a `SourceOnly` row, which reaches Grist only
+/// nothing else. The clause is a `ThisObjectOnly` row, which reaches Grist only
 /// because Grist is a member of every pass wherever it is
 /// (`layers::board::source_joins`).
 pub fn grist_insect_clause() -> Arc<CardData> {
@@ -670,7 +670,7 @@ pub fn pocket_griffin() -> Arc<CardData> {
         .rules_text("As long as this card is in your hand, creatures you control have flying.")
         .ability(functioning_in(
             ZoneSet::HAND,
-            static_ability("As long as this card is in your hand, creatures you control have flying.", each(creatures_you_control()).gains_keyword(KeywordFlag::Flying)),
+            static_ability("As long as this card is in your hand, creatures you control have flying.", each(creatures_you_control()).gains_keyword(FlagKeyword::Flying)),
         ))
         .build()
 }
@@ -758,7 +758,7 @@ pub fn flying_five_five() -> Arc<CardData> {
         .color(Color::White)
         .mana_cost(ManaCost::build(&[ManaType::White], 4))
         .power_toughness(5, 5)
-        .keyword_flag(KeywordFlag::Flying)
+        .flag_keyword(FlagKeyword::Flying)
         .build()
 }
 
@@ -773,7 +773,7 @@ pub fn flying_five_five() -> Arc<CardData> {
 /// while he is a creature.
 pub fn kaito_shaped() -> Arc<CardData> {
     const KAITO_SHAPED_TEXT: &str = "As long as Kaito-shaped has one or more loyalty counters on it, it's a 3/4 Ninja creature.";
-    let with_counters = Condition::CounterCount { object: Antecedent::ThisObject, kind: Some(CounterType::Loyalty), count: CountIs::AtLeast(1) };
+    let with_counters = Condition::CounterCount { object: ObjectAntecedent::ThisObject, kind: Some(CounterKind::Loyalty), count: CountIs::AtLeast(1) };
     let ninja_creature = TypeChange {
         set_types: Some(CardTypes::from([CardType::Creature])),
         add_subtypes: vec![Subtype::Creature(CreatureType::Ninja)],
@@ -788,12 +788,12 @@ pub fn kaito_shaped() -> Arc<CardData> {
         .ability(static_ability(KAITO_SHAPED_TEXT, Effect::Conditional(
             with_counters,
             Box::new(Effect::Sequence(vec![
-                Effect::Atom(
-                    Primitive::ChangeType(ninja_creature, Duration::WhileSourceOnBattlefield),
+                Effect::Instruction(
+                    EffectPrimitive::ChangeType(ninja_creature, Duration::WhileThisObjectOnBattlefield),
                     EffectRecipient::ThisObject,
                 ),
-                Effect::Atom(
-                    Primitive::SetPowerToughness(AmountExpr::Fixed(3), AmountExpr::Fixed(4), Duration::WhileSourceOnBattlefield),
+                Effect::Instruction(
+                    EffectPrimitive::SetPowerToughness(AmountExpr::Fixed(3), AmountExpr::Fixed(4), Duration::WhileThisObjectOnBattlefield),
                     EffectRecipient::ThisObject,
                 ),
             ])),
@@ -812,8 +812,8 @@ pub fn anthem_bear() -> Arc<CardData> {
         .mana_cost(ManaCost::build(&[ManaType::White], 2))
         .power_toughness(2, 2)
         .rules_text(ANTHEM_BEAR_TEXT)
-        .ability(static_ability(ANTHEM_BEAR_TEXT, Effect::Atom(
-            Primitive::ModifyPowerToughness(AmountExpr::Fixed(1), AmountExpr::Fixed(1), Duration::WhileSourceOnBattlefield),
+        .ability(static_ability(ANTHEM_BEAR_TEXT, Effect::Instruction(
+            EffectPrimitive::ModifyPowerToughness(AmountExpr::Fixed(1), AmountExpr::Fixed(1), Duration::WhileThisObjectOnBattlefield),
             EffectRecipient::FilteredPermanents(creatures_you_control()),
         )))
         .build()

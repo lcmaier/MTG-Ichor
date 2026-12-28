@@ -7,7 +7,7 @@ use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::state::game_state::PhaseType;
 use crate::types::card_types::CardType;
 use crate::types::colors::Color;
-use crate::types::effects::{Effect, ExtraPhasesAfter, ObjectFilter, SelectionFilter, TargetCount};
+use crate::types::effects::{Effect, ExtraPhasesAfter, ObjectFilter, ObjectOrPlayerFilter, TargetCount};
 use crate::types::history::ObjectFact;
 use crate::types::mana::{ManaCost, ManaType};
 
@@ -94,6 +94,6 @@ pub fn remedy() -> Arc<CardData> {
         .color(Color::White)
         .card_type(CardType::Instant)
         .rules_text(text)
-        .ability(spell_ability(text, prevent_the_next_damage_divided(divided_among_targeted(SelectionFilter::Any, TargetCount::AnyNumber, 5.into()))))
+        .ability(spell_ability(text, prevent_the_next_damage_divided(divided_among_targeted(ObjectOrPlayerFilter::Any, TargetCount::AnyNumber, 5.into()))))
         .build()
 }

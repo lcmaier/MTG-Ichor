@@ -213,7 +213,7 @@ impl std::ops::BitAnd for ZoneSet {
 ///
 /// Three rules (`CLAUDE.md`, the chokepoint invariant):
 ///
-/// - **The caller sets it.** `Primitive::Sacrifice` knows it is sacrificing;
+/// - **The caller sets it.** `EffectPrimitive::Sacrifice` knows it is sacrificing;
 ///   `perform_action` cannot recover that from `(from, to)`.
 /// - **Only the replacement pipeline, the trigger matcher, the history writer
 ///   and a resolution counting its own records (`AmountExpr::DiscardedThisWay`)
@@ -224,7 +224,7 @@ impl std::ops::BitAnd for ZoneSet {
 ///   out — see `cast.rs::rollback_cast_to_hand`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ZoneChangeAct {
-    // --- keyword actions (CR 701), one per object-moving `Primitive` ---
+    // --- keyword actions (CR 701), one per object-moving `EffectPrimitive` ---
     /// 701.8a.
     Destroyed,
     /// 701.21a — NOT destruction.

@@ -30,12 +30,12 @@ use mtgsim::test_support::{
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{
-    AmountExpr, Choice, ChoiceScope, ChoiceSide, Condition, CostAnswer, CounterType, Duration, Effect,
-    EffectRecipient, ObjectFilter, Pick, PlayerFact, PlayerGroup, PlayerRef, PlayerSet, Primitive, SelectionFilter,
+    AmountExpr, Choice, ChoiceScope, ChoiceSide, Condition, CostAnswer, CounterKind, Duration, Effect,
+    EffectRecipient, ObjectFilter, Pick, PlayerFact, Players, PlayerRef, PlayerSet, EffectPrimitive, ObjectOrPlayerFilter,
     TargetCount,
 };
 use mtgsim::types::ids::{new_ability_id, ObjectId, ObjectOrPlayer, ObjectOrPlayerId, ObjectRef, PlayerId};
-use mtgsim::types::keywords::KeywordFlag;
+use mtgsim::types::keywords::FlagKeyword;
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::triggers::{EventRole, Multiplicity, TriggerCondition, TriggerDef, TriggerEvent, TriggerSubject};
 use mtgsim::types::zones::{Zone, ZoneChangeAct};
@@ -48,7 +48,7 @@ use mtgsim::decision::provider::ScriptedDecisionProvider;
 // ---------------------------------------------------------------------------
 
 fn put_top_cards_into_hand(n: u64) -> Effect {
-    Effect::Atom(Primitive::PutTopCardsIntoHand(AmountExpr::Fixed(n)), EffectRecipient::Controller)
+    Effect::Instruction(EffectPrimitive::PutTopCardsIntoHand(AmountExpr::Fixed(n)), EffectRecipient::Controller)
 }
 
 fn you_may(effect: Effect) -> Effect {
@@ -60,7 +60,7 @@ fn if_you(answer: CostAnswer, effect: Effect) -> Effect {
 }
 
 fn lose_one() -> Effect {
-    Effect::Atom(Primitive::LoseLife(AmountExpr::Fixed(1)), EffectRecipient::Controller)
+    Effect::Instruction(EffectPrimitive::LoseLife(AmountExpr::Fixed(1)), EffectRecipient::Controller)
 }
 
 /// A provider that answers the one "you may" `source` asks.
@@ -79,8 +79,8 @@ fn top_of_stack(game: &GameState) -> ObjectId {
 /// "[Chooser] sacrifices [n] creature(s) of their choice", chosen as it
 /// resolves from the chooser's own.
 fn sacrifices(chooser: EffectRecipient, n: u64) -> Effect {
-    Effect::Atom(
-        Primitive::Sacrifice,
+    Effect::Instruction(
+        EffectPrimitive::Sacrifice,
         EffectRecipient::ChosenBy(Box::new(Choice {
             chooser,
             among: ChoiceScope::ChoosersPermanents,
@@ -188,8 +188,8 @@ fn a_may_whose_damage_is_prevented_still_answers_does() {
     let shield_source = put_on_battlefield(&mut game, watcher(CardType::Creature, "Warden of the Way", draws_a_card(Whose::Yours), lose_one()), 0);
     resolve_as(&mut game, shield_source, 0, &safe_passage().abilities[0].effect.clone(), Vec::new(), &test_dp());
 
-    let hurt_me = Effect::Atom(
-        Primitive::DealDamage { amount: AmountExpr::Fixed(2), unpreventable: false },
+    let hurt_me = Effect::Instruction(
+        EffectPrimitive::DealDamage { amount: AmountExpr::Fixed(2), unpreventable: false },
         EffectRecipient::Controller,
     );
     let guardian = watcher(CardType::Creature, 
@@ -249,22 +249,22 @@ fn two_clauses_after_one_may_read_its_one_answer() {
 /// with the enchantment exiled before its triggers resolve. It is not there
 /// to sacrifice, so CR 118.12's answer is `Cant`, "if you do" fails, and
 /// nobody draws, for either trigger. The fixture draws for each player where
-/// Standstill draws for "that player's opponents": no `PlayerGroup` can say
+/// Standstill draws for "that player's opponents": no `Players` can say
 /// the second yet, and the atom's claim is that nobody draws.
 // COVERS: ATOM-118.12-001
 #[test]
 fn a_sacrifice_whose_permanent_has_gone_answers_cant_and_draws_nothing() {
     let mut game = setup_two_player_game();
     stock_libraries(&mut game, 10);
-    let draw_three = Effect::Atom(
-        Primitive::DrawCards(AmountExpr::Fixed(3)),
-        EffectRecipient::EachOf(PlayerGroup::set(PlayerSet::Everyone)),
+    let draw_three = Effect::Instruction(
+        EffectPrimitive::DrawCards(AmountExpr::Fixed(3)),
+        EffectRecipient::EachOf(Players::set(PlayerSet::Everyone)),
     );
     let standing = CardDataBuilder::new("Standing Stillness")
         .card_type(CardType::Enchantment)
         .ability(triggered_ability("", whenever(
             TriggerEvent::CastsSpell { caster: None, spell: None },
-            Effect::Sequence(vec![Effect::Atom(Primitive::Sacrifice, EffectRecipient::ThisObject), if_you(CostAnswer::Does, draw_three)]),
+            Effect::Sequence(vec![Effect::Instruction(EffectPrimitive::Sacrifice, EffectRecipient::ThisObject), if_you(CostAnswer::Does, draw_three)]),
         )))
         .build();
     let stillness = put_on_battlefield(&mut game, standing, 0);
@@ -290,7 +290,7 @@ fn a_sacrifice_whose_permanent_has_gone_answers_cant_and_draws_nothing() {
 /// it (CR 701.21a — a player can't sacrifice what they don't control).
 #[test]
 fn if_you_cant_reads_a_sacrifice_that_could_not_start() {
-    let lose_five = Effect::Atom(Primitive::LoseLife(AmountExpr::Fixed(5)), EffectRecipient::Controller);
+    let lose_five = Effect::Instruction(EffectPrimitive::LoseLife(AmountExpr::Fixed(5)), EffectRecipient::Controller);
 
     let mut game = setup_two_player_game();
     let source = put_on_battlefield(&mut game, card_of_type("Hungry Idol", CardType::Artifact), 0);
@@ -309,7 +309,7 @@ fn if_you_cant_reads_a_sacrifice_that_could_not_start() {
         ..ResolutionContext::untargeted(stolen, 0, mtgsim::events::cause::GeneratedBy::Spell)
     };
     let sacrifice_this = Effect::Sequence(vec![
-        Effect::Atom(Primitive::Sacrifice, EffectRecipient::ThisObject),
+        Effect::Instruction(EffectPrimitive::Sacrifice, EffectRecipient::ThisObject),
         if_you(CostAnswer::Cant, lose_five),
     ]);
     game.resolve_effect(&sacrifice_this, &ctx, &test_dp()).unwrap();
@@ -321,7 +321,7 @@ fn if_you_cant_reads_a_sacrifice_that_could_not_start() {
 #[test]
 fn a_trigger_sacrifices_the_object_its_event_named() {
     let mut game = setup_two_player_game();
-    let sacrifice_it = Effect::Atom(Primitive::Sacrifice, EffectRecipient::Triggering(EventRole::Object));
+    let sacrifice_it = Effect::Instruction(EffectPrimitive::Sacrifice, EffectRecipient::TriggerEventObject(EventRole::Object));
     put_on_battlefield(
         &mut game,
         watcher(CardType::Creature, "Ravenous Gate", enters(ObjectFilter::ByType(CardType::Creature)), sacrifice_it),
@@ -349,7 +349,7 @@ fn each_opponent_chooses_in_turn_and_sacrifices_at_once() {
         put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), seat);
     }
     let dp = RecordingDecisionProvider::choosing(first.iter().copied().map(DecisionOption::Object));
-    let each_opponent = EffectRecipient::EachOf(PlayerGroup::set(PlayerSet::Opponents));
+    let each_opponent = EffectRecipient::EachOf(Players::set(PlayerSet::Opponents));
     let ctx = ResolutionContext::untargeted(source, 0, mtgsim::events::cause::GeneratedBy::Spell);
     game.resolve_effect(&sacrifices(each_opponent, 1), &ctx, &dp).unwrap();
 
@@ -375,7 +375,7 @@ fn each_player_chooses_in_apnap_order_and_the_caster_waits_their_turn() {
         put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), seat);
     }
     let dp = RecordingDecisionProvider::choosing(first.iter().copied().map(DecisionOption::Object));
-    let each_player = EffectRecipient::EachOf(PlayerGroup::set(PlayerSet::Everyone));
+    let each_player = EffectRecipient::EachOf(Players::set(PlayerSet::Everyone));
     let ctx = ResolutionContext::untargeted(source, 0, mtgsim::events::cause::GeneratedBy::Spell);
     game.resolve_effect(&sacrifices(each_player, 1), &ctx, &dp).unwrap();
 
@@ -391,10 +391,10 @@ fn an_exile_edict_chooses_through_the_same_recipient() {
     let mut game = setup_two_player_game();
     let source = put_on_battlefield(&mut game, card_of_type("Banishing Decree", CardType::Artifact), 0);
     let bear = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 1);
-    let exiles = Effect::Atom(
-        Primitive::Exile,
+    let exiles = Effect::Instruction(
+        EffectPrimitive::Exile,
         EffectRecipient::ChosenBy(Box::new(Choice {
-            chooser: EffectRecipient::Target(SelectionFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
+            chooser: EffectRecipient::Target(ObjectOrPlayerFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
             among: ChoiceScope::ChoosersPermanents,
             picks: vec![Pick::exactly(1, ObjectFilter::ByType(CardType::Creature))],
             acts_on: ChoiceSide::Chosen,
@@ -414,9 +414,9 @@ fn an_exile_edict_chooses_through_the_same_recipient() {
 
 /// "Each opponent loses life equal to [the bound object]'s power."
 fn each_opponent_loses_its_power() -> Effect {
-    Effect::Atom(
-        Primitive::LoseLife(AmountExpr::TriggeringPower(EventRole::Object)),
-        EffectRecipient::EachOf(PlayerGroup::set(PlayerSet::Opponents)),
+    Effect::Instruction(
+        EffectPrimitive::LoseLife(AmountExpr::TriggerEventPower(EventRole::Object)),
+        EffectRecipient::EachOf(Players::set(PlayerSet::Opponents)),
     )
 }
 
@@ -447,7 +447,7 @@ fn an_enters_trigger_reads_its_controller_and_power_once_its_source_is_sacrifice
     place_triggers(&mut game, &test_dp());
     let grow = GameAction::AddCounters {
         subject: ObjectOrPlayerId::Object(reckoner),
-        counter: CounterType::PlusOnePlusOne,
+        counter: CounterKind::PlusOnePlusOne,
         n: 2,
         by: 0,
     };
@@ -470,9 +470,9 @@ fn the_recheck_of_a_stolen_source_reads_the_player_it_triggered_for() {
     let reckoner = put_on_battlefield(&mut game, reckoner(), 0);
     place_triggers(&mut game, &test_dp());
     let thief = put_on_battlefield(&mut game, card_of_type("Thieving Idol", CardType::Artifact), 1);
-    let steal = Effect::Atom(
-        Primitive::GainControl { to: PlayerRef::You, duration: Duration::Indefinite },
-        EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
+    let steal = Effect::Instruction(
+        EffectPrimitive::GainControl { new_controller: PlayerRef::You, duration: Duration::Indefinite },
+        EffectRecipient::Target(ObjectOrPlayerFilter::Creature, TargetCount::Exactly(1)),
     );
     let ctx = ResolutionContext {
         targets: ChosenTargets::one(vec![ObjectOrPlayerId::Object(reckoner)]),
@@ -539,7 +539,7 @@ fn a_draw_trigger_reads_the_power_of_a_card_discarded_in_response() {
 fn an_ability_that_sacrifices_its_own_source_reads_the_power_it_left_with() {
     let mut game = setup_two_player_game();
     let effect = Effect::Sequence(vec![
-        Effect::Atom(Primitive::Sacrifice, EffectRecipient::ThisObject),
+        Effect::Instruction(EffectPrimitive::Sacrifice, EffectRecipient::ThisObject),
         each_opponent_loses_its_power(),
     ]);
     let martyr = creature_with_abilities("Brief Martyr", 3, 3, vec![triggered_ability("", whenever(enters(TriggerSubject::ThisObject), effect))]);
@@ -562,8 +562,8 @@ fn an_ability_that_sacrifices_its_own_source_reads_the_power_it_left_with() {
 fn two_sources_are_asked_their_order_only_when_the_def_reads_the_source() {
     for reads_source in [true, false] {
         let mut game = setup_two_player_game();
-        let counter_on_this = Effect::Atom(
-            Primitive::AddCounters { counter: CounterType::PlusOnePlusOne, amount: AmountExpr::Fixed(1), by: PlayerRef::You },
+        let counter_on_this = Effect::Instruction(
+            EffectPrimitive::AddCounters { kind: CounterKind::PlusOnePlusOne, amount: AmountExpr::Fixed(1), put_by: PlayerRef::You },
             EffectRecipient::ThisObject,
         );
         let effect = if reads_source { counter_on_this } else { you().gain_life(1) };
@@ -590,9 +590,9 @@ fn two_entries_are_asked_their_order_only_when_the_amounts_they_read_differ() {
     for (first, second) in [(2, 2), (1, 2)] {
         let mut game = setup_two_player_game();
         let gains = TriggerEvent::GainsLife { player: Some(PlayerRef::You), multiplicity: Multiplicity::PerOccurrence };
-        let drain = Effect::Atom(
-            Primitive::LoseLife(AmountExpr::TriggeringAmount),
-            EffectRecipient::EachOf(PlayerGroup::set(PlayerSet::Opponents)),
+        let drain = Effect::Instruction(
+            EffectPrimitive::LoseLife(AmountExpr::TriggerEventAmount),
+            EffectRecipient::EachOf(Players::set(PlayerSet::Opponents)),
         );
         let pact = put_on_battlefield(&mut game, watcher(CardType::Creature, "Blood Pact", gains, drain), 0);
         let gain = |amount| GameAction::GainLife { player: 0, amount, source: pact };
@@ -615,7 +615,7 @@ fn gain(game: &mut GameState, amount: u64, source: ObjectId) {
 
 /// A 1/1 of player 0's with lifelink.
 fn lifelinker(game: &mut GameState) -> ObjectId {
-    put_on_battlefield(game, vanilla_creature(1, 1, &[KeywordFlag::Lifelink]), 0)
+    put_on_battlefield(game, vanilla_creature(1, 1, &[FlagKeyword::Lifelink]), 0)
 }
 
 fn hit(source: ObjectId, target: ObjectOrPlayerId, is_combat: bool) -> GameAction {
@@ -722,7 +722,7 @@ fn one_lifelink_creature_dealing_damage_twice_at_once_is_one_gain() {
 fn cosis_trickster_sees_an_opponents_shuffle_even_of_an_empty_library() {
     let mut game = setup_two_player_game();
     let trickster = put_on_battlefield(&mut game, cosis_trickster(), 0);
-    let shuffle = Effect::Atom(Primitive::ShuffleLibrary, EffectRecipient::Controller);
+    let shuffle = Effect::Instruction(EffectPrimitive::ShuffleLibrary, EffectRecipient::Controller);
     resolve_as(&mut game, trickster, 0, &shuffle.clone(), Vec::new(), &test_dp());
     assert_eq!(pending_trigger_count(&game), 0, "its controller's own shuffle");
 
@@ -752,7 +752,7 @@ fn psychosis_crawler_cast_from_hand_drains_once_per_card_drawn() {
     let size = |game: &GameState| (get_effective_power(game, crawler), get_effective_toughness(game, crawler));
     assert_eq!(size(&game), (Some(1), Some(1)), "one card in hand");
 
-    let draw_two = Effect::Atom(Primitive::DrawCards(AmountExpr::Fixed(2)), EffectRecipient::Controller);
+    let draw_two = Effect::Instruction(EffectPrimitive::DrawCards(AmountExpr::Fixed(2)), EffectRecipient::Controller);
     resolve_as(&mut game, crawler, 0, &draw_two, Vec::new(), &test_dp());
     assert_eq!(pending_trigger_count(&game), 2, "a draw of two triggers twice");
     place_triggers(&mut game, &ScriptedDecisionProvider::new());

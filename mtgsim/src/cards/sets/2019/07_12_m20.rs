@@ -6,7 +6,7 @@ use crate::cards::authoring::{put_counters, this_object, triggered_ability};
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
-use crate::types::effects::{CounterType, PlayerRef};
+use crate::types::effects::{CounterKind, PlayerRef};
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::triggers::{Multiplicity, TriggerCondition, TriggerDef, TriggerEvent, TriggerLimit};
 
@@ -51,7 +51,7 @@ pub fn vengeful_warchief() -> Arc<CardData> {
             }),
             intervening_if: None,
             limit: Some(TriggerLimit::FirstTimeEachTurn),
-            effect: put_counters(this_object(), CounterType::PlusOnePlusOne, 1),
+            effect: put_counters(this_object(), CounterKind::PlusOnePlusOne, 1),
         }))
         .build()
 }

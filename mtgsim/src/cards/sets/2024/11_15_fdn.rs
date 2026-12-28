@@ -6,7 +6,7 @@ use crate::cards::authoring::{deal_damage, spell_ability, target_creature, you};
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType};
 use crate::types::colors::Color;
-use crate::types::effects::{AmountExpr, Effect, TokenDef};
+use crate::types::effects::{AmountExpr, Effect, TokenDefinition};
 use crate::types::mana::{ManaCost, ManaSymbol, ManaType};
 
 /// Goblin Negotiation — {X}{R}{R}
@@ -49,7 +49,7 @@ pub fn goblin_negotiation() -> Arc<CardData> {
             text,
             Effect::Sequence(vec![
                 deal_damage(target_creature(), AmountExpr::X),
-                you().create_tokens(AmountExpr::ExcessDamageDealtThisWay, TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Goblin])),
+                you().create_tokens(AmountExpr::ExcessDamageDealtThisWay, TokenDefinition::creature(1, 1, &[Color::Red], &[CreatureType::Goblin])),
             ]),
         ))
         .build()

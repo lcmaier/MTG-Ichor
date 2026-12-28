@@ -34,7 +34,7 @@ use crate::types::replacement::{EnterModsTemplate, EventPattern, ReplacementDef,
 /// `resolve_top_of_stack`, with `GameState::resolving` empty, so CR 110.2b's
 /// default controller comes from the owner rather than from the stack entry.
 ///
-/// **`ObjectSet::SourceOnly`, which is CR 614.12's first sentence** — "such
+/// **`ObjectSet::ThisObjectOnly`, which is CR 614.12's first sentence** — "such
 /// effects may come from the permanent itself if they affect only that
 /// permanent (as opposed to a general subset of permanents that includes it)".
 /// That is what lets RC-2 ship without the look-ahead frame: the effect is found
@@ -72,7 +72,7 @@ pub fn idyllic_beachfront() -> Arc<CardData> {
             "This land enters tapped.",
             ReplacementDef::new(
                 EventPattern::EnterBattlefield { cast: None },
-                ObjectSet::SourceOnly,
+                ObjectSet::ThisObjectOnly,
                 Rewrite::EnterWith(EnterModsTemplate::tapped()),
             ),
         ))

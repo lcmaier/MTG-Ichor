@@ -16,7 +16,7 @@ use crate::state::game_state::{AbilityRef, GameState};
 use crate::types::triggers::TriggerBinding;
 use crate::types::card_types::CardType;
 use crate::types::ids::{ObjectId, ObjectRef, PlayerId};
-use crate::types::keywords::KeywordFlag;
+use crate::types::keywords::FlagKeyword;
 use crate::decision::question::PriorityAction;
 
 /// Can `player_id` declare `id` as an attacker (CR 508.1a)? One check for the
@@ -43,7 +43,7 @@ pub fn can_attack(game: &GameState, player_id: PlayerId, id: ObjectId) -> Result
     if has_summoning_sickness(game, id) {
         return Err(CombatError::CreatureHasSummoningSickness(id));
     }
-    if has_keyword(game, id, KeywordFlag::Defender) {
+    if has_keyword(game, id, FlagKeyword::Defender) {
         return Err(CombatError::HasDefender(id));
     }
     Ok(())
@@ -189,7 +189,7 @@ pub fn candidate_priority_actions(game: &GameState, player_id: PlayerId) -> Vec<
 /// made for, which is who a `ByController(PlayerRef::You)` node names.
 pub fn enumerate_legal_selections(
     game: &GameState,
-    filter: &crate::types::effects::SelectionFilter,
+    filter: &crate::types::effects::ObjectOrPlayerFilter,
     exclude_id: Option<ObjectId>,
     you: PlayerId,
 ) -> Vec<crate::types::ids::ObjectOrPlayerId> {
@@ -205,14 +205,14 @@ pub fn enumerate_legal_selections(
 /// [`enumerate_legal_selections`] inside CR 601.2c's loop, where the instances
 /// of "target" announced so far are known.
 ///
-/// `earlier_targets` is what a `SelectionFilter::Another` reads — the
+/// `earlier_targets` is what an `ObjectOrPlayerFilter::Another` reads — the
 /// difference between Incremental Growth offering three creatures for its
 /// second clause and offering the two it has not already taken. Outside the
 /// loop the list is empty and that leaf is refused, which is why the plain
 /// spelling above stays the one to call.
 pub fn enumerate_legal_selections_excluding(
     game: &GameState,
-    filter: &crate::types::effects::SelectionFilter,
+    filter: &crate::types::effects::ObjectOrPlayerFilter,
     exclude_id: Option<ObjectId>,
     you: PlayerId,
     identity: crate::engine::targeting::FilterIdentity<'_>,
@@ -234,14 +234,14 @@ pub fn enumerate_legal_selections_excluding(
 /// spelling, which is what a `DecisionProvider`'s option list wants.
 pub fn enumerate_legal_selections_upto(
     game: &GameState,
-    filter: &crate::types::effects::SelectionFilter,
+    filter: &crate::types::effects::ObjectOrPlayerFilter,
     exclude_id: Option<ObjectId>,
     you: PlayerId,
     identity: crate::engine::targeting::FilterIdentity<'_>,
     limit: usize,
 ) -> Vec<crate::types::ids::ObjectOrPlayerId> {
     use crate::types::ids::ObjectOrPlayerId;
-    use crate::types::effects::SelectionFilter;
+    use crate::types::effects::ObjectOrPlayerFilter;
 
     // **Each arm is an iterator and the cap is `take`**: arms yield in their
     // documented order, so `take` keeps the *first* `limit`, process-independent,
@@ -273,10 +273,10 @@ pub fn enumerate_legal_selections_upto(
     let player_passes = |candidate: ObjectOrPlayerId| game.validate_selection(filter, &candidate, you, identity).is_ok();
 
     match filter {
-        SelectionFilter::Player(_) => players().filter(|&p| player_passes(p)).take(limit).collect(),
+        ObjectOrPlayerFilter::Player(_) => players().filter(|&p| player_passes(p)).take(limit).collect(),
 
         // "Any target" — players, then creatures and planeswalkers.
-        SelectionFilter::Any => players()
+        ObjectOrPlayerFilter::Any => players()
             .filter(|&p| player_passes(p))
             .chain(battlefield().filter_map(passes))
             .take(limit)
@@ -286,7 +286,7 @@ pub fn enumerate_legal_selections_upto(
         // earlier instances took, in the wrapped filter's order. Each
         // candidate is validated once, by the wrapped filter's arm, and at
         // most `limit` plus the targets taken are asked for.
-        SelectionFilter::Another(inner) => {
+        ObjectOrPlayerFilter::Another(inner) => {
             let earlier = identity.earlier_targets;
             if matches!(earlier, crate::engine::object_filter::EarlierTargets::None) {
                 return Vec::new();
@@ -298,11 +298,11 @@ pub fn enumerate_legal_selections_upto(
                 .collect()
         }
 
-        SelectionFilter::Spell => spells_on_stack().map(ObjectOrPlayerId::Object).take(limit).collect(),
+        ObjectOrPlayerFilter::Spell => spells_on_stack().map(ObjectOrPlayerId::Object).take(limit).collect(),
 
         // CR 609.7a, as an id names each: the source choice itself reads
         // `damage_sources`, whose existences an id cannot tell apart.
-        SelectionFilter::DamageSource => {
+        ObjectOrPlayerFilter::DamageSource => {
             let mut ids: Vec<ObjectId> = Vec::new();
             for source in damage_sources(game, exclude_id) {
                 if !ids.contains(&source.id) {
@@ -468,7 +468,7 @@ mod tests {
         let data = CardDataBuilder::new("Raging Cougar")
             .card_type(CardType::Creature)
             .power_toughness(2, 2)
-            .keyword_flag(KeywordFlag::Haste)
+            .flag_keyword(FlagKeyword::Haste)
             .build();
         let obj = GameObject::new(data, 0, Zone::Battlefield);
         let id = game.add_object(obj);
@@ -562,7 +562,7 @@ mod tests {
         let data = CardDataBuilder::new("Wall of Stone")
             .card_type(CardType::Creature)
             .power_toughness(0, 8)
-            .keyword_flag(KeywordFlag::Defender)
+            .flag_keyword(FlagKeyword::Defender)
             .build();
         let obj = GameObject::new(data, 0, Zone::Battlefield);
         let id = game.add_object(obj);
@@ -643,7 +643,7 @@ mod tests {
             place_vanilla_creature, put_in_hand, put_land_on_battlefield, put_spell_on_stack,
             setup_two_player_game,
         };
-        use crate::types::effects::SelectionFilter;
+        use crate::types::effects::ObjectOrPlayerFilter;
 
         let mut game = setup_two_player_game();
         let creature = place_vanilla_creature(&mut game, 0, 2, 2, &[]);
@@ -651,7 +651,7 @@ mod tests {
         let spell = put_spell_on_stack(&mut game, crate::cards::printings::lightning_bolt(), 1);
         let in_hand = put_in_hand(&mut game, crate::cards::printings::lightning_bolt(), 0);
 
-        let legal = enumerate_legal_selections(&game, &SelectionFilter::DamageSource, None, 0);
+        let legal = enumerate_legal_selections(&game, &ObjectOrPlayerFilter::DamageSource, None, 0);
         assert!(legal.contains(&ObjectOrPlayerId::Object(creature)), "a permanent");
         assert!(
             legal.contains(&ObjectOrPlayerId::Object(land)),
@@ -665,20 +665,20 @@ mod tests {
         // `cant-effects-architecture.md`'s `cant-cast-play-or-activate` states: everything offered
         // validates, and the card in hand does not.
         for choice in &legal {
-            assert!(game.validate_selection(&SelectionFilter::DamageSource, choice, 0, FilterIdentity::NONE).is_ok());
+            assert!(game.validate_selection(&ObjectOrPlayerFilter::DamageSource, choice, 0, FilterIdentity::NONE).is_ok());
         }
         assert!(game
             .validate_selection(
-                &SelectionFilter::DamageSource,
+                &ObjectOrPlayerFilter::DamageSource,
                 &ObjectOrPlayerId::Object(in_hand),
                 0,
                 FilterIdentity::NONE,
             )
             .is_err());
         assert!(game
-            .validate_selection(&SelectionFilter::DamageSource, &ObjectOrPlayerId::Player(0), 0, FilterIdentity::NONE)
+            .validate_selection(&ObjectOrPlayerFilter::DamageSource, &ObjectOrPlayerId::Player(0), 0, FilterIdentity::NONE)
             .is_err());
-        assert_eq!(enumerate_legal_selections_upto(&game, &SelectionFilter::DamageSource, None, 0, FilterIdentity::NONE, 1).len(), 1);
+        assert_eq!(enumerate_legal_selections_upto(&game, &ObjectOrPlayerFilter::DamageSource, None, 0, FilterIdentity::NONE, 1).len(), 1);
     }
 
     // CR 608.2n: a spell is on the stack until its resolution ends. Kari Zev's
@@ -688,7 +688,7 @@ mod tests {
     fn the_spell_resolving_now_is_a_spell_on_the_stack() {
         use crate::types::ids::ObjectOrPlayerId;
         use crate::test_support::{card_of_type, put_spell_on_stack, setup_two_player_game};
-        use crate::types::effects::SelectionFilter;
+        use crate::types::effects::ObjectOrPlayerFilter;
 
         let mut game = setup_two_player_game();
         let expertise = put_spell_on_stack(&mut game, card_of_type("A Sorcery", CardType::Sorcery), 0);
@@ -709,7 +709,7 @@ mod tests {
         });
 
         assert_eq!(
-            enumerate_legal_selections(&game, &SelectionFilter::Spell, None, 1),
+            enumerate_legal_selections(&game, &ObjectOrPlayerFilter::Spell, None, 1),
             vec![ObjectOrPlayerId::Object(expertise)],
         );
     }
@@ -719,12 +719,12 @@ mod tests {
     #[test]
     fn an_empty_board_offers_no_damage_source() {
         use crate::test_support::setup_two_player_game;
-        use crate::types::effects::SelectionFilter;
+        use crate::types::effects::ObjectOrPlayerFilter;
 
         let game = setup_two_player_game();
-        assert!(enumerate_legal_selections(&game, &SelectionFilter::DamageSource, None, 0)
+        assert!(enumerate_legal_selections(&game, &ObjectOrPlayerFilter::DamageSource, None, 0)
             .is_empty());
-        assert!(enumerate_legal_selections_upto(&game, &SelectionFilter::DamageSource, None, 0, FilterIdentity::NONE, 1).is_empty());
+        assert!(enumerate_legal_selections_upto(&game, &ObjectOrPlayerFilter::DamageSource, None, 0, FilterIdentity::NONE, 1).is_empty());
     }
 
     // CR 800.4a — a player who has left the game is not a player, so not a
@@ -740,7 +740,7 @@ mod tests {
     fn a_seat_that_left_the_game_is_neither_offered_nor_counted() {
         use crate::types::ids::ObjectOrPlayerId;
         use crate::test_support::setup_game;
-        use crate::types::effects::SelectionFilter;
+        use crate::types::effects::ObjectOrPlayerFilter;
 
         let mut game = setup_game(4);
         let seats = |game: &GameState, filter| {
@@ -750,7 +750,7 @@ mod tests {
         // The control: with everyone in the game, four seats and a fourth
         // choice. Without it the assertions below would pass on an arm that
         // offered nothing at all.
-        for filter in [SelectionFilter::Player(crate::types::effects::PlayerSet::Everyone), SelectionFilter::Any] {
+        for filter in [ObjectOrPlayerFilter::Player(crate::types::effects::PlayerSet::Everyone), ObjectOrPlayerFilter::Any] {
             assert_eq!(seats(&game, filter.clone()).len(), 4, "{:?}: four seats", filter);
         }
 
@@ -761,7 +761,7 @@ mod tests {
             ObjectOrPlayerId::Player(1),
             ObjectOrPlayerId::Player(2),
         ];
-        for filter in [SelectionFilter::Player(crate::types::effects::PlayerSet::Everyone), SelectionFilter::Any] {
+        for filter in [ObjectOrPlayerFilter::Player(crate::types::effects::PlayerSet::Everyone), ObjectOrPlayerFilter::Any] {
             // The battlefield is empty, so `Any` offers the seats and nothing
             // else and the two lists are the same list.
             assert_eq!(seats(&game, filter.clone()), in_game, "{:?}: the seat is not offered", filter);

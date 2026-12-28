@@ -100,7 +100,7 @@ impl GameState {
             duration: template.duration,
             x_value: provenance.x_value,
             turn: provenance.turn,
-            instances: template.def.effect.instances(),
+            instances: template.def.effect.target_instances(),
             rules_text: template.rules_text,
             referred,
         };

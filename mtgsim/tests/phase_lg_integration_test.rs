@@ -28,11 +28,11 @@ use mtgsim::test_support::{
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{
-    AmountExpr, Duration, Effect, EffectRecipient, ObjectFilter, PlayerRef, Primitive,
-    SelectionFilter, TargetCount,
+    AmountExpr, Duration, Effect, EffectRecipient, ObjectFilter, PlayerRef, EffectPrimitive,
+    ObjectOrPlayerFilter, TargetCount,
 };
 use mtgsim::types::ids::{new_object_id, ObjectId, ObjectOrPlayerId, PlayerId};
-use mtgsim::types::keywords::KeywordFlag;
+use mtgsim::types::keywords::FlagKeyword;
 use mtgsim::types::mana::ManaSpent;
 use mtgsim::types::zones::Zone;
 use mtgsim::engine::announcement::Announcement;
@@ -62,7 +62,7 @@ fn act_of_treason(game: &mut GameState, thief: PlayerId, victim: ObjectId) {
         .expect("Act of Treason resolves");
 }
 
-/// A bare `Primitive::GainControl` — no untap and no haste — so a test can watch
+/// A bare `EffectPrimitive::GainControl` — no untap and no haste — so a test can watch
 /// CR 302.6 without Act of Treason's haste clause covering for it.
 fn gain_control(
     game: &mut GameState,
@@ -73,10 +73,10 @@ fn gain_control(
     let source = GameObject::new(vanilla_creature(1, 1, &[]), thief, Zone::Stack);
     let source_id = game.add_object(source);
 
-    let effect = Effect::Atom(
-        Primitive::GainControl { to: PlayerRef::You, duration },
+    let effect = Effect::Instruction(
+        EffectPrimitive::GainControl { new_controller: PlayerRef::You, duration },
         EffectRecipient::Target(
-            SelectionFilter::Permanent(ObjectFilter::All),
+            ObjectOrPlayerFilter::Permanent(ObjectFilter::All),
             TargetCount::Exactly(1),
         ),
     );
@@ -179,7 +179,7 @@ fn test_act_of_treason_applies_control_in_layer_2_and_haste_in_layer_6() {
         "Layer 2: P0 controls it"
     );
     assert!(
-        has_keyword(&game, creature, KeywordFlag::Haste),
+        has_keyword(&game, creature, FlagKeyword::Haste),
         "Layer 6: it has haste"
     );
     assert!(
@@ -322,8 +322,8 @@ fn test_gaining_control_of_an_instant_does_not_move_its_graveyard() {
         stack_entry(
             spell_id,
             0,
-            Effect::Atom(
-                Primitive::DrawCards(AmountExpr::Fixed(1)),
+            Effect::Instruction(
+                EffectPrimitive::DrawCards(AmountExpr::Fixed(1)),
                 EffectRecipient::Controller,
             ),
         ),
@@ -629,7 +629,7 @@ fn test_an_enchant_creature_you_control_aura_falls_off_when_the_creature_is_stol
 fn test_you_control_in_an_enchant_filter_reads_the_effective_controller() {
     let mut game = setup_two_player_game();
     let creature = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
-    let filter = SelectionFilter::Permanent(ObjectFilter::And(
+    let filter = ObjectOrPlayerFilter::Permanent(ObjectFilter::And(
         Box::new(ObjectFilter::ByType(CardType::Creature)),
         Box::new(ObjectFilter::ByController(PlayerRef::You)),
     ));
@@ -952,10 +952,10 @@ fn test_a_creature_entering_before_its_controllers_first_turn_is_sick() {
 mod act_of_treason_card {
     use mtgsim::cards::printings::act_of_treason;
     use mtgsim::types::effects::Effect;
-    use mtgsim::types::effects::{EffectRecipient, SelectionFilter, TargetCount};
+    use mtgsim::types::effects::{EffectRecipient, ObjectOrPlayerFilter, TargetCount};
 
     #[test]
-    fn act_of_treason_is_one_ability_with_three_atoms_on_one_target() {
+    fn act_of_treason_is_one_ability_with_three_instructions_on_one_target() {
         let card = act_of_treason();
         assert_eq!(
             card.abilities.len(),
@@ -979,15 +979,15 @@ mod act_of_treason_card {
         let recipients: Vec<&EffectRecipient> = atoms
             .iter()
             .map(|atom| match atom {
-                Effect::Atom(_, recipient) => recipient,
-                other => panic!("expected an Atom, got {other:?}"),
+                Effect::Instruction(_, recipient) => recipient,
+                other => panic!("expected an Instruction, got {other:?}"),
             })
             .collect();
         assert_eq!(
             *recipients[0],
-            EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1))
+            EffectRecipient::Target(ObjectOrPlayerFilter::Creature, TargetCount::Exactly(1))
         );
-        assert_eq!(*recipients[1], EffectRecipient::SameInstanceAs(0));
-        assert_eq!(*recipients[2], EffectRecipient::SameInstanceAs(0));
+        assert_eq!(*recipients[1], EffectRecipient::SameTargetInstanceAs(0));
+        assert_eq!(*recipients[2], EffectRecipient::SameTargetInstanceAs(0));
     }
 }

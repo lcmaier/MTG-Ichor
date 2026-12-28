@@ -9,12 +9,12 @@ use mtgsim::scenario::{ScenarioErrorKind, Scenario};
 use mtgsim::state::battlefield::AttackTarget;
 use mtgsim::state::game::{Game, RandomStreams};
 use mtgsim::state::game_state::{PhaseType, StepType};
-use mtgsim::types::effects::CounterType;
+use mtgsim::types::effects::CounterKind;
 use mtgsim::state::history_log::RowFact;
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::history::TurnFact;
 use mtgsim::types::ids::ObjectId;
-use mtgsim::types::keywords::KeywordFlag;
+use mtgsim::types::keywords::FlagKeyword;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 use mtgsim::autopilot::random::RandomDecisionProvider;
 use mtgsim::test_support::refused;
@@ -136,7 +136,7 @@ fn player_counters_lands_played_and_commander_damage() {
          player 1: commander damage 12 from Isamaru, Hound of Konda",
     );
     let player = &game.state.players[1];
-    assert_eq!((player.counter_count(CounterType::Poison), player.counter_count(CounterType::Energy)), (3, 2));
+    assert_eq!((player.counter_count(CounterKind::Poison), player.counter_count(CounterKind::Energy)), (3, 2));
     assert_eq!(player.lands_played_this_turn, 1);
     assert_eq!(player.commander_damage_taken.get(&one(&game, "Isamaru, Hound of Konda")), Some(&12));
 }
@@ -299,8 +299,8 @@ fn counters_on_the_line_and_after_it() {
     );
     let probes = named(&game, "Loyalty Probe");
     let state = &game.state;
-    assert_eq!(probes.iter().map(|id| state.battlefield[id].counter_count(CounterType::Loyalty)).collect::<Vec<_>>(), [3, 1]);
-    let flying = |tag: usize| compute_characteristics(state, named(&game, "Grizzly Bears")[tag]).unwrap().keyword_flags.contains(&KeywordFlag::Flying);
+    assert_eq!(probes.iter().map(|id| state.battlefield[id].counter_count(CounterKind::Loyalty)).collect::<Vec<_>>(), [3, 1]);
+    let flying = |tag: usize| compute_characteristics(state, named(&game, "Grizzly Bears")[tag]).unwrap().flag_keywords.contains(&FlagKeyword::Flying);
     assert!(!flying(0), "Humility arrived after the counter");
     assert!(flying(1), "the counter arrived after Humility");
     assert_eq!(get_effective_power(state, named(&game, "Grizzly Bears")[0]), Some(3), "1/1, then +1/+1 counters");

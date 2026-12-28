@@ -46,8 +46,8 @@ use mtgsim::types::card_types::{CardType, CreatureType};
 use mtgsim::types::colors::Color;
 use mtgsim::types::costs::{AdditionalCost, Cost};
 use mtgsim::types::effects::{
-    AmountExpr, Condition, CounterType, Duration, Effect, EffectRecipient, ManaOutput, ObjectFilter, ObjectSet, PlayerFact, PlayerGroup, PlayerRef,
-    PlayerSet, Primitive, SelectionFilter, TargetCount, TokenDef, TypeChange,
+    AmountExpr, Condition, CounterKind, Duration, Effect, EffectRecipient, ManaOutput, ObjectFilter, ObjectSet, PlayerFact, Players, PlayerRef,
+    PlayerSet, EffectPrimitive, ObjectOrPlayerFilter, TargetCount, TokenDefinition, TypeChange,
 };
 use mtgsim::types::ids::{new_ability_id, ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::mana::{ManaCost, ManaSpent, ManaType};
@@ -62,8 +62,8 @@ use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
 use mtgsim::autopilot::random::RandomDecisionProvider;
 
 /// A 1/1 green Saproling creature token.
-fn saproling_token() -> TokenDef {
-    TokenDef::creature(1, 1, &[Color::Green], &[CreatureType::Saproling])
+fn saproling_token() -> TokenDefinition {
+    TokenDefinition::creature(1, 1, &[Color::Green], &[CreatureType::Saproling])
 }
 
 // ---------------------------------------------------------------------------
@@ -316,7 +316,7 @@ fn a_grant_ending_in_the_wipe_still_sees_the_creatures_die() {
     let mut granted = triggered_ability("", whenever(dies(another(creature())), you().gain_life(1)));
     granted.id = new_ability_id();
     game.continuous_effects.add(ContinuousEffect {
-        duration: Duration::WhileSourceOnBattlefield,
+        duration: Duration::WhileThisObjectOnBattlefield,
         affected_objects: ObjectSet::Fixed(vec![carrier]),
         ..continuous_effect_on(
             granter,
@@ -543,9 +543,9 @@ fn one_abilitys_agreeing_triggers_are_not_ordered_and_each_is_still_targeted() {
 #[test]
 fn identical_triggers_that_read_different_bindings_are_asked_their_order() {
     let mut game = setup_two_player_game();
-    let loses_its_power = Effect::Atom(
-        Primitive::LoseLife(AmountExpr::TriggeringPower(EventRole::Object)),
-        EffectRecipient::EachOf(PlayerGroup::set(PlayerSet::Opponents)),
+    let loses_its_power = Effect::Instruction(
+        EffectPrimitive::LoseLife(AmountExpr::TriggerEventPower(EventRole::Object)),
+        EffectRecipient::EachOf(Players::set(PlayerSet::Opponents)),
     );
     let mourner = put_on_battlefield(&mut game, watcher(CardType::Creature, "Mourner", dies(creature()), loses_its_power), 0);
     let a = put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 1);
@@ -845,7 +845,7 @@ fn damage_triggers_still_fire_when_the_creature_regenerates() {
         &mut game,
         shaman,
         0,
-        &Effect::Atom(Primitive::Regenerate, EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1))),
+        &Effect::Instruction(EffectPrimitive::Regenerate, EffectRecipient::Target(ObjectOrPlayerFilter::Creature, TargetCount::Exactly(1))),
         vec![ObjectOrPlayerId::Object(troll)],
         &test_dp(),
     );
@@ -868,9 +868,9 @@ fn damage_triggers_still_fire_when_the_creature_regenerates() {
 // COVERS: ATOM-603.6-001
 #[test]
 fn a_zone_change_trigger_cannot_find_an_object_that_left() {
-    let counter_on_it = Effect::Atom(
-        Primitive::AddCounters { counter: CounterType::PlusOnePlusOne, amount: AmountExpr::Fixed(1), by: PlayerRef::You },
-        EffectRecipient::Triggering(EventRole::Object),
+    let counter_on_it = Effect::Instruction(
+        EffectPrimitive::AddCounters { kind: CounterKind::PlusOnePlusOne, amount: AmountExpr::Fixed(1), put_by: PlayerRef::You },
+        EffectRecipient::TriggerEventObject(EventRole::Object),
     );
     // Control: still there, it gets the counter.
     let mut game = setup_two_player_game();
@@ -882,7 +882,7 @@ fn a_zone_change_trigger_cannot_find_an_object_that_left() {
     assert_eq!(pending_trigger_count(&game), 1);
     place_triggers(&mut game, &test_dp());
     resolve_top(&mut game, &test_dp());
-    assert_eq!(game.battlefield[&grower].counter_count(CounterType::PlusOnePlusOne), 1);
+    assert_eq!(game.battlefield[&grower].counter_count(CounterKind::PlusOnePlusOne), 1);
 
     // Bounced between trigger and resolution: nothing.
     let mut game = setup_two_player_game();
@@ -906,7 +906,7 @@ fn a_zone_change_trigger_cannot_find_an_object_that_left() {
 // COVERS: ATOM-603.6c-002
 #[test]
 fn a_dies_trigger_checks_only_the_first_zone_the_card_went_to() {
-    let exile_it = Effect::Atom(Primitive::Exile, EffectRecipient::Triggering(EventRole::Object));
+    let exile_it = Effect::Instruction(EffectPrimitive::Exile, EffectRecipient::TriggerEventObject(EventRole::Object));
     let mut game = setup_two_player_game();
     let restless = put_on_battlefield(&mut game, watcher(CardType::Creature, "Restless Shade", dies(TriggerSubject::ThisObject), exile_it.clone()), 0);
     let source = put_on_battlefield(&mut game, sol_ring(), 1);
@@ -1063,10 +1063,10 @@ fn a_trigger_with_no_legal_target_is_removed_and_never_reaches_the_stack() {
         watcher(CardType::Creature, 
             "Shattering Herald",
             enters(TriggerSubject::ThisObject),
-            Effect::Atom(
-                Primitive::Destroy { cant_be_regenerated: false },
+            Effect::Instruction(
+                EffectPrimitive::Destroy { cant_be_regenerated: false },
                 EffectRecipient::Target(
-                    SelectionFilter::Permanent(ObjectFilter::ByType(CardType::Artifact)),
+                    ObjectOrPlayerFilter::Permanent(ObjectFilter::ByType(CardType::Artifact)),
                     TargetCount::Exactly(1),
                 ),
             ),
@@ -1168,9 +1168,9 @@ fn the_resolution_checks_the_clause_then_the_targets_then_resolves_then_announce
                     fact: PlayerFact::LifeAtLeast(AmountExpr::Fixed(20)),
                 }),
                 limit: None,
-                effect: Effect::Atom(
-                    Primitive::Destroy { cant_be_regenerated: false },
-                    EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
+                effect: Effect::Instruction(
+                    EffectPrimitive::Destroy { cant_be_regenerated: false },
+                    EffectRecipient::Target(ObjectOrPlayerFilter::Creature, TargetCount::Exactly(1)),
                 ),
             })])
     };
@@ -1244,9 +1244,9 @@ fn a_bound_object_is_still_affected_after_it_changes_characteristics() {
             "Growth Ledger",
             triggered_ability("", whenever(
                 enters(creature()),
-                Effect::Atom(
-                    Primitive::AddCounters { counter: CounterType::PlusOnePlusOne, amount: AmountExpr::Fixed(1), by: PlayerRef::You },
-                    EffectRecipient::Triggering(EventRole::Object),
+                Effect::Instruction(
+                    EffectPrimitive::AddCounters { kind: CounterKind::PlusOnePlusOne, amount: AmountExpr::Fixed(1), put_by: PlayerRef::You },
+                    EffectRecipient::TriggerEventObject(EventRole::Object),
                 ),
             )),
         ),
@@ -1256,8 +1256,8 @@ fn a_bound_object_is_still_affected_after_it_changes_characteristics() {
     assert_eq!(pending_trigger_count(&game), 1);
 
     // Before it resolves, the bear becomes a noncreature artifact.
-    let change = Effect::Atom(
-        Primitive::ChangeType(
+    let change = Effect::Instruction(
+        EffectPrimitive::ChangeType(
             TypeChange {
                 add_types: Vec::new(),
                 remove_types: Vec::new(),
@@ -1271,7 +1271,7 @@ fn a_bound_object_is_still_affected_after_it_changes_characteristics() {
             },
             Duration::UntilEndOfTurn,
         ),
-        EffectRecipient::Target(SelectionFilter::Permanent(ObjectFilter::All), TargetCount::Exactly(1)),
+        EffectRecipient::Target(ObjectOrPlayerFilter::Permanent(ObjectFilter::All), TargetCount::Exactly(1)),
     );
     let wand = put_on_battlefield(&mut game, sol_ring(), 1);
     resolve_effect_from(&mut game, wand, 1, &change, vec![ObjectOrPlayerId::Object(bear)], &test_dp());
@@ -1279,7 +1279,7 @@ fn a_bound_object_is_still_affected_after_it_changes_characteristics() {
 
     place_triggers(&mut game, &test_dp());
     resolve_top(&mut game, &test_dp());
-    assert_eq!(game.battlefield[&bear].counter_count(CounterType::PlusOnePlusOne), 1, "CR 608.2k");
+    assert_eq!(game.battlefield[&bear].counter_count(CounterKind::PlusOnePlusOne), 1, "CR 608.2k");
 }
 
 // ---------------------------------------------------------------------------
@@ -1350,8 +1350,8 @@ fn wild_growth_adds_to_the_lands_controllers_pool() {
 // COVERS: ATOM-605.5a-001
 #[test]
 fn a_mana_producing_trigger_from_another_event_uses_the_stack() {
-    let produce = Effect::Atom(
-        Primitive::ProduceMana(ManaOutput { mana: vec![(ManaType::Green, AmountExpr::Fixed(1))], special: vec![] }),
+    let produce = Effect::Instruction(
+        EffectPrimitive::ProduceMana(ManaOutput { mana: vec![(ManaType::Green, AmountExpr::Fixed(1))], special: vec![] }),
         EffectRecipient::Controller,
     );
     let from_entry = whenever(enters(creature()), produce.clone());
@@ -1361,7 +1361,7 @@ fn a_mana_producing_trigger_from_another_event_uses_the_stack() {
     let mut targeted = (**wild).clone();
     targeted.effect = Effect::Sequence(vec![
         produce.clone(),
-        Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Target(SelectionFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1))),
+        Effect::Instruction(EffectPrimitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Target(ObjectOrPlayerFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1))),
     ]);
     assert!(!could_be_a_mana_ability(&targeted), "a target disqualifies it");
 
@@ -1383,7 +1383,7 @@ fn a_mana_producing_trigger_from_another_event_uses_the_stack() {
 // COVERS: ATOM-119.9-001
 #[test]
 fn each_source_of_simultaneous_life_gain_triggers_separately() {
-    use mtgsim::types::keywords::KeywordFlag;
+    use mtgsim::types::keywords::FlagKeyword;
     let mut game = setup_two_player_game();
     put_on_battlefield(
         &mut game,
@@ -1396,8 +1396,8 @@ fn each_source_of_simultaneous_life_gain_triggers_separately() {
         ),
         0,
     );
-    let a = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[KeywordFlag::Lifelink]), 0);
-    let b = put_on_battlefield(&mut game, vanilla_creature(3, 3, &[KeywordFlag::Lifelink]), 0);
+    let a = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[FlagKeyword::Lifelink]), 0);
+    let b = put_on_battlefield(&mut game, vanilla_creature(3, 3, &[FlagKeyword::Lifelink]), 0);
 
     game.execute_actions(
         vec![
@@ -1453,7 +1453,7 @@ fn an_effect_that_counters_abilities_counters_a_triggered_ability() {
         &mut game,
         stifle,
         1,
-        &Effect::Atom(Primitive::CounterAbility, EffectRecipient::Target(SelectionFilter::Spell, TargetCount::Exactly(1))),
+        &Effect::Instruction(EffectPrimitive::CounterAbility, EffectRecipient::Target(ObjectOrPlayerFilter::Spell, TargetCount::Exactly(1))),
         vec![ObjectOrPlayerId::Object(ability)],
         &test_dp(),
     );
@@ -1905,7 +1905,7 @@ fn a_grant_ending_leaves_the_surviving_grants_identity_alone() {
     granted.id = new_ability_id();
     for (granter, timestamp) in granters.into_iter().zip([100, 101]) {
         game.continuous_effects.add(ContinuousEffect {
-            duration: Duration::WhileSourceOnBattlefield,
+            duration: Duration::WhileThisObjectOnBattlefield,
             affected_objects: ObjectSet::Fixed(vec![carrier]),
             ..continuous_effect_on(
                 granter,

@@ -7,7 +7,7 @@ use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
 use crate::types::effects::ObjectSet;
-use crate::types::keywords::KeywordFlag;
+use crate::types::keywords::FlagKeyword;
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::replacement::{EventPattern, GameActionTemplate, ReplacementDef, Rewrite};
 use crate::types::zones::Zone;
@@ -65,7 +65,7 @@ pub fn containment_priest() -> Arc<CardData> {
         .subtype(Subtype::Creature(CreatureType::Human))
         .subtype(Subtype::Creature(CreatureType::Cleric))
         .power_toughness(2, 2)
-        .keyword_flag(KeywordFlag::Flash)
+        .flag_keyword(FlagKeyword::Flash)
         .rules_text(
             "Flash\nIf a nontoken creature would enter and it wasn't cast, exile it instead.",
         )

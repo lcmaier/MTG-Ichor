@@ -17,7 +17,7 @@ use crate::oracle::legality::{legal_attackers, legal_blockers};
 use crate::state::battlefield::{AttackTarget, AttackingInfo, BlockingInfo};
 use crate::state::game_state::GameState;
 use crate::types::ids::{IdSet, ObjectId, ObjectRef, PlayerId};
-use crate::types::keywords::KeywordFlag;
+use crate::types::keywords::FlagKeyword;
 use super::keywords::has_first_or_double_strike;
 use crate::decision::ask::{ask_declare_attackers, ask_declare_blockers};
 use crate::decision::question::{Reask, RejectionReason};
@@ -59,7 +59,7 @@ impl GameState {
         // Pre-collect vigilance set to avoid borrow-checker conflict
         // (has_keyword borrows self.objects, battlefield.get_mut borrows self.battlefield)
         let vigilance_set: IdSet<ObjectId> = proposed.iter()
-            .filter(|(id, _)| has_keyword(self, *id, KeywordFlag::Vigilance))
+            .filter(|(id, _)| has_keyword(self, *id, FlagKeyword::Vigilance))
             .map(|(id, _)| *id)
             .collect();
 

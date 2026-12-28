@@ -5,8 +5,8 @@ use crate::types::card_types::{CardType, CardTypes, Supertype, Subtype, Subtypes
 use crate::types::colors::Color;
 use crate::types::costs::{AdditionalCost, AlternativeCost, Cost};
 use crate::types::cost_modification::{CostChange, CostModificationDef};
-use crate::types::effects::{ObjectSet, AmountExpr, Effect, ManaOutput, ObjectFilter, PlayerRef, Primitive, EffectRecipient, SelectionFilter, TargetCount};
-use crate::types::keywords::KeywordFlag;
+use crate::types::effects::{ObjectSet, AmountExpr, Effect, ManaOutput, ObjectFilter, PlayerRef, EffectPrimitive, EffectRecipient, ObjectOrPlayerFilter, TargetCount};
+use crate::types::keywords::FlagKeyword;
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::ids::AbilityId;
 
@@ -35,14 +35,14 @@ pub struct CardData {
     /// written only through `Arc::make_mut`, so a walk is a refcount bump
     /// rather than a clone of the ability tree (`layers-architecture.md` §12).
     pub abilities: Arc<Vec<AbilityDef>>,
-    pub keyword_flags: HashSet<KeywordFlag>,
+    pub flag_keywords: HashSet<FlagKeyword>,
     /// Color indicator (rule 204) — used for cards with no mana cost that have
     /// an intrinsic color (e.g., back faces of DFCs, Ancestral Vision suspend).
     /// None means no color indicator; color is derived from mana cost instead.
     pub color_indicator: Option<Vec<Color>>,
     /// What this Aura can legally enchant (rule 303.4).
     /// None for non-Aura cards.
-    pub enchant_filter: Option<SelectionFilter>,
+    pub enchant_filter: Option<ObjectOrPlayerFilter>,
     /// CR 601.2c's instances of "target" for this card cast as a spell, in
     /// printed order: those of [`spell_effect`], across all its spell
     /// abilities — except for an Aura, whose one instance is its enchant
@@ -169,8 +169,8 @@ pub struct AbilityDef {
     pub ability_type: AbilityType,
     pub effect: Effect,
     /// CR 601.2c's instances of "target" that `effect` declares, in printed
-    /// order — [`Effect::instances`], stored, since every priority check
-    /// reads it ([`Self::instances`]).
+    /// order — [`Effect::target_instances`], stored, since every priority check
+    /// reads it ([`Self::target_instances`]).
     ///
     /// Private, so nothing but this module writes it: [`Self::new`] reads it
     /// off the effect it is given, so an ability built at run time has its
@@ -179,7 +179,7 @@ pub struct AbilityDef {
     /// list right only by keeping the effect's instances; the one such write,
     /// `authoring::functioning_in`'s wrap, does (CR 113.6b's zone statement
     /// declares no target).
-    instances: Vec<EffectRecipient>,
+    target_instances: Vec<EffectRecipient>,
     /// CR 604.3 — this ability is a characteristic-defining ability.
     ///
     /// CR 604.3a lists five criteria. Four of them are properties of the
@@ -226,7 +226,7 @@ impl AbilityDef {
             id: AbilityId::UNASSIGNED,
             rules_text,
             ability_type,
-            instances: effect.instances(),
+            target_instances: effect.target_instances(),
             effect,
             is_characteristic_defining: false,
         }
@@ -249,17 +249,17 @@ impl AbilityDef {
 
     /// CR 601.2c's instances of "target" its effect declares, in printed
     /// order.
-    pub fn instances(&self) -> &[EffectRecipient] {
-        &self.instances
+    pub fn target_instances(&self) -> &[EffectRecipient] {
+        &self.target_instances
     }
 
     /// CR 305.6's "{T}: Add [mana symbol].", the ability a basic land type
     /// gives and a printed card's with the same words: one function, so the
     /// two stay one ability (`tap_to_add_text`).
     pub fn tap_for(mana_type: ManaType) -> AbilityDef {
-        let produce = Primitive::ProduceMana(ManaOutput { mana: vec![(mana_type, AmountExpr::Fixed(1))], special: vec![] });
+        let produce = EffectPrimitive::ProduceMana(ManaOutput { mana: vec![(mana_type, AmountExpr::Fixed(1))], special: vec![] });
         let kind = AbilityType::Mana(Activation::new(vec![Cost::TapSelf]));
-        AbilityDef::new(kind, tap_to_add_text(mana_type), Effect::Atom(produce, EffectRecipient::Implicit))
+        AbilityDef::new(kind, tap_to_add_text(mana_type), Effect::Instruction(produce, EffectRecipient::NoneNamed))
     }
 
     /// This ability, with `id` in place of the one the builder would stamp:
@@ -342,7 +342,7 @@ impl CardDataBuilder {
                 loyalty: None,
                 defense: None,
                 abilities: Arc::new(Vec::new()),
-                keyword_flags: HashSet::new(),
+                flag_keywords: HashSet::new(),
                 color_indicator: None,
                 enchant_filter: None,
                 spell_instances: Vec::new(),
@@ -399,15 +399,15 @@ impl CardDataBuilder {
         self
     }
 
-    pub fn keyword_flag(mut self, keyword: KeywordFlag) -> Self {
-        self.data.keyword_flags.insert(keyword);
+    pub fn flag_keyword(mut self, keyword: FlagKeyword) -> Self {
+        self.data.flag_keywords.insert(keyword);
         self
     }
 
     /// **Affinity for [text]** — CR 702.41a: "This spell costs {1} less to
     /// cast for each [text] you control."
     ///
-    /// A keyword that is not a [`KeywordFlag`]: the rule *defines* affinity as
+    /// A keyword that is not a [`FlagKeyword`]: the rule *defines* affinity as
     /// that sentence, so the card carries the sentence and nothing in the
     /// engine knows the word — a static ability whose subject is the spell
     /// itself (CR 113.6d) and whose change is a generic reduction of a count.
@@ -446,7 +446,7 @@ impl CardDataBuilder {
         self
     }
 
-    pub fn enchant_filter(mut self, filter: SelectionFilter) -> Self {
+    pub fn enchant_filter(mut self, filter: ObjectOrPlayerFilter) -> Self {
         self.data.enchant_filter = Some(filter);
         self
     }
@@ -479,7 +479,7 @@ impl CardDataBuilder {
     /// order. A def that already has an id keeps it, which is what lets a
     /// test author one and read it back through the card.
     ///
-    /// `AbilityDef::instances` is overwritten on every def reached, id or no
+    /// `AbilityDef::target_instances` is overwritten on every def reached, id or no
     /// id, and `CardData::spell_instances` is filled last: from the enchant
     /// ability for an Aura (CR 303.4a), otherwise from the printed spell
     /// abilities' [`spell_effect`], otherwise empty — a permanent spell
@@ -497,7 +497,7 @@ impl CardDataBuilder {
                 def.id = AbilityId::printed(&name, ordinal);
             }
             ordinal += 1;
-            def.instances = def.effect.instances();
+            def.target_instances = def.effect.target_instances();
         };
         let rules_text = &self.data.rules_text;
         let abilities = Arc::make_mut(&mut self.data.abilities);
@@ -526,7 +526,7 @@ impl CardDataBuilder {
         // makes it the spell's one instance of "target".
         self.data.spell_instances = match &self.data.enchant_filter {
             Some(filter) => vec![EffectRecipient::Target(filter.clone(), TargetCount::Exactly(1))],
-            None => spell_effect(abilities).map(|effect| effect.instances()).unwrap_or_default(),
+            None => spell_effect(abilities).map(|effect| effect.target_instances()).unwrap_or_default(),
         };
         Arc::new(self.data)
     }
@@ -562,7 +562,7 @@ pub fn spell_effect(abilities: &[AbilityDef]) -> Option<Effect> {
 /// spell of several paragraphs is their `Sequence`, which carries no node at
 /// its root (`Effect::modal`), so it has none. Read without building
 /// [`spell_effect`]'s copy, since castability asks it of every card in hand.
-pub fn spell_modes(abilities: &[AbilityDef]) -> Option<&crate::types::effects::ModalNode> {
+pub fn spell_modes(abilities: &[AbilityDef]) -> Option<&crate::types::effects::ModeList> {
     let mut spell_abilities = abilities.iter().filter(|ability| ability.ability_type == AbilityType::Spell);
     let only = spell_abilities.next()?;
     if spell_abilities.next().is_some() {

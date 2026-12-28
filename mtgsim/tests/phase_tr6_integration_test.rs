@@ -19,7 +19,7 @@ use mtgsim::test_support::{
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{
-    Condition, Effect, EffectRecipient, ObjectFilter, PlayerFact, PlayerSet, Primitive, SelectionFilter, TargetCount,
+    Condition, Effect, EffectRecipient, ObjectFilter, PlayerFact, PlayerSet, EffectPrimitive, ObjectOrPlayerFilter, TargetCount,
 };
 use mtgsim::types::ids::{new_ability_id, ObjectId, ObjectOrPlayerId};
 use mtgsim::types::mana::ManaType;
@@ -309,7 +309,7 @@ fn counter_ability(game: &mut GameState, ability: ObjectId) {
         replaced_event: None,
         trigger: None,
     };
-    let stifle = Effect::Atom(Primitive::CounterAbility, EffectRecipient::Target(SelectionFilter::Spell, TargetCount::Exactly(1)));
+    let stifle = Effect::Instruction(EffectPrimitive::CounterAbility, EffectRecipient::Target(ObjectOrPlayerFilter::Spell, TargetCount::Exactly(1)));
     game.resolve_effect(&stifle, &ctx, &test_dp()).expect("countering");
 }
 
@@ -371,7 +371,7 @@ fn the_why_panel_says_when_the_board_was_asked() {
 
 /// Resolve `primitive` over "each creature you control" for player 0, beside
 /// two creatures of player 0's and one of player 1's. Returns `(yours, theirs)`.
-fn each_creature_you_control(game: &mut GameState, primitive: Primitive) -> (Vec<ObjectId>, ObjectId) {
+fn each_creature_you_control(game: &mut GameState, primitive: EffectPrimitive) -> (Vec<ObjectId>, ObjectId) {
     let yours = vec![put_on_battlefield(game, grizzly_bears(), 0), put_on_battlefield(game, grizzly_bears(), 0)];
     let theirs = put_on_battlefield(game, grizzly_bears(), 1);
     let yours_filter = ObjectFilter::And(
@@ -380,7 +380,7 @@ fn each_creature_you_control(game: &mut GameState, primitive: Primitive) -> (Vec
     );
     let source = put_in_hand(game, grizzly_bears(), 0);
     let ctx = ResolutionContext::untargeted(source, 0, GeneratedBy::Spell);
-    let each = Effect::Atom(primitive, EffectRecipient::FilteredPermanents(yours_filter));
+    let each = Effect::Instruction(primitive, EffectRecipient::FilteredPermanents(yours_filter));
     game.resolve_effect(&each, &ctx, &test_dp()).expect("resolving");
     (yours, theirs)
 }
@@ -389,7 +389,7 @@ fn each_creature_you_control(game: &mut GameState, primitive: Primitive) -> (Vec
 #[test]
 fn exile_reaches_each_permanent_a_filter_names() {
     let mut game = setup_two_player_game();
-    let (yours, theirs) = each_creature_you_control(&mut game, Primitive::Exile);
+    let (yours, theirs) = each_creature_you_control(&mut game, EffectPrimitive::Exile);
     assert!(yours.iter().all(|&id| zone(&game, id) == Zone::Exile));
     assert_eq!(zone(&game, theirs), Zone::Battlefield);
 }
@@ -398,7 +398,7 @@ fn exile_reaches_each_permanent_a_filter_names() {
 #[test]
 fn tap_reaches_each_permanent_a_filter_names() {
     let mut game = setup_two_player_game();
-    let (yours, theirs) = each_creature_you_control(&mut game, Primitive::Tap);
+    let (yours, theirs) = each_creature_you_control(&mut game, EffectPrimitive::Tap);
     assert!(yours.iter().all(|id| game.battlefield[id].tapped));
     assert!(!game.battlefield[&theirs].tapped);
 }
@@ -407,7 +407,7 @@ fn tap_reaches_each_permanent_a_filter_names() {
 #[test]
 fn return_to_hand_reaches_each_permanent_a_filter_names() {
     let mut game = setup_two_player_game();
-    let (yours, theirs) = each_creature_you_control(&mut game, Primitive::ReturnToHand);
+    let (yours, theirs) = each_creature_you_control(&mut game, EffectPrimitive::ReturnToHand);
     assert!(yours.iter().all(|&id| zone(&game, id) == Zone::Hand));
     assert_eq!(zone(&game, theirs), Zone::Battlefield);
 }
@@ -416,7 +416,7 @@ fn return_to_hand_reaches_each_permanent_a_filter_names() {
 #[test]
 fn shuffle_into_library_reaches_each_permanent_a_filter_names() {
     let mut game = setup_two_player_game();
-    let (yours, theirs) = each_creature_you_control(&mut game, Primitive::ShuffleIntoLibrary);
+    let (yours, theirs) = each_creature_you_control(&mut game, EffectPrimitive::ShuffleIntoLibrary);
     assert!(yours.iter().all(|&id| zone(&game, id) == Zone::Library));
     assert_eq!(zone(&game, theirs), Zone::Battlefield);
 }

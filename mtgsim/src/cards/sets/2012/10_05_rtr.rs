@@ -18,8 +18,8 @@ use crate::types::zones::{Zone, ZoneChangePattern, ZoneSet};
 ///
 /// The first row in the crate carrying **both** a real object filter and a real
 /// player set, which is what decision 0's union was for — and the first card
-/// whose filter needs `ObjectFilter::NotSource`. "Other permanents you control"
-/// is `ByController(You) ∧ NotSource`, and without the second leg the Giant
+/// whose filter needs `ObjectFilter::NotThisObject`. "Other permanents you control"
+/// is `ByController(You) ∧ NotThisObject`, and without the second leg the Giant
 /// would redirect its own damage to itself.
 ///
 /// `RetargetSpec::ToEffectSource`, because "this creature" is the object whose
@@ -104,7 +104,7 @@ pub fn palisade_giant() -> Arc<CardData> {
 /// The widening is reachable and load-bearing: stack→graveyard happens on every
 /// resolved instant and sorcery (CR 608.2n) and every fizzle (CR 608.3), and
 /// hand→graveyard on the CR 514.1 cleanup discard. Milling would be the third
-/// and `Primitive::Mill` is unimplemented, so the library case is out of reach
+/// and `EffectPrimitive::Mill` is unimplemented, so the library case is out of reach
 /// rather than out of scope.
 ///
 /// **And "from anywhere" is the affected set's zones as well as the pattern's

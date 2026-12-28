@@ -29,7 +29,7 @@ use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{
     AffectedSet, ObjectSet, AmountExpr, Duration, Effect, EffectRecipient, ObjectFilter,
-    Primitive, TokenDef, TypeChange,
+    EffectPrimitive, TokenDefinition, TypeChange,
 };
 use mtgsim::types::ids::ObjectId;
 use mtgsim::types::mana::{ManaCost, ManaType};
@@ -88,8 +88,8 @@ fn everything_is_a_land() -> Arc<CardData> {
         .mana_cost(ManaCost::build(&[ManaType::White], 0))
         .color(Color::White)
         .card_type(CardType::Enchantment)
-        .ability(textless_static(Effect::Atom(
-            Primitive::ChangeType(
+        .ability(textless_static(Effect::Instruction(
+            EffectPrimitive::ChangeType(
                 TypeChange {
                     add_types: vec![CardType::Land],
                     remove_types: Vec::new(),
@@ -101,7 +101,7 @@ fn everything_is_a_land() -> Arc<CardData> {
                     remove_supertypes: Vec::new(),
                     set_supertypes: None,
                 },
-                Duration::WhileSourceOnBattlefield,
+                Duration::WhileThisObjectOnBattlefield,
             ),
             EffectRecipient::FilteredPermanents(ObjectFilter::All),
         )))
@@ -138,7 +138,7 @@ fn bear_costing(generic: u8) -> Arc<CardData> {
 /// Resolve "create a 2/2 black Zombie creature token" for `controller`, the
 /// way Kalitas's rider does.
 fn create_zombie(game: &mut GameState, controller: usize, source: ObjectId) -> Result<(), String> {
-    let def = TokenDef {
+    let def = TokenDefinition {
         name: None,
         colors: vec![Color::Black],
         types: vec![CardType::Creature],
@@ -146,15 +146,15 @@ fn create_zombie(game: &mut GameState, controller: usize, source: ObjectId) -> R
         supertypes: Vec::new(),
         power: Some(2),
         toughness: Some(2),
-        keyword_flags: Vec::new(),
+        flag_keywords: Vec::new(),
         abilities: Vec::new(),
         rules_text: String::new(),
         enchant_filter: None,
         enters_tapped: false,
         enters_attacking: None,
     };
-    let effect = Effect::Atom(
-        Primitive::CreateToken(def, AmountExpr::Fixed(1)),
+    let effect = Effect::Instruction(
+        EffectPrimitive::CreateTokens(def, AmountExpr::Fixed(1)),
         EffectRecipient::Controller,
     );
     let ctx = ResolutionContext::untargeted(source, controller, mtgsim::events::cause::GeneratedBy::Spell);

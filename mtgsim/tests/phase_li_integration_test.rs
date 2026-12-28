@@ -24,27 +24,27 @@ use mtgsim::test_support::{
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{
-    CounterType, Duration, Effect, EffectRecipient, ObjectFilter, Primitive, SelectionFilter,
+    CounterKind, Duration, Effect, EffectRecipient, ObjectFilter, EffectPrimitive, ObjectOrPlayerFilter,
     TargetCount,
 };
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId};
-use mtgsim::types::keywords::KeywordFlag;
+use mtgsim::types::keywords::FlagKeyword;
 use mtgsim::engine::targeting::{ChosenTargets};
 
 /// "Equipped creature has flying", as a static ability a spell could grant.
 fn equipped_creature_has_flying() -> mtgsim::objects::card_data::AbilityDef {
-    textless_static(Effect::Atom(
-        Primitive::GrantKeywordFlag(KeywordFlag::Flying, Duration::WhileSourceOnBattlefield),
+    textless_static(Effect::Instruction(
+        EffectPrimitive::GrantFlagKeyword(FlagKeyword::Flying, Duration::WhileThisObjectOnBattlefield),
         EffectRecipient::Host,
     ))
 }
 
 /// Grant `ability` to `target` by resolution, from `source`, until end of turn.
 fn grant(game: &mut GameState, source: ObjectId, target: ObjectId, ability: mtgsim::objects::card_data::AbilityDef) {
-    let spell = Effect::Atom(
-        Primitive::GrantAbility(std::sync::Arc::new(ability), Duration::UntilEndOfTurn),
+    let spell = Effect::Instruction(
+        EffectPrimitive::GrantAbility(std::sync::Arc::new(ability), Duration::UntilEndOfTurn),
         EffectRecipient::Target(
-            SelectionFilter::Permanent(ObjectFilter::ByType(CardType::Artifact)),
+            ObjectOrPlayerFilter::Permanent(ObjectFilter::ByType(CardType::Artifact)),
             TargetCount::Exactly(1),
         ),
     );
@@ -79,16 +79,16 @@ fn test_a_static_ability_granted_by_resolution_applies_in_layer_6() {
     let caster = put_on_battlefield(&mut game, printings::humility(), 0);
     game.continuous_effects.remove_by_source(caster);
     assert!(game.attach(wings, bears));
-    assert!(!has_keyword(&game, bears, KeywordFlag::Flying));
+    assert!(!has_keyword(&game, bears, FlagKeyword::Flying));
 
     grant(&mut game, caster, wings, equipped_creature_has_flying());
 
     assert!(
-        has_keyword(&game, bears, KeywordFlag::Flying),
+        has_keyword(&game, bears, FlagKeyword::Flying),
         "the grant applied at layer 6, and the static ability it granted generated \
          a layer-6 effect whose existence check saw the grant already applied"
     );
-    assert!(!has_keyword(&game, wings, KeywordFlag::Flying), "the Equipment itself does not fly");
+    assert!(!has_keyword(&game, wings, FlagKeyword::Flying), "the Equipment itself does not fly");
 
     // CR 613.7a clause 2 and the tiebreak between them: the grant row sorts
     // at-or-before its own derived row, and both after a Humility that
@@ -96,15 +96,15 @@ fn test_a_static_ability_granted_by_resolution_applies_in_layer_6() {
     // flying its Equipment was granted afterwards.
     let mut game = setup_two_player_game();
     let humility = put_on_battlefield(&mut game, printings::humility(), 1);
-    let bears = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[KeywordFlag::Vigilance]), 0);
+    let bears = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[FlagKeyword::Vigilance]), 0);
     let wings = put_on_battlefield(&mut game, equipment("Bare Wings"), 0);
     assert!(game.attach(wings, bears));
-    assert!(!has_keyword(&game, bears, KeywordFlag::Vigilance), "Humility took the printed keyword");
+    assert!(!has_keyword(&game, bears, FlagKeyword::Vigilance), "Humility took the printed keyword");
 
     grant(&mut game, humility, wings, equipped_creature_has_flying());
 
-    assert!(has_keyword(&game, bears, KeywordFlag::Flying));
-    assert!(!has_keyword(&game, bears, KeywordFlag::Vigilance));
+    assert!(has_keyword(&game, bears, FlagKeyword::Flying));
+    assert!(!has_keyword(&game, bears, FlagKeyword::Vigilance));
     assert_eq!(power_toughness(&game, bears), (Some(1), Some(1)), "and Humility's 7b part still applies");
 }
 
@@ -125,7 +125,7 @@ fn test_a_static_ability_granted_by_resolution_applies_in_layer_6() {
 fn test_a_counter_older_than_a_power_reading_row_applies_first() {
     let mut game = setup_two_player_game();
     let bears = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
-    game.add_counters(bears, CounterType::PlusOnePlusOne, 1);
+    game.add_counters(bears, CounterKind::PlusOnePlusOne, 1);
     assert_eq!(power_toughness(&game, bears), (Some(3), Some(3)));
 
     // "Creatures with power 2 or less get +1/+1", from a resolution, later.

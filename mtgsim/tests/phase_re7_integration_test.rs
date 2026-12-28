@@ -32,8 +32,8 @@ use mtgsim::test_support::{
 };
 use mtgsim::types::card_types::{CardType, EnchantmentType, Subtype};
 use mtgsim::types::effects::{
-    AmountExpr, Duration, Effect, EffectRecipient, PlayerRef, Primitive, PlayerSet, SelectionFilter, TargetCount,
-    TokenDef,
+    AmountExpr, Duration, Effect, EffectRecipient, PlayerRef, EffectPrimitive, PlayerSet, ObjectOrPlayerFilter, TargetCount,
+    TokenDefinition,
 };
 use mtgsim::types::colors::Color;
 use mtgsim::types::ids::{new_ability_id, ObjectId, ObjectOrPlayerId, PlayerId};
@@ -73,9 +73,9 @@ fn departures(game: &GameState) -> Vec<(ObjectId, PlayerId, Zone)> {
 /// reaches the battlefield — so nothing but CR 800.4a's second clause can end
 /// it early.
 fn gain_control_until_end_of_turn(game: &mut GameState, creature: ObjectId, thief: PlayerId) -> ObjectId {
-    let effect = Effect::Atom(
-        Primitive::GainControl { to: PlayerRef::You, duration: Duration::UntilEndOfTurn },
-        EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
+    let effect = Effect::Instruction(
+        EffectPrimitive::GainControl { new_controller: PlayerRef::You, duration: Duration::UntilEndOfTurn },
+        EffectRecipient::Target(ObjectOrPlayerFilter::Creature, TargetCount::Exactly(1)),
     );
     resolve_for(game, thief, &effect, vec![ObjectOrPlayerId::Object(creature)], &test_dp())
 }
@@ -84,9 +84,9 @@ fn gain_control_until_end_of_turn(game: &mut GameState, creature: ObjectId, thie
 /// nothing in CR 514.2's cleanup ends it and CR 800.4a's second clause is the
 /// only thing that can.
 fn steal_indefinitely(game: &mut GameState, creature: ObjectId, thief: PlayerId) -> ObjectId {
-    let effect = Effect::Atom(
-        Primitive::GainControl { to: PlayerRef::You, duration: Duration::Indefinite },
-        EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
+    let effect = Effect::Instruction(
+        EffectPrimitive::GainControl { new_controller: PlayerRef::You, duration: Duration::Indefinite },
+        EffectRecipient::Target(ObjectOrPlayerFilter::Creature, TargetCount::Exactly(1)),
     );
     resolve_for(game, thief, &effect, vec![ObjectOrPlayerId::Object(creature)], &test_dp())
 }
@@ -97,11 +97,11 @@ fn mind_control() -> Arc<CardData> {
     CardDataBuilder::new("Fixture Mind Control")
         .card_type(CardType::Enchantment)
         .subtype(Subtype::Enchantment(EnchantmentType::Aura))
-        .enchant_filter(SelectionFilter::Creature)
+        .enchant_filter(ObjectOrPlayerFilter::Creature)
         .ability(static_ability(
             "",
-            Effect::Atom(
-                Primitive::GainControl { to: PlayerRef::You, duration: Duration::WhileSourceOnBattlefield },
+            Effect::Instruction(
+                EffectPrimitive::GainControl { new_controller: PlayerRef::You, duration: Duration::WhileThisObjectOnBattlefield },
                 EffectRecipient::Host,
             ),
         ).with_id(new_ability_id()))
@@ -143,17 +143,17 @@ fn stack_object_with(
     chosen_targets: Vec<ObjectOrPlayerId>,
 ) -> ObjectId {
     let recipient = if chosen_targets.is_empty() {
-        EffectRecipient::Implicit
+        EffectRecipient::NoneNamed
     } else {
-        EffectRecipient::Target(SelectionFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1))
+        EffectRecipient::Target(ObjectOrPlayerFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1))
     };
     let object = GameObject::new(CardDataBuilder::new("Fixture Stack Object").build(), owner, Zone::Stack);
     put_on_stack_with_effect(game, object, controller, is_spell, effect, recipient, chosen_targets)
 }
 
 /// A 2/2 black Bear, for the token the departed player does not get.
-fn bear_token() -> TokenDef {
-    TokenDef {
+fn bear_token() -> TokenDefinition {
+    TokenDefinition {
         name: Some("Bear".to_string()),
         colors: vec![Color::Black],
         types: vec![CardType::Creature],
@@ -161,7 +161,7 @@ fn bear_token() -> TokenDef {
         supertypes: Vec::new(),
         power: Some(2),
         toughness: Some(2),
-        keyword_flags: Vec::new(),
+        flag_keywords: Vec::new(),
         abilities: Vec::new(),
         rules_text: String::new(),
         enchant_filter: None,
@@ -265,13 +265,13 @@ fn every_object_a_departing_player_owns_leaves_the_game_from_every_zone() {
 fn the_frame_a_permanent_leaves_the_game_with_is_the_one_the_board_made() {
     let mut game = setup_game(4);
     let bears = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 1);
-    let pump = Effect::Atom(
-        Primitive::ModifyPowerToughness(
+    let pump = Effect::Instruction(
+        EffectPrimitive::ModifyPowerToughness(
             AmountExpr::Fixed(3),
             AmountExpr::Fixed(3),
             Duration::UntilEndOfTurn,
         ),
-        EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
+        EffectRecipient::Target(ObjectOrPlayerFilter::Creature, TargetCount::Exactly(1)),
     );
     resolve_for(&mut game, 0, &pump, vec![ObjectOrPlayerId::Object(bears)], &test_dp());
 
@@ -576,8 +576,8 @@ fn no_token_is_created_under_the_control_of_a_player_who_has_left() {
     departs(&mut game, 1, &test_dp());
     let before = game.objects.len();
 
-    let effect = Effect::Atom(
-        Primitive::CreateToken(bear_token(), AmountExpr::Fixed(2)),
+    let effect = Effect::Instruction(
+        EffectPrimitive::CreateTokens(bear_token(), AmountExpr::Fixed(2)),
         EffectRecipient::Controller,
     );
     resolve_for(&mut game, 1, &effect, vec![], &test_dp());
@@ -639,7 +639,7 @@ fn a_tramplers_blocker_still_takes_damage_when_the_defending_player_has_left() {
     let mut game = setup_game(4);
     let attacker = put_on_battlefield(
         &mut game,
-        vanilla_creature(5, 5, &[mtgsim::types::keywords::KeywordFlag::Trample]),
+        vanilla_creature(5, 5, &[mtgsim::types::keywords::FlagKeyword::Trample]),
         0,
     );
     let blocker = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 2);
@@ -723,13 +723,13 @@ fn an_until_your_next_turn_effect_lasts_until_the_departed_players_turn_would_ha
     let mut game = setup_game(4);
     let bears = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     // P1's "until your next turn" pump, written on P0's turn.
-    let effect = Effect::Atom(
-        Primitive::ModifyPowerToughness(
+    let effect = Effect::Instruction(
+        EffectPrimitive::ModifyPowerToughness(
             AmountExpr::Fixed(1),
             AmountExpr::Fixed(1),
             Duration::UntilYourNextTurn,
         ),
-        EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
+        EffectRecipient::Target(ObjectOrPlayerFilter::Creature, TargetCount::Exactly(1)),
     );
     resolve_for(&mut game, 1, &effect, vec![ObjectOrPlayerId::Object(bears)], &test_dp());
     assert_eq!(game.continuous_effects.len(), 1);
@@ -761,13 +761,13 @@ fn an_until_your_next_turn_effect_lasts_until_the_departed_players_turn_would_ha
 fn a_departed_seat_expires_only_its_own_until_your_next_turn_rows() {
     let mut game = setup_game(4);
     let bears = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
-    let pump = Effect::Atom(
-        Primitive::ModifyPowerToughness(
+    let pump = Effect::Instruction(
+        EffectPrimitive::ModifyPowerToughness(
             AmountExpr::Fixed(1),
             AmountExpr::Fixed(1),
             Duration::UntilYourNextTurn,
         ),
-        EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
+        EffectRecipient::Target(ObjectOrPlayerFilter::Creature, TargetCount::Exactly(1)),
     );
     resolve_for(&mut game, 1, &pump, vec![ObjectOrPlayerId::Object(bears)], &test_dp());
     // P3's, whose own turn is two seats further on.
@@ -848,9 +848,9 @@ fn a_spell_whose_owner_leaves_during_its_own_resolution_makes_no_graveyard_trip(
         1,
         1,
         true,
-        Effect::Atom(
-            Primitive::LoseGame,
-            EffectRecipient::Target(SelectionFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
+        Effect::Instruction(
+            EffectPrimitive::LoseGame,
+            EffectRecipient::Target(ObjectOrPlayerFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
         ),
         vec![ObjectOrPlayerId::Player(1)],
     );

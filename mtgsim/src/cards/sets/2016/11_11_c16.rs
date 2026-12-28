@@ -6,8 +6,8 @@ use crate::cards::authoring::{create_replacement, damage_to_is_prevented, enters
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
-use crate::types::effects::{AmountExpr, CounterType, PlayerRef, PlayerSet};
-use crate::types::keywords::KeywordFlag;
+use crate::types::effects::{AmountExpr, CounterKind, PlayerRef, PlayerSet};
+use crate::types::keywords::FlagKeyword;
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::replacement::{EventPattern, ReplacementDef, Rewrite};
 use crate::types::triggers::{DamageRecipient, TriggerSubject};
@@ -43,7 +43,7 @@ pub fn selfless_squire() -> Arc<CardData> {
     let growth_text = "Whenever damage that would be dealt to you is prevented, put that many +1/+1 counters on this creature.";
     let prevent_all_to_you = ReplacementDef::new(EventPattern::DealDamage { source: None, combat: None }, PlayerSet::You, Rewrite::Prevent);
     let shield = create_replacement(prevent_all_to_you).until_end_of_turn();
-    let growth = put_counters(this_object(), CounterType::PlusOnePlusOne, AmountExpr::TriggeringAmount);
+    let growth = put_counters(this_object(), CounterKind::PlusOnePlusOne, AmountExpr::TriggerEventAmount);
     CardDataBuilder::new("Selfless Squire")
         .mana_cost(ManaCost::build(&[ManaType::White], 3))
         .color(Color::White)
@@ -51,7 +51,7 @@ pub fn selfless_squire() -> Arc<CardData> {
         .subtype(Subtype::Creature(CreatureType::Human))
         .subtype(Subtype::Creature(CreatureType::Soldier))
         .power_toughness(1, 1)
-        .keyword_flag(KeywordFlag::Flash)
+        .flag_keyword(FlagKeyword::Flash)
         .rules_text(&format!("Flash\n{shield_text}\n{growth_text}"))
         .ability(triggered_ability(shield_text, whenever(enters(TriggerSubject::ThisObject), shield)))
         .ability(triggered_ability(

@@ -18,7 +18,7 @@ use mtgsim::test_support::{
     fill_library, place_vanilla_creature, put_on_battlefield, set_attacking, set_blocked_by,
     set_blocking, setup_two_player_game, test_ctx, RecordingDecisionProvider, life_total, place_damage_source, deal_noncombat_damage_directly,
 };
-use mtgsim::types::effects::CounterType;
+use mtgsim::types::effects::CounterKind;
 use mtgsim::engine::combat::resolution::assign_combat_damage;
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::decision::question::{Question, DecisionOption};
@@ -194,8 +194,8 @@ fn three_damage_to_a_five_loyalty_planeswalker_leaves_two() {
     let probe = put_on_battlefield(&mut game, loyalty_probe(), 1);
     // The atom's board is five loyalty; the fixture prints three, because
     // three is what makes a Lightning Bolt lethal to it in a fuzz game.
-    game.add_counters(probe, CounterType::Loyalty, 2);
-    assert_eq!(game.battlefield[&probe].counter_count(CounterType::Loyalty), 5);
+    game.add_counters(probe, CounterKind::Loyalty, 2);
+    assert_eq!(game.battlefield[&probe].counter_count(CounterKind::Loyalty), 5);
     let source = place_damage_source(&mut game, 0);
 
     game.execute_action(
@@ -211,7 +211,7 @@ fn three_damage_to_a_five_loyalty_planeswalker_leaves_two() {
     )
     .unwrap();
 
-    assert_eq!(game.battlefield[&probe].counter_count(CounterType::Loyalty), 2);
+    assert_eq!(game.battlefield[&probe].counter_count(CounterKind::Loyalty), 2);
 }
 
 /// CR 704.5i — a planeswalker with no loyalty counters is put into its owner's
@@ -236,7 +236,7 @@ fn lethal_damage_to_a_planeswalker_reaches_cr_704_5i() {
         &test_ctx(),
     )
     .unwrap();
-    assert_eq!(game.battlefield[&probe].counter_count(CounterType::Loyalty), 0);
+    assert_eq!(game.battlefield[&probe].counter_count(CounterKind::Loyalty), 0);
 
     let dp = ScriptedDecisionProvider::new();
     assert!(game.check_state_based_actions(&dp).unwrap());
@@ -278,7 +278,7 @@ fn damage_to_a_creature_planeswalker_both_marks_and_removes_loyalty() {
 
     assert_eq!(game.battlefield[&probe].damage_marked, 2, "CR 120.3e");
     assert_eq!(
-        game.battlefield[&probe].counter_count(CounterType::Loyalty),
+        game.battlefield[&probe].counter_count(CounterKind::Loyalty),
         3,
         "CR 120.3c, and it is not the other result instead of this one",
     );
@@ -286,7 +286,7 @@ fn damage_to_a_creature_planeswalker_both_marks_and_removes_loyalty() {
 
 /// CR 120.3e is written about a *creature*, so a permanent that is neither a
 /// creature nor a planeswalker takes neither result. Damage to one is
-/// unreachable from the registered pool — `SelectionFilter::Any` offers only
+/// unreachable from the registered pool — `ObjectOrPlayerFilter::Any` offers only
 /// creatures, planeswalkers and players — and this pins the arm anyway,
 /// because a wither or infect arm lands beside it (`backlog.md` §2.6).
 #[test]
@@ -704,7 +704,7 @@ fn angel_of_suffering_does_not_protect_its_controllers_permanents() {
 
 /// The first mill in the crate meets a replacement effect for free: Leyline of
 /// the Void has watched "a card would be put into a graveyard from anywhere"
-/// since Phase RB, and `Primitive::Mill` proposes exactly that move.
+/// since Phase RB, and `EffectPrimitive::Mill` proposes exactly that move.
 #[test]
 fn a_milled_card_meets_leyline_of_the_void() {
     let mut game = setup_two_player_game();
@@ -751,7 +751,7 @@ mod the_damage_cards {
     use mtgsim::types::card_types::CardType;
     use mtgsim::types::colors::Color;
     use mtgsim::types::costs::Cost;
-    use mtgsim::types::effects::{CounterType, Duration, Effect, EffectRecipient, PatternFill, Primitive};
+    use mtgsim::types::effects::{CounterKind, Duration, Effect, EffectRecipient, PatternFill, EffectPrimitive};
     use mtgsim::types::effects::{ObjectSet, PlayerSet};
     use mtgsim::types::ids::ObjectOrPlayerId;
     use mtgsim::types::mana::{ManaCost, ManaType};
@@ -966,7 +966,7 @@ mod the_damage_cards {
         let mut game = setup_two_player_game();
         let probe = put_on_battlefield(&mut game, loyalty_probe(), 0);
         assert_eq!(
-            game.battlefield[&probe].counter_count(CounterType::Loyalty),
+            game.battlefield[&probe].counter_count(CounterKind::Loyalty),
             3
         );
     }
@@ -1057,7 +1057,7 @@ mod the_damage_cards {
         let probe = put_on_battlefield(&mut game, loyalty_probe(), 0);
         resolve_uncast_from_hand(&mut game, safe_passage(), 0, Vec::new());
         deal_noncombat_damage_directly(&mut game, source, ObjectOrPlayerId::Object(probe), 2);
-        assert_eq!(game.battlefield[&probe].counter_count(CounterType::Loyalty), 1);
+        assert_eq!(game.battlefield[&probe].counter_count(CounterKind::Loyalty), 1);
     }
 
     // "Safe Passage has no effect on damage that's already been dealt."
@@ -1113,7 +1113,7 @@ mod the_damage_cards {
         );
         assert!(matches!(
             ability.effect,
-            Effect::Atom(_, EffectRecipient::FilteredPermanents(_))
+            Effect::Instruction(_, EffectRecipient::FilteredPermanents(_))
         ));
     }
 
@@ -1673,7 +1673,7 @@ mod the_damage_cards {
         );
     }
 
-    /// The word "other", which is the whole of `NotSource`: damage aimed at the
+    /// The word "other", which is the whole of `NotThisObject`: damage aimed at the
     /// Giant itself is not redirected onto the Giant.
     ///
     /// Vacuous on a tree where the filter matches nothing, which is why it is here
@@ -1699,7 +1699,7 @@ mod the_damage_cards {
     #[test]
     fn a_chosen_source_card_authors_no_object() {
         for card in [circle_of_protection_red(), reverse_damage(), dark_sphere()] {
-            let Effect::Atom(Primitive::CreateReplacement(def, _, fill), _) =
+            let Effect::Instruction(EffectPrimitive::CreateReplacement(def, _, fill), _) =
                 &card.abilities[0].effect
             else {
                 panic!("{} is a CreateReplacement", card.name);

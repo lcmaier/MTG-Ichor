@@ -380,7 +380,7 @@ fn resolve_the_ogres_trigger(game: &mut GameState, ogre: ObjectId, numbers: &[u6
         asked,
         revealed: revealed(game),
         lost: (0..seats).map(|seat| lives[seat] - game.players[seat].life_total).collect(),
-        counters: game.battlefield[&ogre].counter_count(mtgsim::types::effects::CounterType::PlusOnePlusOne),
+        counters: game.battlefield[&ogre].counter_count(mtgsim::types::effects::CounterKind::PlusOnePlusOne),
     }
 }
 

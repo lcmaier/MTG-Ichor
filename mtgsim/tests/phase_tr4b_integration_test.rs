@@ -38,11 +38,11 @@ use mtgsim::test_support::{
 };
 use mtgsim::types::card_types::{ArtifactType, CardType, EnchantmentType, Subtype};
 use mtgsim::types::effects::{
-    AmountExpr, Duration, Effect, EffectRecipient, ObjectFilter, PlayerRef, Primitive, ReturnUnder, SelectionFilter,
+    AmountExpr, Duration, Effect, EffectRecipient, ObjectFilter, PlayerRef, EffectPrimitive, ReturnUnder, ObjectOrPlayerFilter,
     TargetCount, TypeChange,
 };
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, ObjectRef, PlayerId};
-use mtgsim::types::keywords::KeywordFlag;
+use mtgsim::types::keywords::FlagKeyword;
 use mtgsim::types::mana::ManaType;
 use mtgsim::types::replacement::EnterMods;
 use mtgsim::types::triggers::{EventRole, TriggerSubject};
@@ -76,20 +76,20 @@ fn unattached(attachment: ObjectRef, former_host: ObjectRef, route: UnattachRout
 /// A 1/1 creature whose static ability makes each permanent of `subtype` a
 /// 2/2 creature, with `keywords` — March of the Machines' shape on a
 /// creature that can die in a state-based check.
-fn animator(subtype: Subtype, keywords: &[KeywordFlag]) -> Arc<CardData> {
+fn animator(subtype: Subtype, keywords: &[FlagKeyword]) -> Arc<CardData> {
     let animated = EffectRecipient::FilteredPermanents(ObjectFilter::BySubtype(subtype));
     let creature = TypeChange { add_types: vec![CardType::Creature], ..TypeChange::NONE };
     let mut effects = vec![
-        Effect::Atom(Primitive::ChangeType(creature, Duration::WhileSourceOnBattlefield), animated.clone()),
-        Effect::Atom(
-            Primitive::SetPowerToughness(AmountExpr::Fixed(2), AmountExpr::Fixed(2), Duration::WhileSourceOnBattlefield),
+        Effect::Instruction(EffectPrimitive::ChangeType(creature, Duration::WhileThisObjectOnBattlefield), animated.clone()),
+        Effect::Instruction(
+            EffectPrimitive::SetPowerToughness(AmountExpr::Fixed(2), AmountExpr::Fixed(2), Duration::WhileThisObjectOnBattlefield),
             animated.clone(),
         ),
     ];
     effects.extend(
         keywords
             .iter()
-            .map(|&k| Effect::Atom(Primitive::GrantKeywordFlag(k, Duration::WhileSourceOnBattlefield), animated.clone())),
+            .map(|&k| Effect::Instruction(EffectPrimitive::GrantFlagKeyword(k, Duration::WhileThisObjectOnBattlefield), animated.clone())),
     );
     CardDataBuilder::new("Probe Animator")
         .card_type(CardType::Creature)
@@ -308,7 +308,7 @@ fn an_animated_equipment_destroyed_in_the_check_is_unattached_once() {
 fn an_indestructible_animated_equipment_with_lethal_damage_is_unattached_in_the_same_check() {
     let mut game = setup_two_player_game();
     let (sword, _) = equipped_bears(&mut game);
-    put_on_battlefield(&mut game, animator(equipment_subtype(), &[KeywordFlag::Indestructible]), 0);
+    put_on_battlefield(&mut game, animator(equipment_subtype(), &[FlagKeyword::Indestructible]), 0);
     set_damage_marked(&mut game, sword, 2);
 
     assert!(game.check_state_based_actions(&test_dp()).unwrap());
@@ -421,9 +421,9 @@ fn an_aura_returned_to_the_battlefield_announces_that_it_became_attached() {
         targets: ChosenTargets::one(vec![ObjectOrPlayerId::Object(aura)]),
         ..ResolutionContext::untargeted(source, 0, GeneratedBy::Spell)
     };
-    let back = Effect::Atom(
-        Primitive::ReturnToBattlefield { under: ReturnUnder::Owner, counters: Vec::new(), tapped: false, attacking: None },
-        EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
+    let back = Effect::Instruction(
+        EffectPrimitive::ReturnToBattlefield { under: ReturnUnder::Owner, counters: Vec::new(), tapped: false, attacking: None },
+        EffectRecipient::Target(ObjectOrPlayerFilter::Any, TargetCount::Exactly(1)),
     );
     game.record_events();
 
@@ -671,9 +671,9 @@ fn control_aura() -> Arc<CardData> {
     CardDataBuilder::new("Probe Control Aura")
         .card_type(CardType::Enchantment)
         .subtype(Subtype::Enchantment(EnchantmentType::Aura))
-        .enchant_filter(SelectionFilter::Creature)
-        .ability(textless_static(Effect::Atom(
-            Primitive::GainControl { to: PlayerRef::You, duration: Duration::WhileSourceOnBattlefield },
+        .enchant_filter(ObjectOrPlayerFilter::Creature)
+        .ability(textless_static(Effect::Instruction(
+            EffectPrimitive::GainControl { new_controller: PlayerRef::You, duration: Duration::WhileThisObjectOnBattlefield },
             EffectRecipient::Host,
         )))
         .build()
@@ -709,8 +709,8 @@ fn granting_equipment() -> Arc<CardData> {
     CardDataBuilder::new("Probe Granting Equipment")
         .card_type(CardType::Artifact)
         .subtype(equipment_subtype())
-        .ability(textless_static(Effect::Atom(
-            Primitive::GrantAbility(Arc::new(granted), Duration::WhileSourceOnBattlefield),
+        .ability(textless_static(Effect::Instruction(
+            EffectPrimitive::GrantAbility(Arc::new(granted), Duration::WhileThisObjectOnBattlefield),
             EffectRecipient::Host,
         )))
         .ability(equip("Equip {0}", Vec::new()))
@@ -817,9 +817,9 @@ fn grafted_wargear_that_stops_being_an_equipment_sacrifices_its_creature() {
         targets: ChosenTargets::one(vec![ObjectOrPlayerId::Object(wargear)]),
         ..ResolutionContext::untargeted(source, 0, GeneratedBy::Spell)
     };
-    let strip = Effect::Atom(
-        Primitive::ChangeType(not_equipment, Duration::UntilEndOfTurn),
-        EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
+    let strip = Effect::Instruction(
+        EffectPrimitive::ChangeType(not_equipment, Duration::UntilEndOfTurn),
+        EffectRecipient::Target(ObjectOrPlayerFilter::Any, TargetCount::Exactly(1)),
     );
     game.resolve_effect(&strip, &ctx, &test_dp()).unwrap();
 
@@ -851,12 +851,12 @@ fn grafted_wargear_whose_creature_left_triggers_and_sacrifices_nothing() {
 fn grafted_wargear_does_not_sacrifice_its_creature_after_it_returned() {
     let mut game = setup_two_player_game();
     let (wargear, first, _) = wargear_on_bears(&mut game);
-    let exile_it = EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1));
+    let exile_it = EffectRecipient::Target(ObjectOrPlayerFilter::Creature, TargetCount::Exactly(1));
     let flicker = Effect::Sequence(vec![
-        Effect::Atom(Primitive::Exile, exile_it.clone()),
-        Effect::Atom(
-            Primitive::ReturnToBattlefield { under: ReturnUnder::Owner, counters: Vec::new(), tapped: false, attacking: None },
-            EffectRecipient::SameInstanceAs(0),
+        Effect::Instruction(EffectPrimitive::Exile, exile_it.clone()),
+        Effect::Instruction(
+            EffectPrimitive::ReturnToBattlefield { under: ReturnUnder::Owner, counters: Vec::new(), tapped: false, attacking: None },
+            EffectRecipient::SameTargetInstanceAs(0),
         ),
     ]);
     let spell = put_spell_on_stack(&mut game, card_of_type("Probe Flicker", CardType::Instant), 0);
@@ -882,7 +882,7 @@ fn bouncing_equipment() -> Arc<CardData> {
             "Whenever this Equipment becomes unattached from a permanent, return that permanent to its owner's hand.",
             whenever(
                 becomes_unattached(TriggerSubject::ThisObject, TriggerSubject::Any),
-                Effect::Atom(Primitive::ReturnToHand, EffectRecipient::Triggering(EventRole::Host)),
+                Effect::Instruction(EffectPrimitive::ReturnToHand, EffectRecipient::TriggerEventObject(EventRole::Host)),
             ),
         ))
         .ability(equip("Equip {0}", Vec::new()))

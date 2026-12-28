@@ -1,7 +1,7 @@
 //! Phase RE-6 — the game's end.
 //!
 //! CR 104's two ends as proposals: the state-based check's losses (704.5a–c,
-//! 704.6c) as members of the CR 704.3 batch, `Primitive::{LoseGame, WinGame}`
+//! 704.6c) as members of the CR 704.3 batch, `EffectPrimitive::{LoseGame, WinGame}`
 //! for the effect-stated kinds, CR 704.7's collapse of two reasons into one
 //! member, CR 704.5b's window closing at the check, CR 104.2a/104.4a settled
 //! by the batch, CR 104.1's "immediately", and CR 800.4j at the priority
@@ -33,8 +33,8 @@ use mtgsim::test_support::{
     vanilla_creature, RecordingDecisionProvider, fixture_object, life_changes, sba, zone, drawn_by, resolve_for, resolve_uncast_from_hand, draw_one,
     put_on_stack_with_effect,
 };
-use mtgsim::types::effects::{AffectedSet, AmountExpr, CounterType, Duration, Effect, EffectRecipient, PlayerSet, Primitive,
-    SelectionFilter, TargetCount,
+use mtgsim::types::effects::{AffectedSet, AmountExpr, CounterKind, Duration, Effect, EffectRecipient, PlayerSet, EffectPrimitive,
+    ObjectOrPlayerFilter, TargetCount,
 };
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::replacement::EventPattern;
@@ -53,7 +53,7 @@ use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
 /// `resolve_top_of_stack` runs the card's instructions and then CR 608.2n's
 /// trip — `test_support::put_spell_on_stack` stages an empty effect.
 fn stage_spell(game: &mut GameState, card: Arc<CardData>, controller: PlayerId) -> ObjectId {
-    stage_spell_with(game, card, controller, Vec::new(), EffectRecipient::Implicit)
+    stage_spell_with(game, card, controller, Vec::new(), EffectRecipient::NoneNamed)
 }
 
 /// [`stage_spell`] with the targets CR 601.2c would have recorded.
@@ -71,8 +71,8 @@ fn stage_spell_with(
 
 /// "Your life total becomes `n`", as a resolving spell says it.
 fn set_life(game: &mut GameState, player: PlayerId, n: u64, dp: &dyn DecisionProvider) {
-    let effect = Effect::Atom(
-        Primitive::SetLifeTotal(AmountExpr::Fixed(n)),
+    let effect = Effect::Instruction(
+        EffectPrimitive::SetLifeTotal(AmountExpr::Fixed(n)),
         EffectRecipient::Controller,
     );
     resolve_for(game, player, &effect, vec![], dp);
@@ -151,8 +151,8 @@ fn drawing_from_an_empty_library_loses_at_the_next_check() {
 fn drawing_more_cards_than_the_library_holds_draws_the_rest_and_then_loses() {
     let mut game = setup_game(2);
     fill_library(&mut game, 0, 2);
-    let effect = Effect::Atom(
-        Primitive::DrawCards(AmountExpr::Fixed(3)),
+    let effect = Effect::Instruction(
+        EffectPrimitive::DrawCards(AmountExpr::Fixed(3)),
         EffectRecipient::Controller,
     );
     resolve_for(&mut game, 0, &effect, vec![], &test_dp());
@@ -317,9 +317,9 @@ fn a_departed_player_is_not_a_legal_target_and_the_spell_fizzles() {
         .card_type(mtgsim::types::card_types::CardType::Instant)
         .ability(spell_ability(
             "",
-            Effect::Atom(
-                Primitive::DrawCards(AmountExpr::Fixed(1)),
-                EffectRecipient::Target(SelectionFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
+            Effect::Instruction(
+                EffectPrimitive::DrawCards(AmountExpr::Fixed(1)),
+                EffectRecipient::Target(ObjectOrPlayerFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
             ),
         ).with_id(mtgsim::types::ids::new_ability_id()))
         .build();
@@ -329,7 +329,7 @@ fn a_departed_player_is_not_a_legal_target_and_the_spell_fizzles() {
         draw_for_target,
         0,
         vec![ObjectOrPlayerId::Player(2)],
-        EffectRecipient::Target(SelectionFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
+        EffectRecipient::Target(ObjectOrPlayerFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
     );
     game.players[2].life_total = 0;
     assert!(sba(&mut game, &test_dp()));
@@ -348,9 +348,9 @@ fn exile_reaches_a_card_in_a_graveyard() {
     let mut game = setup_game(2);
     let card = put_in_hand(&mut game, fixture_object(), 1);
     game.change_zone(card, Zone::Graveyard, ZoneChangeAct::Discarded, &test_ctx()).unwrap();
-    let exile = Effect::Atom(
-        Primitive::Exile,
-        EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
+    let exile = Effect::Instruction(
+        EffectPrimitive::Exile,
+        EffectRecipient::Target(ObjectOrPlayerFilter::Any, TargetCount::Exactly(1)),
     );
 
     resolve_for(&mut game, 0, &exile, vec![ObjectOrPlayerId::Object(card)], &test_dp());
@@ -374,8 +374,8 @@ fn a_loss_replaced_forever_is_a_draw_not_a_hang() {
             PlayerSet::You,
             mtgsim::types::replacement::Rewrite::Prevent,
         )
-        .with_then(Effect::Atom(
-            Primitive::GainLife(AmountExpr::Fixed(1)),
+        .with_then(Effect::Instruction(
+            EffectPrimitive::GainLife(AmountExpr::Fixed(1)),
             EffectRecipient::Controller,
         )),
     ).with_id(mtgsim::types::ids::new_ability_id());
@@ -384,7 +384,7 @@ fn a_loss_replaced_forever_is_a_draw_not_a_hang() {
         .ability(gain_instead)
         .build();
     put_on_battlefield(&mut game, mirror, 0);
-    game.players[0].add_counters(CounterType::Poison, 10);
+    game.players[0].add_counters(CounterKind::Poison, 10);
 
     game.check_state_based_actions_loop(&test_dp()).unwrap();
 
@@ -514,9 +514,9 @@ fn a_departed_active_players_turn_continues_without_them() {
 #[test]
 fn an_effect_may_state_that_a_player_loses_the_game() {
     let mut game = setup_game(2);
-    let effect = Effect::Atom(
-        Primitive::LoseGame,
-        EffectRecipient::Target(SelectionFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
+    let effect = Effect::Instruction(
+        EffectPrimitive::LoseGame,
+        EffectRecipient::Target(ObjectOrPlayerFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
     );
     resolve_for(&mut game, 0, &effect, vec![ObjectOrPlayerId::Player(1)], &test_dp());
 
@@ -533,7 +533,7 @@ fn an_effect_may_state_that_a_player_loses_the_game() {
 #[test]
 fn an_effect_may_state_that_a_player_wins_the_game() {
     let mut game = setup_game(2);
-    let effect = Effect::Atom(Primitive::WinGame, EffectRecipient::Controller);
+    let effect = Effect::Instruction(EffectPrimitive::WinGame, EffectRecipient::Controller);
     resolve_for(&mut game, 0, &effect, vec![], &test_dp());
 
     assert_eq!(wins(&game), vec![0]);
@@ -602,8 +602,8 @@ fn rhox_faithmender_makes_becomes_ten_from_three_seventeen() {
 #[test]
 fn setting_a_life_total_higher_under_a_cant_gain_does_nothing() {
     let mut game = setup_game(2);
-    let cant_gain = Effect::Atom(
-        Primitive::Restrict(
+    let cant_gain = Effect::Instruction(
+        EffectPrimitive::Restrict(
             RestrictionDef::new(Restriction::Event {
                 pattern: EventPattern::GainLife,
                 affected: AffectedSet::players(PlayerSet::Everyone),
@@ -629,7 +629,7 @@ fn setting_a_life_total_higher_under_a_cant_gain_does_nothing() {
 // COVERS-PARTIAL: ATOM-704.7-001
 //
 // The atom's board names Lich's Mirror, whose rider shuffles three zones into
-// the library and needs a `Primitive::ShuffleIntoLibrary` nothing has built;
+// the library and needs an `EffectPrimitive::ShuffleIntoLibrary` nothing has built;
 // Exquisite Archangel is the printed card with the same shape of effect — one
 // "if you would lose the game" static — and what the atom is about is that a
 // player at 0 life who also drew from an empty library is *one* loss, replaced
@@ -753,7 +753,7 @@ fn exquisite_archangel_applies_to_a_poison_loss_and_then_the_poison_still_loses(
     let mut game = setup_game(2);
     let archangel = put_on_battlefield(&mut game, exquisite_archangel(), 0);
     game.players[0].life_total = 40;
-    game.players[0].add_counters(CounterType::Poison, 10);
+    game.players[0].add_counters(CounterKind::Poison, 10);
 
     game.check_state_based_actions_loop(&test_dp()).unwrap();
 
@@ -799,7 +799,7 @@ fn exquisite_archangel_reads_the_games_starting_life_total() {
 fn an_opponents_win_is_not_a_loss_exquisite_archangel_can_replace() {
     let mut game = setup_game(2);
     let archangel = put_on_battlefield(&mut game, exquisite_archangel(), 0);
-    let effect = Effect::Atom(Primitive::WinGame, EffectRecipient::Controller);
+    let effect = Effect::Instruction(EffectPrimitive::WinGame, EffectRecipient::Controller);
     resolve_for(&mut game, 1, &effect, vec![], &test_dp());
 
     assert_eq!(game.result, Some(GameResult::Winner(1)));
@@ -932,7 +932,7 @@ fn platinum_angel_refuses_every_state_based_loss_and_the_game_goes_on() {
     let mut game = setup_game(2);
     put_on_battlefield(&mut game, platinum_angel(), 0);
     game.players[0].life_total = -10;
-    game.players[0].add_counters(CounterType::Poison, 10);
+    game.players[0].add_counters(CounterKind::Poison, 10);
     draw_one(&mut game, 0, &test_dp());
     let queries = game.diagnostics.restriction_queries();
 
@@ -950,7 +950,7 @@ fn platinum_angel_leaving_the_battlefield_lets_the_next_check_lose() {
     let mut game = setup_game(2);
     let angel = put_on_battlefield(&mut game, platinum_angel(), 0);
     game.players[0].life_total = 0;
-    game.players[0].add_counters(CounterType::Poison, 10);
+    game.players[0].add_counters(CounterKind::Poison, 10);
     assert!(!sba(&mut game, &test_dp()));
 
     game.change_zone(angel, Zone::Graveyard, ZoneChangeAct::Destroyed, &test_ctx()).unwrap();
@@ -970,7 +970,7 @@ fn platinum_angel_leaving_the_battlefield_lets_the_next_check_lose() {
 fn platinum_angels_controller_can_still_win() {
     let mut game = setup_game(2);
     put_on_battlefield(&mut game, platinum_angel(), 0);
-    let effect = Effect::Atom(Primitive::WinGame, EffectRecipient::Controller);
+    let effect = Effect::Instruction(EffectPrimitive::WinGame, EffectRecipient::Controller);
     resolve_for(&mut game, 0, &effect, vec![], &test_dp());
 
     assert_eq!(game.result, Some(GameResult::Winner(0)));
@@ -1071,8 +1071,8 @@ fn two_laboratory_maniacs_are_one_outcome_and_no_prompt() {
 fn a_win_ends_the_game_immediately_and_nothing_after_it_performs() {
     let mut game = setup_game(2);
     put_on_battlefield(&mut game, laboratory_maniac(), 0);
-    let effect = Effect::Atom(
-        Primitive::DrawCards(AmountExpr::Fixed(3)),
+    let effect = Effect::Instruction(
+        EffectPrimitive::DrawCards(AmountExpr::Fixed(3)),
         EffectRecipient::Controller,
     );
     resolve_for(&mut game, 0, &effect, vec![], &test_dp());

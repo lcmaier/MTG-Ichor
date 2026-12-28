@@ -7,7 +7,7 @@
 //!    611.3b).
 //! 2. What a delayed trigger refers to (CR 603.7c): `Effect::Remember`'s
 //!    objects and players, each object by identity (CR 400.7).
-//! 3. Flickerwisp: the return (`Primitive::ReturnToBattlefield`), its four
+//! 3. Flickerwisp: the return (`EffectPrimitive::ReturnToBattlefield`), its four
 //!    rulings, and an Aura that returns (CR 303.4f/g).
 //! 4. CR 610.3's "until": Banishing Light, its four rulings, and §13's six
 //!    CR 610.3 atoms.
@@ -37,12 +37,12 @@ use mtgsim::test_support::{
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::costs::Cost;
 use mtgsim::types::effects::{
-    AmountExpr, Duration, Effect, EffectRecipient, ObjectFilter, PlayerRef, Primitive, ReturnUnder, PlayerSet, SelectionFilter,
-    TargetCount, TokenDef,
+    AmountExpr, Duration, Effect, EffectRecipient, ObjectFilter, PlayerRef, EffectPrimitive, ReturnUnder, PlayerSet, ObjectOrPlayerFilter,
+    TargetCount, TokenDefinition,
 };
 use mtgsim::types::ids::{ObjectId, PlayerId, UntilReturnId};
-use mtgsim::types::effects::CounterType;
-use mtgsim::types::keywords::KeywordFlag;
+use mtgsim::types::effects::CounterKind;
+use mtgsim::types::keywords::FlagKeyword;
 use mtgsim::types::mana::ManaType;
 use mtgsim::types::triggers::{
     DelayedDuration, DelayedTriggerTemplate, DelayedTurn, EventRole, Multiplicity, TriggerEvent, TriggerSubject,
@@ -83,8 +83,8 @@ fn at_the_next_end_step(effect: Effect) -> Effect {
 }
 
 /// `effect` on what the delayed trigger refers to.
-fn on_referred(primitive: Primitive) -> Effect {
-    Effect::Atom(primitive, EffectRecipient::Referred)
+fn on_referenced(primitive: EffectPrimitive) -> Effect {
+    Effect::Instruction(primitive, EffectRecipient::Referenced)
 }
 
 fn remember(effect: Effect) -> Effect {
@@ -97,8 +97,8 @@ fn totem(name: &str, rules_text: &'static str, effect: Effect) -> Arc<CardData> 
     CardDataBuilder::new(name).card_type(CardType::Artifact).ability(tap_ability(rules_text, effect)).build()
 }
 
-fn create_one(def: TokenDef) -> Effect {
-    Effect::Atom(Primitive::CreateToken(def, AmountExpr::Fixed(1)), EffectRecipient::Controller)
+fn create_one(def: TokenDefinition) -> Effect {
+    Effect::Instruction(EffectPrimitive::CreateTokens(def, AmountExpr::Fixed(1)), EffectRecipient::Controller)
 }
 
 fn tokens_named(game: &GameState, name: &str) -> Vec<ObjectId> {
@@ -111,7 +111,7 @@ fn tokens_named(game: &GameState, name: &str) -> Vec<ObjectId> {
 /// "Target creature you control" — one instance.
 fn target_your_creature() -> EffectRecipient {
     EffectRecipient::Target(
-        SelectionFilter::Permanent(ObjectFilter::And(
+        ObjectOrPlayerFilter::Permanent(ObjectFilter::And(
             Box::new(ObjectFilter::ByType(CardType::Creature)),
             Box::new(ObjectFilter::ByController(PlayerRef::You)),
         )),
@@ -126,9 +126,9 @@ fn pump_totem() -> Arc<CardData> {
         .card_type(CardType::Artifact)
         .ability(tap_ability(
             "{T}: Target creature gets +2/+2 until end of turn.",
-            Effect::Atom(
-                Primitive::ModifyPowerToughness(AmountExpr::Fixed(2), AmountExpr::Fixed(2), Duration::UntilEndOfTurn),
-                EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
+            Effect::Instruction(
+                EffectPrimitive::ModifyPowerToughness(AmountExpr::Fixed(2), AmountExpr::Fixed(2), Duration::UntilEndOfTurn),
+                EffectRecipient::Target(ObjectOrPlayerFilter::Creature, TargetCount::Exactly(1)),
             ),
         ))
         .build()
@@ -146,10 +146,10 @@ fn tempter() -> Arc<CardData> {
             "When this creature enters, gain control of target creature an opponent controls for as long as this creature remains on the battlefield.",
             whenever(
                 enters(TriggerSubject::ThisObject),
-                Effect::Atom(
-                    Primitive::GainControl { to: PlayerRef::You, duration: Duration::WhileSourceOnBattlefield },
+                Effect::Instruction(
+                    EffectPrimitive::GainControl { new_controller: PlayerRef::You, duration: Duration::WhileThisObjectOnBattlefield },
                     EffectRecipient::Target(
-                        SelectionFilter::Permanent(ObjectFilter::And(
+                        ObjectOrPlayerFilter::Permanent(ObjectFilter::And(
                             Box::new(ObjectFilter::ByType(CardType::Creature)),
                             Box::new(ObjectFilter::ByController(PlayerRef::Opponent)),
                         )),
@@ -169,7 +169,7 @@ fn regenerator() -> Arc<CardData> {
         .power_toughness(2, 2)
         .ability(tap_ability(
             "{T}: Regenerate this creature.",
-            Effect::Atom(Primitive::Regenerate, EffectRecipient::ThisObject),
+            Effect::Instruction(EffectPrimitive::Regenerate, EffectRecipient::ThisObject),
         ))
         .build()
 }
@@ -234,8 +234,8 @@ fn soldier_totem() -> Arc<CardData> {
         "Soldier Totem",
         "{T}: Create a 1/1 Soldier creature token. Exile it at the beginning of the next end step.",
         Effect::Sequence(vec![
-            remember(create_one(TokenDef { name: Some("Soldier".to_string()), ..TokenDef::creature(1, 1, &[], &[]) })),
-            at_the_next_end_step(on_referred(Primitive::Exile)),
+            remember(create_one(TokenDefinition { name: Some("Soldier".to_string()), ..TokenDefinition::creature(1, 1, &[], &[]) })),
+            at_the_next_end_step(on_referenced(EffectPrimitive::Exile)),
         ]),
     )
 }
@@ -265,9 +265,9 @@ fn a_delayed_trigger_refers_to_every_token_a_doubled_creation_made() {
 fn a_delayed_trigger_watching_two_tokens_that_die_at_once_triggers_once() {
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, parallel_lives(), 0);
-    let gain = Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(5)), EffectRecipient::Controller);
+    let gain = Effect::Instruction(EffectPrimitive::GainLife(AmountExpr::Fixed(5)), EffectRecipient::Controller);
     let when_it_dies = DelayedTriggerTemplate {
-        def: Arc::new(whenever(dies(TriggerSubject::Referred), gain)),
+        def: Arc::new(whenever(dies(TriggerSubject::Referenced), gain)),
         duration: DelayedDuration::Once,
         turn: DelayedTurn::NoneNamed,
         rules_text: "".into(),
@@ -277,7 +277,7 @@ fn a_delayed_trigger_watching_two_tokens_that_die_at_once_triggers_once() {
         totem(
             "Dragon's Fang Totem",
             "{T}: Create a 5/5 Dragon creature token. When that token dies, you gain 5 life.",
-            Effect::Sequence(vec![remember(create_one(TokenDef { name: Some("Dragon".to_string()), ..TokenDef::creature(5, 5, &[], &[]) })), create_delayed_trigger(when_it_dies)]),
+            Effect::Sequence(vec![remember(create_one(TokenDefinition { name: Some("Dragon".to_string()), ..TokenDefinition::creature(5, 5, &[], &[]) })), create_delayed_trigger(when_it_dies)]),
         ),
         0,
     );
@@ -303,11 +303,11 @@ fn haste_totem() -> Arc<CardData> {
         "Haste Totem",
         "{T}: Target creature you control gains haste until end of turn. Sacrifice it at the beginning of the next end step.",
         Effect::Sequence(vec![
-            remember(Effect::Atom(
-                Primitive::GrantKeywordFlag(KeywordFlag::Haste, Duration::UntilEndOfTurn),
+            remember(Effect::Instruction(
+                EffectPrimitive::GrantFlagKeyword(FlagKeyword::Haste, Duration::UntilEndOfTurn),
                 target_your_creature(),
             )),
-            at_the_next_end_step(on_referred(Primitive::Sacrifice)),
+            at_the_next_end_step(on_referenced(EffectPrimitive::Sacrifice)),
         ]),
     )
 }
@@ -374,11 +374,11 @@ fn a_delayed_trigger_refers_to_the_player_its_creator_named() {
             "Kindness Totem",
             "{T}: Target player gains 1 life. At the beginning of the next end step, that player gains 3 life.",
             Effect::Sequence(vec![
-                remember(Effect::Atom(
-                    Primitive::GainLife(AmountExpr::Fixed(1)),
-                    EffectRecipient::Target(SelectionFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
+                remember(Effect::Instruction(
+                    EffectPrimitive::GainLife(AmountExpr::Fixed(1)),
+                    EffectRecipient::Target(ObjectOrPlayerFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
                 )),
-                at_the_next_end_step(on_referred(Primitive::GainLife(AmountExpr::Fixed(3)))),
+                at_the_next_end_step(on_referenced(EffectPrimitive::GainLife(AmountExpr::Fixed(3)))),
             ]),
         ),
         0,
@@ -409,8 +409,8 @@ fn an_object_a_replacement_sent_elsewhere_is_still_referred_to() {
             "Grave Totem",
             "{T}: Destroy target creature you control. At the beginning of the next end step, return that card to the battlefield under its owner's control.",
             Effect::Sequence(vec![
-                remember(Effect::Atom(Primitive::Destroy { cant_be_regenerated: false }, target_your_creature())),
-                at_the_next_end_step(on_referred(Primitive::ReturnToBattlefield {
+                remember(Effect::Instruction(EffectPrimitive::Destroy { cant_be_regenerated: false }, target_your_creature())),
+                at_the_next_end_step(on_referenced(EffectPrimitive::ReturnToBattlefield {
                     under: ReturnUnder::Owner,
                     counters: Vec::new(),
                     tapped: false,
@@ -500,7 +500,7 @@ fn end_step_creature() -> Arc<CardData> {
             "At the beginning of the end step, you gain 1 life.",
             whenever(
                 at_beginning_of(StepType::End, Whose::Each),
-                Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller),
+                Effect::Instruction(EffectPrimitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller),
             ),
         ))
         .build()
@@ -539,7 +539,7 @@ fn flickerwisps_card_returns_as_a_new_object() {
     let wings = put_on_battlefield(&mut game, cobbled_wings(), 1);
     game.attach(strength, bears);
     game.attach(wings, bears);
-    game.add_counters(bears, CounterType::PlusOnePlusOne, 1);
+    game.add_counters(bears, CounterKind::PlusOnePlusOne, 1);
     let before = game.object_ref(bears).unwrap();
 
     flicker(&mut game, 0, &RecordingDecisionProvider::choosing([DecisionOption::Object(bears)]));
@@ -552,7 +552,7 @@ fn flickerwisps_card_returns_as_a_new_object() {
     resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
     assert_eq!(zone(&game, bears), Zone::Battlefield);
     assert_ne!(game.object_ref(bears), Some(before), "a new object (CR 400.7)");
-    assert_eq!(game.battlefield[&bears].counter_count(CounterType::PlusOnePlusOne), 0, "its counters ceased to exist");
+    assert_eq!(game.battlefield[&bears].counter_count(CounterKind::PlusOnePlusOne), 0, "its counters ceased to exist");
     assert_eq!(game.battlefield[&wings].attached_to, None);
 }
 
@@ -561,7 +561,7 @@ fn flickerwisps_card_returns_as_a_new_object() {
 #[test]
 fn a_token_flickerwisp_exiles_does_not_return() {
     let mut game = setup_two_player_game();
-    game.execute_action(GameAction::CreateTokens { defs: vec![TokenDef { name: Some("Soldier".to_string()), ..TokenDef::creature(1, 1, &[], &[]) }], controller: 1, attacking: None }, &test_ctx()).unwrap();
+    game.execute_action(GameAction::CreateTokens { defs: vec![TokenDefinition { name: Some("Soldier".to_string()), ..TokenDefinition::creature(1, 1, &[], &[]) }], controller: 1, attacking: None }, &test_ctx()).unwrap();
     let soldier = tokens_named(&game, "Soldier")[0];
     flicker(&mut game, 0, &test_dp());
     assert!(game.get_object(soldier).is_err(), "it ceased to exist in exile (CR 704.5d)");
@@ -581,7 +581,7 @@ fn an_aura_flickerwisp_returns_enchants_what_its_owner_chooses() {
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let strength = put_on_battlefield(&mut game, holy_strength(), 0);
     game.attach(strength, bears);
-    let warded = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[KeywordFlag::Hexproof]), 1);
+    let warded = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[FlagKeyword::Hexproof]), 1);
     flicker(&mut game, 0, &RecordingDecisionProvider::picking(1));
     assert_eq!(zone(&game, strength), Zone::Exile, "Flickerwisp exiled the Aura");
 
@@ -639,13 +639,13 @@ fn banisher(under: ReturnUnder) -> Arc<CardData> {
             "When this creature enters, exile target creature until this creature leaves the battlefield.",
             whenever(
                 enters(TriggerSubject::ThisObject),
-                Effect::Atom(
-                    Primitive::ExileUntil {
+                Effect::Instruction(
+                    EffectPrimitive::ExileUntil {
                         until: Box::new(leaves_the_battlefield(TriggerSubject::ThisObject).into()),
                         refers_to: None,
                         under,
                     },
-                    EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
+                    EffectRecipient::Target(ObjectOrPlayerFilter::Creature, TargetCount::Exactly(1)),
                 ),
             ),
         ))
@@ -665,13 +665,13 @@ fn calix_instant() -> Arc<CardData> {
         .card_type(CardType::Instant)
         .ability(spell_ability(
             text,
-            Effect::Atom(
-                Primitive::ExileUntil {
-                    until: Box::new(leaves_the_battlefield(TriggerSubject::Referred).into()),
-                    refers_to: Some(EffectRecipient::Target(SelectionFilter::Permanent(yours), TargetCount::Exactly(1))),
+            Effect::Instruction(
+                EffectPrimitive::ExileUntil {
+                    until: Box::new(leaves_the_battlefield(TriggerSubject::Referenced).into()),
+                    refers_to: Some(EffectRecipient::Target(ObjectOrPlayerFilter::Permanent(yours), TargetCount::Exactly(1))),
                     under: ReturnUnder::Owner,
                 },
-                EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
+                EffectRecipient::Target(ObjectOrPlayerFilter::Creature, TargetCount::Exactly(1)),
             ),
         ))
         .build()
@@ -829,7 +829,7 @@ fn banishing_lights_aura_returns_enchanting_what_its_owner_chooses() {
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
     let strength = put_on_battlefield(&mut game, holy_strength(), 1);
     game.attach(strength, bears);
-    let warded = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[KeywordFlag::Hexproof]), 0);
+    let warded = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[FlagKeyword::Hexproof]), 0);
     let light = banish(&mut game, 0, &RecordingDecisionProvider::choosing([DecisionOption::Object(strength)]));
     assert_eq!(zone(&game, strength), Zone::Exile, "the Aura");
 
@@ -872,7 +872,7 @@ fn banishing_lights_card_returns_as_a_new_object() {
     let wings = put_on_battlefield(&mut game, cobbled_wings(), 1);
     game.attach(strength, bears);
     game.attach(wings, bears);
-    game.add_counters(bears, CounterType::PlusOnePlusOne, 1);
+    game.add_counters(bears, CounterKind::PlusOnePlusOne, 1);
     let before = game.object_ref(bears).unwrap();
     let light = banish(&mut game, 0, &RecordingDecisionProvider::choosing([DecisionOption::Object(bears)]));
     assert_eq!(zone(&game, bears), Zone::Exile);
@@ -882,7 +882,7 @@ fn banishing_lights_card_returns_as_a_new_object() {
     sacrifice_directly(&mut game, light);
     assert_eq!(zone(&game, bears), Zone::Battlefield);
     assert_ne!(game.object_ref(bears), Some(before), "a new object (CR 400.7)");
-    assert_eq!(game.battlefield[&bears].counter_count(CounterType::PlusOnePlusOne), 0);
+    assert_eq!(game.battlefield[&bears].counter_count(CounterKind::PlusOnePlusOne), 0);
 }
 
 // RULING: Banishing Light #4 - "If a token is exiled this way, it will cease
@@ -890,7 +890,7 @@ fn banishing_lights_card_returns_as_a_new_object() {
 #[test]
 fn a_token_banishing_light_exiles_does_not_return() {
     let mut game = setup_two_player_game();
-    game.execute_action(GameAction::CreateTokens { defs: vec![TokenDef { name: Some("Soldier".to_string()), ..TokenDef::creature(1, 1, &[], &[]) }], controller: 1, attacking: None }, &test_ctx()).unwrap();
+    game.execute_action(GameAction::CreateTokens { defs: vec![TokenDefinition { name: Some("Soldier".to_string()), ..TokenDefinition::creature(1, 1, &[], &[]) }], controller: 1, attacking: None }, &test_ctx()).unwrap();
     let soldier = tokens_named(&game, "Soldier")[0];
     let light = banish(&mut game, 0, &test_dp());
     assert!(game.get_object(soldier).is_err(), "it ceased to exist in exile (CR 704.5d)");
@@ -968,8 +968,8 @@ fn cloudshift_shape() -> Arc<CardData> {
         .ability(spell_ability(
             text,
             Effect::Sequence(vec![
-                Effect::Atom(Primitive::Exile, target_your_creature()),
-                Effect::Atom(Primitive::ReturnToBattlefield { under: ReturnUnder::You, counters: Vec::new(), tapped: false, attacking: None }, EffectRecipient::SameInstanceAs(0)),
+                Effect::Instruction(EffectPrimitive::Exile, target_your_creature()),
+                Effect::Instruction(EffectPrimitive::ReturnToBattlefield { under: ReturnUnder::You, counters: Vec::new(), tapped: false, attacking: None }, EffectRecipient::SameTargetInstanceAs(0)),
             ]),
         ))
         .build()
@@ -997,7 +997,7 @@ fn an_exile_then_a_return_in_one_resolution_brings_the_card_back_under_your_cont
 #[test]
 fn a_token_that_has_left_the_battlefield_does_not_come_back() {
     let mut game = setup_two_player_game();
-    game.execute_action(GameAction::CreateTokens { defs: vec![TokenDef { name: Some("Soldier".to_string()), ..TokenDef::creature(1, 1, &[], &[]) }], controller: 0, attacking: None }, &test_ctx()).unwrap();
+    game.execute_action(GameAction::CreateTokens { defs: vec![TokenDefinition { name: Some("Soldier".to_string()), ..TokenDefinition::creature(1, 1, &[], &[]) }], controller: 0, attacking: None }, &test_ctx()).unwrap();
     let soldier = tokens_named(&game, "Soldier")[0];
     cast_for_white(&mut game, 0, cloudshift_shape());
     game.resolve_top_of_stack(&test_dp()).unwrap();
@@ -1026,9 +1026,9 @@ fn an_until_that_cannot_answer_610_3b_is_refused() {
             "When this creature enters, exile target creature until you gain life.",
             whenever(
                 enters(TriggerSubject::ThisObject),
-                Effect::Atom(
-                    Primitive::ExileUntil { until: Box::new(gains), refers_to: None, under: ReturnUnder::Owner },
-                    EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
+                Effect::Instruction(
+                    EffectPrimitive::ExileUntil { until: Box::new(gains), refers_to: None, under: ReturnUnder::Owner },
+                    EffectRecipient::Target(ObjectOrPlayerFilter::Creature, TargetCount::Exactly(1)),
                 ),
             ),
         ))
@@ -1060,10 +1060,10 @@ fn an_instant_or_sorcery_card_returned_to_the_battlefield_stays_in_the_graveyard
         owner: Some(PlayerRef::You),
         multiplicity: Multiplicity::PerOccurrence,
     };
-    let returns = Primitive::ReturnToBattlefield { under: ReturnUnder::Owner, counters: Vec::new(), tapped: false, attacking: None };
+    let returns = EffectPrimitive::ReturnToBattlefield { under: ReturnUnder::Owner, counters: Vec::new(), tapped: false, attacking: None };
     let keeper = CardDataBuilder::new("Fixture Grave Keeper")
         .card_type(CardType::Enchantment)
-        .ability(triggered_ability("", whenever(discarded, Effect::Atom(returns, EffectRecipient::Triggering(EventRole::Object)))))
+        .ability(triggered_ability("", whenever(discarded, Effect::Instruction(returns, EffectRecipient::TriggerEventObject(EventRole::Object)))))
         .build();
     put_on_battlefield(&mut game, keeper, 0);
     let instant = put_in_hand(&mut game, card_of_type("Fixture Instant", CardType::Instant), 0);

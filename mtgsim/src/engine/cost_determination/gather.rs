@@ -129,7 +129,7 @@ fn push_if_applies(
     }
     for (condition, def) in ability.effect.cost_modifications() {
         // "As long as [X]", read against the settled board, which for a status
-        // leaf such as `SourceUntapped` is the entity and for a characteristic leaf
+        // leaf such as `ThisObjectUntapped` is the entity and for a characteristic leaf
         // is the finished frame. A spell on the stack has no entity, so a status
         // clause on one is simply false.
         if let Some(condition) = condition

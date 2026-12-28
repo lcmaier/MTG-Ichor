@@ -447,8 +447,8 @@ fn apply_one_reduction(game: &GameState, mana: &mut ManaComponent, inst: &CostMo
         // at zero. `settled_amount` returning `None` is an amount with no
         // static evaluator, whose own assert has already fired: reduce
         // nothing rather than guess a number.
-        CostChange::ReduceGeneric(expr) => {
-            let n = settled_amount(expr, game, inst.source).unwrap_or(0).max(0) as usize;
+        CostChange::ReduceGeneric(amount) => {
+            let n = settled_amount(amount, game, inst.source).unwrap_or(0).max(0) as usize;
             if n > 0 {
                 mana.reduce(&ManaCost::from_symbols(vec![ManaSymbol::Generic; n]));
             }

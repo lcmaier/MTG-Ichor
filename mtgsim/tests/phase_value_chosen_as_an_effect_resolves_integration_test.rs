@@ -35,11 +35,11 @@ use mtgsim::cards::printings::forest;
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{
-    AmountExpr, CounterType, Duration, Effect, EffectRecipient, ObjectFilter, ObjectSet, ObjectValue, PlayerRef, PlayerSet,
+    AmountExpr, CounterKind, Duration, Effect, EffectRecipient, ObjectFilter, ObjectSet, ObjectValue, PlayerRef, PlayerSet,
     ReturnUnder, TargetCount, ValueIs,
 };
 use mtgsim::types::ids::{ObjectId, PlayerId};
-use mtgsim::types::keywords::KeywordFlag;
+use mtgsim::types::keywords::FlagKeyword;
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::decision::question::{Question, DecisionOption};
 use mtgsim::decision::provider::ScriptedDecisionProvider;
@@ -120,7 +120,7 @@ fn a_power_or_a_toughness_is_compared_at_least_and_at_most() {
 /// 702.134a), which an at-least and an at-most pair could not say.
 #[test]
 fn a_number_is_compared_exactly_and_strictly_less() {
-    let power = |is: ValueIs| ObjectFilter::WithValue { of: ObjectValue::Power, is: Box::new(is) };
+    let power = |is: ValueIs| ObjectFilter::WithValue { value: ObjectValue::Power, is: Box::new(is) };
     assert_eq!(matched(power(ValueIs::Exactly(AmountExpr::Fixed(3)))), [false, true, false, false]);
     assert_eq!(matched(power(ValueIs::LessThan(AmountExpr::Fixed(3)))), [true, false, false, false], "3 is not less than 3");
     assert_eq!(matched(power(ValueIs::LessThan(AmountExpr::Fixed(6)))), [true, true, true, false]);
@@ -168,7 +168,7 @@ fn a_draw_whose_target_player_has_left_is_no_ones() {
 
     game.resolve_top_of_stack(&test_dp()).expect("it resolves: one target is still legal");
     assert_eq!(game.players[0].hand.len(), 0, "the departed player's draw is no one's");
-    assert_eq!(game.battlefield[&bears].counter_count(CounterType::PlusOnePlusOne), 1, "the creature is still affected");
+    assert_eq!(game.battlefield[&bears].counter_count(CounterKind::PlusOnePlusOne), 1, "the creature is still affected");
 }
 
 // ---------------------------------------------------------------------------
@@ -242,7 +242,7 @@ fn expel_choosing(number: u64, anthem: bool) -> (Rc<Asked>, ObjectId, [bool; 4],
         put_on_battlefield(&mut game, vanilla_creature(0, 3, &[]), 0),
         put_on_battlefield(&mut game, grizzly_bears(), 0),
         put_on_battlefield(&mut game, vanilla_creature(3, 3, &[]), 1),
-        put_on_battlefield(&mut game, vanilla_creature(5, 5, &[KeywordFlag::Hexproof]), 1),
+        put_on_battlefield(&mut game, vanilla_creature(5, 5, &[FlagKeyword::Hexproof]), 1),
     ];
     let land = put_on_battlefield(&mut game, forest(), 1);
     let spell = cast(expel_the_interlopers()).paying_with(&[(ManaType::White, 5)]).on(&mut game);
@@ -713,7 +713,7 @@ fn the_nipton_lottery_acts_on_the_creature_drawn_and_destroys_the_rest() {
     for seed in 0..8 {
         let mut game = setup_two_player_game();
         game.reseed(seed);
-        let hexproof = || vanilla_creature(2, 2, &[KeywordFlag::Hexproof]);
+        let hexproof = || vanilla_creature(2, 2, &[FlagKeyword::Hexproof]);
         let creatures = [(0, grizzly_bears()), (1, hexproof()), (1, hexproof()), (1, hexproof())]
             .map(|(seat, creature)| put_on_battlefield(&mut game, creature, seat));
         for id in creatures {
@@ -726,7 +726,7 @@ fn the_nipton_lottery_acts_on_the_creature_drawn_and_destroys_the_rest() {
         let [drawn] = left.as_slice() else { panic!("one creature is left, the rest destroyed: {left:?}") };
         assert_eq!(get_effective_controller(&game, *drawn), Some(0), "you gain control of that creature");
         assert!(!game.battlefield[drawn].tapped, "untap it");
-        assert!(has_keyword(&game, *drawn, KeywordFlag::Haste), "it gains haste");
+        assert!(has_keyword(&game, *drawn, FlagKeyword::Haste), "it gains haste");
         drew_an_opponents |= *drawn != creatures[0];
     }
     assert!(drew_an_opponents, "three of the four creatures are an opponent's");
@@ -742,7 +742,7 @@ fn duneblast_spares_the_creature_chosen_and_destroys_the_rest() {
     for spares_one in [true, false] {
         let mut game = setup_two_player_game();
         let mine = put_on_battlefield(&mut game, grizzly_bears(), 0);
-        let hexproof = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[KeywordFlag::Hexproof]), 1);
+        let hexproof = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[FlagKeyword::Hexproof]), 1);
         let theirs = put_on_battlefield(&mut game, grizzly_bears(), 1);
         let pool = [(ManaType::White, 5), (ManaType::Black, 1), (ManaType::Green, 1)];
         cast(duneblast()).paying_with(&pool).on(&mut game);
@@ -774,9 +774,9 @@ fn two_changes_after_a_choice_act_on_the_one_creature_chosen() {
     let [(_, _, offered)] = asked.as_slice() else { panic!("asked once: {asked:?}") };
     assert_eq!(*offered, [first, second].map(DecisionOption::Object).to_vec(), "the creatures you control");
     assert_eq!((get_effective_power(&game, second), get_effective_toughness(&game, second)), (Some(4), Some(4)));
-    assert!(has_keyword(&game, second, KeywordFlag::Trample));
+    assert!(has_keyword(&game, second, FlagKeyword::Trample));
     assert_eq!(get_effective_power(&game, first), Some(2));
-    assert!(!has_keyword(&game, first, KeywordFlag::Trample));
+    assert!(!has_keyword(&game, first, FlagKeyword::Trample));
 }
 
 /// "Target opponent chooses a number": the question goes to the target, its

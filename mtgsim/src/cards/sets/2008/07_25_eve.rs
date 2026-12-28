@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use crate::cards::authoring::{
-    another, at_beginning_of, create_delayed_trigger, enters, exile, referred, return_to_the_battlefield, target_permanent, triggered_ability,
+    another, at_beginning_of, create_delayed_trigger, enters, exile, referenced_objects_or_players, return_to_the_battlefield, target_permanent, triggered_ability,
     whenever, Whose,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
@@ -11,7 +11,7 @@ use crate::state::game_state::StepType;
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
 use crate::types::effects::{Effect, ObjectFilter, ReturnUnder};
-use crate::types::keywords::KeywordFlag;
+use crate::types::keywords::FlagKeyword;
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::triggers::{DelayedDuration, DelayedTriggerTemplate, DelayedTurn, TriggerSubject};
 
@@ -55,7 +55,7 @@ pub fn flickerwisp() -> Arc<CardData> {
     let return_it = DelayedTriggerTemplate {
         def: Arc::new(whenever(
             at_beginning_of(StepType::End, Whose::Each),
-            return_to_the_battlefield(referred(), ReturnUnder::Owner),
+            return_to_the_battlefield(referenced_objects_or_players(), ReturnUnder::Owner),
         )),
         duration: DelayedDuration::Once,
         turn: DelayedTurn::NoneNamed,
@@ -67,7 +67,7 @@ pub fn flickerwisp() -> Arc<CardData> {
         .card_type(CardType::Creature)
         .subtype(Subtype::Creature(CreatureType::Elemental))
         .power_toughness(3, 1)
-        .keyword_flag(KeywordFlag::Flying)
+        .flag_keyword(FlagKeyword::Flying)
         .rules_text(&format!("Flying
 {text}"))
         .ability(triggered_ability(

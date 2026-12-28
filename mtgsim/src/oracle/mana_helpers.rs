@@ -411,7 +411,7 @@ fn can_activate_as_its_controller(
     // and has none is not activatable, `can_cast`'s check. `UpTo` stays, zero
     // targets being legal; the oracle filters only what a static read proves
     // illegal (`dp-middleware-and-candidate-enumeration.md` §2).
-    if !every_instance_has_a_choice(game, ability.instances(), player_id, source_id, ConditionReferents::NONE) {
+    if !every_instance_has_a_choice(game, ability.target_instances(), player_id, source_id, ConditionReferents::NONE) {
         return Err(CannotActivate::NoLegalTarget);
     }
     // CR 700.2a's modes, as a spell's are: the announcement's list, asked for
@@ -511,7 +511,7 @@ pub(crate) fn every_instance_has_a_choice(
     let reusable_from = feed_until.map_or(0, |last| last + 1);
     let mut earlier_targets = crate::engine::targeting::ChosenTargets::NONE;
     for (ix, recipient) in instances.iter().enumerate() {
-        // `SelectionFilter::Another` reads every instance before it, so each
+        // `ObjectOrPlayerFilter::Another` reads every instance before it, so each
         // one's feed is pushed; an instance that announces nothing pushes
         // nothing, and excludes nothing.
         let mut feed = Vec::new();
@@ -575,7 +575,7 @@ mod tests {
     use crate::state::battlefield::PermanentState;
     use crate::state::game_state::{GameState, Phase, PhaseType};
     use crate::types::card_types::*;
-    use crate::types::effects::{AmountExpr, Effect, Primitive, EffectRecipient, PlayerSet, SelectionFilter, TargetCount};
+    use crate::types::effects::{AmountExpr, Effect, EffectPrimitive, EffectRecipient, PlayerSet, ObjectOrPlayerFilter, TargetCount};
     use crate::types::mana::{ManaCost, ManaType};
     use crate::types::zones::Zone;
 
@@ -609,9 +609,9 @@ mod tests {
             .mana_cost(ManaCost::build(&[ManaType::Red], 0))
             .ability(spell_ability(
                 "",
-                Effect::Atom(
-                    Primitive::DealDamage { amount: AmountExpr::Fixed(3), unpreventable: false },
-                    EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
+                Effect::Instruction(
+                    EffectPrimitive::DealDamage { amount: AmountExpr::Fixed(3), unpreventable: false },
+                    EffectRecipient::Target(ObjectOrPlayerFilter::Any, TargetCount::Exactly(1)),
                 ),
             ).with_id(crate::types::ids::new_ability_id()))
             .build();
@@ -637,9 +637,9 @@ mod tests {
             .mana_cost(ManaCost::build(&[ManaType::Red], 0))
             .ability(spell_ability(
                 "",
-                Effect::Atom(
-                    Primitive::DealDamage { amount: AmountExpr::Fixed(3), unpreventable: false },
-                    EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
+                Effect::Instruction(
+                    EffectPrimitive::DealDamage { amount: AmountExpr::Fixed(3), unpreventable: false },
+                    EffectRecipient::Target(ObjectOrPlayerFilter::Any, TargetCount::Exactly(1)),
                 ),
             ).with_id(crate::types::ids::new_ability_id()))
             .build();
@@ -719,9 +719,9 @@ mod tests {
             .mana_cost(ManaCost::build(&[ManaType::Red], 1))
             .ability(spell_ability(
                 "",
-                Effect::Atom(
-                    Primitive::DealDamage { amount: AmountExpr::Fixed(2), unpreventable: false },
-                    EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
+                Effect::Instruction(
+                    EffectPrimitive::DealDamage { amount: AmountExpr::Fixed(2), unpreventable: false },
+                    EffectRecipient::Target(ObjectOrPlayerFilter::Any, TargetCount::Exactly(1)),
                 ),
             ).with_id(crate::types::ids::new_ability_id()))
             .build();
@@ -747,9 +747,9 @@ mod tests {
             .mana_cost(ManaCost::build(&[ManaType::Red], 4))
             .ability(spell_ability(
                 "",
-                Effect::Atom(
-                    Primitive::DealDamage { amount: AmountExpr::Fixed(5), unpreventable: false },
-                    EffectRecipient::Target(SelectionFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
+                Effect::Instruction(
+                    EffectPrimitive::DealDamage { amount: AmountExpr::Fixed(5), unpreventable: false },
+                    EffectRecipient::Target(ObjectOrPlayerFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
                 ),
             ).with_id(crate::types::ids::new_ability_id()))
             .build();

@@ -187,7 +187,7 @@ fn grant(game: &mut GameState, granter: ObjectId, carrier: ObjectId, event: impl
     let mut granted = triggered_ability("", whenever(event, you().gain_life(1)));
     granted.id = new_ability_id();
     game.continuous_effects.add(ContinuousEffect {
-        duration: Duration::WhileSourceOnBattlefield,
+        duration: Duration::WhileThisObjectOnBattlefield,
         affected_objects: ObjectSet::Fixed(vec![carrier]),
         ..continuous_effect_on(granter, Layer::Layer6Ability, 100, EffectModification::GrantAbility(std::sync::Arc::new(granted)))
     });

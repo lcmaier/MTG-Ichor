@@ -7,7 +7,7 @@ use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
 use crate::types::effects::AmountExpr;
-use crate::types::keywords::KeywordFlag;
+use crate::types::keywords::FlagKeyword;
 use crate::types::mana::{ManaCost, ManaSymbol, ManaType};
 
 /// Blaze — {X}{R}
@@ -45,7 +45,7 @@ pub fn blaze() -> Arc<CardData> {
 /// No printed rulings (Scryfall, 2026-09-14). The ruling it is tested against
 /// belongs to another card: Notion Thief's *"the opponent still discards"* was
 /// asserted in RE-2 against a fixture draw-then-discard resolution, because
-/// `Primitive::Discard` did not exist. It is a printed board now — an opponent
+/// `EffectPrimitive::Discard` did not exist. It is a printed board now — an opponent
 /// draws under a Notion Thief and then Mind Rot takes two cards — and the
 /// fixture goes.
 pub fn mind_rot() -> Arc<CardData> {
@@ -68,7 +68,7 @@ pub fn raging_cougar() -> Arc<CardData> {
         .color(Color::Red)
         .mana_cost(ManaCost::build(&[ManaType::Red], 2))
         .power_toughness(2, 2)
-        .keyword_flag(KeywordFlag::Haste)
+        .flag_keyword(FlagKeyword::Haste)
         .rules_text("Haste")
         .build()
 }

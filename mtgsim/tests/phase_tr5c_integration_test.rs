@@ -36,11 +36,11 @@ use mtgsim::test_support::{
 use mtgsim::engine::resolve::ResolutionContext;
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{
-    AmountExpr, CounterType, Duration, Effect, EffectRecipient, ObjectFilter, PlayerRef, Primitive, PlayerSet, SelectionFilter, TargetCount,
+    AmountExpr, CounterKind, Duration, Effect, EffectRecipient, ObjectFilter, PlayerRef, EffectPrimitive, PlayerSet, ObjectOrPlayerFilter, TargetCount,
 };
 use mtgsim::types::colors::Color;
 use mtgsim::types::history::{CountIs, ObjectFact};
-use mtgsim::types::keywords::KeywordFlag;
+use mtgsim::types::keywords::FlagKeyword;
 use mtgsim::types::ids::{ObjectId, PlayerId};
 use mtgsim::types::triggers::{
     BlockOccurrence, EventRole, Multiplicity, TargetedBy, TriggerCondition, TriggerDef, TriggerEvent, TriggerLimit, TriggerSubject,
@@ -95,8 +95,8 @@ fn banner(name: &str, filter: ObjectFilter) -> Arc<CardData> {
     let creatures = ObjectFilter::And(Box::new(ObjectFilter::ByType(CardType::Creature)), Box::new(filter));
     CardDataBuilder::new(name)
         .card_type(CardType::Enchantment)
-        .ability(textless_static(Effect::Atom(
-            Primitive::ModifyPowerToughness(AmountExpr::Fixed(1), AmountExpr::Fixed(0), Duration::WhileSourceOnBattlefield),
+        .ability(textless_static(Effect::Instruction(
+            EffectPrimitive::ModifyPowerToughness(AmountExpr::Fixed(1), AmountExpr::Fixed(0), Duration::WhileThisObjectOnBattlefield),
             EffectRecipient::FilteredPermanents(creatures),
         )))
         .build()
@@ -224,7 +224,7 @@ fn entered_this_turn_reads_a_departed_creatures_frame() {
     let mut game = game_with_stocked_libraries(2);
     let entered_this_turn =
         TriggerSubject::Filter(ObjectFilter::And(Box::new(ObjectFilter::ByType(CardType::Creature)), Box::new(ObjectFilter::ThisTurn(ObjectFact::Entered))));
-    let draw = Effect::Atom(Primitive::DrawCards(AmountExpr::Fixed(1)), EffectRecipient::Controller);
+    let draw = Effect::Instruction(EffectPrimitive::DrawCards(AmountExpr::Fixed(1)), EffectRecipient::Controller);
     let watcher = CardDataBuilder::new("Fixture Mourner")
         .card_type(CardType::Enchantment)
         .ability(triggered_ability("", whenever(dies(entered_this_turn), draw)))
@@ -250,7 +250,7 @@ fn entered_this_turn_reads_a_departed_creatures_frame() {
 
 /// An enchantment whose controller gains 1 life on each `arm`.
 fn life_on(name: &str, arm: impl Into<TriggerEvent>) -> Arc<CardData> {
-    let gain = Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller);
+    let gain = Effect::Instruction(EffectPrimitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller);
     CardDataBuilder::new(name).card_type(CardType::Enchantment).ability(triggered_ability("", whenever(arm, gain))).build()
 }
 
@@ -328,7 +328,7 @@ fn a_count_of_blockers_is_asked_when_blockers_are_declared() {
 #[test]
 fn a_blocked_creatures_event_holds_every_blocker() {
     let mut game = game_with_stocked_libraries(2);
-    let tap_them = Effect::Atom(Primitive::Tap, EffectRecipient::Triggering(EventRole::Blocker));
+    let tap_them = Effect::Instruction(EffectPrimitive::Tap, EffectRecipient::TriggerEventObject(EventRole::Blocker));
     let charger = CardDataBuilder::new("Fixture Charger")
         .card_type(CardType::Creature)
         .power_toughness(2, 2)
@@ -409,7 +409,7 @@ fn blocks_alone_is_the_only_blocker_across_every_defender() {
 /// Cockatrice's shape: "whenever this creature blocks or becomes blocked by a
 /// creature, destroy that creature".
 fn basilisk() -> Arc<CardData> {
-    let destroy = Effect::Atom(Primitive::Destroy { cant_be_regenerated: false }, EffectRecipient::Triggering(EventRole::OtherCombatant));
+    let destroy = Effect::Instruction(EffectPrimitive::Destroy { cant_be_regenerated: false }, EffectRecipient::TriggerEventObject(EventRole::OtherCombatant));
     let def = TriggerDef {
         condition: TriggerCondition::AnyOf(vec![
             blocks_a_creature(TriggerSubject::ThisObject, TriggerSubject::Any).into(),
@@ -450,7 +450,7 @@ fn the_other_creature_in_a_block_is_read_through_the_arm_that_matched() {
 /// the source, and the other creature on an arm with no side of its own.
 #[test]
 fn the_registry_refuses_block_readings_no_rule_gives() {
-    let gain = Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller);
+    let gain = Effect::Instruction(EffectPrimitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller);
     let unblocked_by = TriggerEvent::Blocks {
         blocker: TriggerSubject::ThisObject,
         attacker: TriggerSubject::Any,
@@ -469,7 +469,7 @@ fn the_registry_refuses_block_readings_no_rule_gives() {
         multiplicity: Multiplicity::PerOccurrence,
     };
     assert_eq!(whenever(counted_block, gain).readings_its_arms_cannot_give().len(), 1);
-    let destroy = |role| Effect::Atom(Primitive::Destroy { cant_be_regenerated: false }, EffectRecipient::Triggering(role));
+    let destroy = |role| Effect::Instruction(EffectPrimitive::Destroy { cant_be_regenerated: false }, EffectRecipient::TriggerEventObject(role));
     let own_side = whenever(becomes_blocked_by(TriggerSubject::ThisObject, TriggerSubject::Any), destroy(EventRole::Attacker));
     assert_eq!(own_side.readings_its_arms_cannot_give().len(), 1, "its own side, by event role");
     let no_side = whenever(becomes_blocked_by(TriggerSubject::Any, TriggerSubject::Any), destroy(EventRole::OtherCombatant));
@@ -485,12 +485,12 @@ fn the_registry_refuses_block_readings_no_rule_gives() {
 /// creature to name.
 #[test]
 fn a_block_arm_is_about_the_side_it_names() {
-    let blocked: TriggerEvent = becomes_blocked_by(TriggerSubject::Referred, TriggerSubject::Any).into();
+    let blocked: TriggerEvent = becomes_blocked_by(TriggerSubject::Referenced, TriggerSubject::Any).into();
     assert!(blocked.watches_referred());
-    assert_eq!(blocked.subject(), Some(&TriggerSubject::Referred));
-    let blocking: TriggerEvent = blocks_a_creature(TriggerSubject::Referred, TriggerSubject::Any).into();
+    assert_eq!(blocked.subject(), Some(&TriggerSubject::Referenced));
+    let blocking: TriggerEvent = blocks_a_creature(TriggerSubject::Referenced, TriggerSubject::Any).into();
     assert!(blocking.watches_referred());
-    let destroy = Effect::Atom(Primitive::Destroy { cant_be_regenerated: false }, EffectRecipient::Triggering(EventRole::OtherCombatant));
+    let destroy = Effect::Instruction(EffectPrimitive::Destroy { cant_be_regenerated: false }, EffectRecipient::TriggerEventObject(EventRole::OtherCombatant));
     let unblocked = whenever(attacks_and_isnt_blocked(TriggerSubject::ThisObject), destroy);
     assert_eq!(unblocked.readings_its_arms_cannot_give().len(), 1, "no creature across an unblocked one");
 }
@@ -543,7 +543,7 @@ fn loyal_sentry_still_dies_beside_an_indestructible_attacker() {
     let darksteel = CardDataBuilder::new("Fixture Darksteel Bear")
         .card_type(CardType::Creature)
         .power_toughness(2, 2)
-        .keyword_flag(KeywordFlag::Indestructible)
+        .flag_keyword(FlagKeyword::Indestructible)
         .build();
     let bear = put_on_battlefield(&mut game, darksteel, 0);
     let sentry = put_on_battlefield(&mut game, loyal_sentry(), 1);
@@ -584,7 +584,7 @@ fn library_size(game: &GameState, player: PlayerId) -> usize {
 /// `hybrid-and-phyrexian-payment`'s: "Whenever this creature becomes the target of a spell or ability
 /// an opponent controls, counter that spell or ability."
 fn frost_titan_fixture() -> Arc<CardData> {
-    let counter = Effect::Atom(Primitive::Counter, EffectRecipient::Triggering(EventRole::SpellOrAbility));
+    let counter = Effect::Instruction(EffectPrimitive::CounterSpellOrAbility, EffectRecipient::TriggerEventObject(EventRole::SpellOrAbility));
     CardDataBuilder::new("Fixture Frost Titan")
         .card_type(CardType::Creature)
         .color(Color::Blue)
@@ -675,7 +675,7 @@ fn frost_titan_counters_an_opponents_aura_spell() {
 fn frost_titan_counters_an_opponents_triggered_ability() {
     let mut game = game_with_stocked_libraries(2);
     let titan = put_on_battlefield(&mut game, frost_titan_fixture(), 0);
-    let tap_one = Effect::Atom(Primitive::Tap, EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)));
+    let tap_one = Effect::Instruction(EffectPrimitive::Tap, EffectRecipient::Target(ObjectOrPlayerFilter::Creature, TargetCount::Exactly(1)));
     let watcher = CardDataBuilder::new("Fixture Grim Watcher")
         .card_type(CardType::Enchantment)
         .ability(triggered_ability("", whenever(dies(TriggerSubject::Any), tap_one)))
@@ -738,7 +738,7 @@ fn that_spell_or_ability_is_the_one_that_targeted_it() {
 #[test]
 fn you_becoming_the_target_of_an_opponents_spell_triggers_it() {
     let mut game = game_with_stocked_libraries(2);
-    let gain = Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(2)), EffectRecipient::Controller);
+    let gain = Effect::Instruction(EffectPrimitive::GainLife(AmountExpr::Fixed(2)), EffectRecipient::Controller);
     let amulet = CardDataBuilder::new("Fixture Amulet")
         .card_type(CardType::Artifact)
         .ability(triggered_ability("", whenever(player_becomes_the_target_of(Whose::Yours, TargetedBy::SpellOrAbility, Some(PlayerRef::Opponent)), gain)))
@@ -779,7 +779,7 @@ fn one_spells_targets_are_one_event() {
 /// spell or ability you control for the first time each turn, put a +1/+1
 /// counter on it".
 fn valiant_fixture() -> Arc<CardData> {
-    let counter = Effect::Atom(Primitive::AddCounters { counter: CounterType::PlusOnePlusOne, amount: AmountExpr::Fixed(1), by: PlayerRef::You }, EffectRecipient::ThisObject);
+    let counter = Effect::Instruction(EffectPrimitive::AddCounters { kind: CounterKind::PlusOnePlusOne, amount: AmountExpr::Fixed(1), put_by: PlayerRef::You }, EffectRecipient::ThisObject);
     let def = TriggerDef {
         limit: Some(TriggerLimit::FirstTimeEachTurn),
         ..whenever(becomes_the_target_of(TriggerSubject::ThisObject, TargetedBy::SpellOrAbility, Some(PlayerRef::You)), counter)
@@ -796,7 +796,7 @@ fn valiant_triggers_the_first_time_its_controller_targets_it_each_turn() {
     let mut game = game_with_stocked_libraries(2);
     let mouse = put_on_battlefield(&mut game, valiant_fixture(), 0);
     let thaumaturgist = put_on_battlefield(&mut game, merfolk_thaumaturgist(), 1);
-    let counters = |game: &GameState| game.battlefield[&mouse].counters().get(&CounterType::PlusOnePlusOne).map_or(0, |c| c.count);
+    let counters = |game: &GameState| game.battlefield[&mouse].counters().get(&CounterKind::PlusOnePlusOne).map_or(0, |c| c.count);
 
     activate_targeting(&mut game, 1, thaumaturgist, mouse).expect("activated");
     resolve_all(&mut game, &test_dp());
@@ -826,7 +826,7 @@ fn valiant_triggers_again_next_turn() {
     game.begin_turn(3, 0);
     cast(giant_growth()).paying_with(&[(ManaType::Green, 1)]).targeting(&[DecisionOption::Object(mouse)]).on(&mut game);
     resolve_all(&mut game, &test_dp());
-    assert_eq!(game.battlefield[&mouse].counters().get(&CounterType::PlusOnePlusOne).map_or(0, |c| c.count), 2);
+    assert_eq!(game.battlefield[&mouse].counters().get(&CounterKind::PlusOnePlusOne).map_or(0, |c| c.count), 2);
 }
 
 /// Kira's "for the first time each turn" names no controller: the first
@@ -834,7 +834,7 @@ fn valiant_triggers_again_next_turn() {
 #[test]
 fn a_first_time_for_any_controller_counts_every_targeting() {
     let mut game = game_with_stocked_libraries(2);
-    let counter = Effect::Atom(Primitive::Counter, EffectRecipient::Triggering(EventRole::SpellOrAbility));
+    let counter = Effect::Instruction(EffectPrimitive::CounterSpellOrAbility, EffectRecipient::TriggerEventObject(EventRole::SpellOrAbility));
     let def = TriggerDef {
         limit: Some(TriggerLimit::FirstTimeEachTurn),
         ..whenever(becomes_the_target_of(TriggerSubject::ThisObject, TargetedBy::SpellOrAbility, None), counter)
@@ -858,7 +858,7 @@ fn a_first_time_for_any_controller_counts_every_targeting() {
 /// spell" is accepted.
 #[test]
 fn first_time_each_turn_is_refused_where_nothing_can_tell_a_first() {
-    let gain = Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller);
+    let gain = Effect::Instruction(EffectPrimitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller);
     let first = |arm: TriggerEvent| TriggerDef { limit: Some(TriggerLimit::FirstTimeEachTurn), ..whenever(arm, gain.clone()) };
     assert_eq!(first(dies(TriggerSubject::Any).into()).readings_its_arms_cannot_give().len(), 1);
     let aura = TargetedBy::Spell(Some(ObjectFilter::BySubtype(Subtype::Enchantment(EnchantmentType::Aura))));
@@ -883,7 +883,7 @@ fn of_type(types: &[CardType]) -> TriggerSubject {
 /// ability of an artifact, creature, or land on the battlefield, if it isn't a
 /// mana ability, this creature deals 2 damage to that player."
 fn mentor_fixture() -> Arc<CardData> {
-    let two = Effect::Atom(Primitive::DealDamage { amount: AmountExpr::Fixed(2), unpreventable: false }, EffectRecipient::TriggeringPlayer);
+    let two = Effect::Instruction(EffectPrimitive::DealDamage { amount: AmountExpr::Fixed(2), unpreventable: false }, EffectRecipient::TriggerEventPlayer);
     let arm = activates_an_ability_of(Whose::AnOpponents, of_type(&[CardType::Artifact, CardType::Creature, CardType::Land]), Some(false));
     CardDataBuilder::new("Fixture Mentor").card_type(CardType::Creature).power_toughness(2, 2).ability(triggered_ability("", whenever(arm, two))).build()
 }
@@ -921,12 +921,12 @@ fn an_opponents_activation_triggers_and_resolves_first() {
 /// **Fixture.** Deathrite Shaman's first ability, with a player for its
 /// target: "{T}: Target player gains 1 life. Add {C}."
 fn shaman_fixture() -> Arc<CardData> {
-    let gain = Effect::Atom(
-        Primitive::GainLife(AmountExpr::Fixed(1)),
-        EffectRecipient::Target(SelectionFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
+    let gain = Effect::Instruction(
+        EffectPrimitive::GainLife(AmountExpr::Fixed(1)),
+        EffectRecipient::Target(ObjectOrPlayerFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
     );
-    let add = Effect::Atom(
-        Primitive::ProduceMana(ManaOutput { mana: vec![(ManaType::Colorless, AmountExpr::Fixed(1))], special: vec![] }),
+    let add = Effect::Instruction(
+        EffectPrimitive::ProduceMana(ManaOutput { mana: vec![(ManaType::Colorless, AmountExpr::Fixed(1))], special: vec![] }),
         EffectRecipient::Controller,
     );
     CardDataBuilder::new("Fixture Shaman")
@@ -1008,9 +1008,9 @@ fn with_a_sacrifice_for_mana(card: CardDataBuilder, costs: &[Cost]) -> Arc<CardD
     card.ability(mana_ability(
         text,
         costs.iter().cloned().chain([Cost::SacrificeSelf]).collect::<Vec<_>>(),
-        Effect::Atom(
-            Primitive::ProduceMana(ManaOutput { mana: vec![(ManaType::Colorless, AmountExpr::Fixed(1))], special: vec![] }),
-            EffectRecipient::Implicit,
+        Effect::Instruction(
+            EffectPrimitive::ProduceMana(ManaOutput { mana: vec![(ManaType::Colorless, AmountExpr::Fixed(1))], special: vec![] }),
+            EffectRecipient::NoneNamed,
         ),
     ))
     .build()
@@ -1021,7 +1021,7 @@ fn with_a_sacrifice_for_mana(card: CardDataBuilder, costs: &[Cost]) -> Arc<CardD
 #[test]
 fn a_source_sacrificed_as_a_cost_is_read_as_it_was_at_resolution() {
     let mut game = game_with_stocked_libraries(2);
-    let gain = Effect::Atom(Primitive::GainLife(AmountExpr::TriggeringPower(EventRole::Object)), EffectRecipient::Controller);
+    let gain = Effect::Instruction(EffectPrimitive::GainLife(AmountExpr::TriggerEventPower(EventRole::Object)), EffectRecipient::Controller);
     let reader = CardDataBuilder::new("Fixture Artifact Reader")
         .card_type(CardType::Enchantment)
         .ability(triggered_ability("", whenever(activates_an_ability_of(Whose::Yours, of_type(&[CardType::Artifact]), None), gain)))
@@ -1082,8 +1082,8 @@ fn a_replacement_reads_a_source_its_cost_moved_as_it_was() {
 #[test]
 fn a_trigger_on_a_mana_abilitys_activation_that_adds_mana_resolves_at_once() {
     let mut game = game_with_stocked_libraries(2);
-    let add_one = Effect::Atom(
-        Primitive::ProduceMana(ManaOutput { mana: vec![(ManaType::Colorless, AmountExpr::Fixed(1))], special: vec![] }),
+    let add_one = Effect::Instruction(
+        EffectPrimitive::ProduceMana(ManaOutput { mana: vec![(ManaType::Colorless, AmountExpr::Fixed(1))], special: vec![] }),
         EffectRecipient::Controller,
     );
     let echo = CardDataBuilder::new("Fixture Mana Echo")
@@ -1105,8 +1105,8 @@ fn a_trigger_on_a_mana_abilitys_activation_that_adds_mana_resolves_at_once() {
 #[test]
 fn a_trigger_is_a_mana_ability_by_the_activation_that_triggered_it() {
     let mut game = game_with_stocked_libraries(2);
-    let add_one = Effect::Atom(
-        Primitive::ProduceMana(ManaOutput { mana: vec![(ManaType::Colorless, AmountExpr::Fixed(1))], special: vec![] }),
+    let add_one = Effect::Instruction(
+        EffectPrimitive::ProduceMana(ManaOutput { mana: vec![(ManaType::Colorless, AmountExpr::Fixed(1))], special: vec![] }),
         EffectRecipient::Controller,
     );
     let echo = CardDataBuilder::new("Fixture Any Echo")

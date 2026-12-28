@@ -33,7 +33,7 @@ use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::costs::Cost;
 use mtgsim::types::effects::{AmountExpr, Condition};
 use mtgsim::types::ids::ObjectId;
-use mtgsim::types::keywords::KeywordFlag;
+use mtgsim::types::keywords::FlagKeyword;
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::zones::Zone;
 use mtgsim::decision::question::{Reask, Question, DecisionOption, CostComponent, RejectionReason};
@@ -445,9 +445,9 @@ fn haste_is_read_as_the_activation_begins_and_never_at_the_payment() {
             .subtype(Subtype::Creature(CreatureType::Elemental))
             .power_toughness(1, 1)
             .rules_text("Hasty Altar's text")
-            .ability(static_ability(anthem, as_long_as(Condition::SourceUntapped, each(another(creatures_you_control())).gets(1, 1))))
+            .ability(static_ability(anthem, as_long_as(Condition::ThisObjectUntapped, each(another(creatures_you_control())).gets(1, 1))))
             .ability(activated_ability(activated, vec![Cost::TapSelf, Cost::Sacrifice(another(creature()), 1)], you().draw_cards(1)));
-        if own_haste { builder.keyword_flag(KeywordFlag::Haste).build() } else { builder.build() }
+        if own_haste { builder.flag_keyword(FlagKeyword::Haste).build() } else { builder.build() }
     };
     let haste_giver = || -> Arc<CardData> {
         let text = "Other creatures you control have haste.";
@@ -456,7 +456,7 @@ fn haste_is_read_as_the_activation_begins_and_never_at_the_payment() {
             .subtype(Subtype::Creature(CreatureType::Elemental))
             .power_toughness(1, 1)
             .rules_text(text)
-            .ability(static_ability(text, each(another(creatures_you_control())).gains_keyword(KeywordFlag::Haste)))
+            .ability(static_ability(text, each(another(creatures_you_control())).gains_keyword(FlagKeyword::Haste)))
             .build()
     };
     let another_creature = |paid_by| CostComponent { cost: Cost::Sacrifice(another(creature()), 1), paid_with: vec![paid_by] };

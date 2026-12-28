@@ -41,8 +41,8 @@ use crate::oracle::characteristics::{controller_or_owner, FrameContext, ObjectIn
 use crate::state::continuous_effects::replacement_ability_kinds;
 use crate::state::game_state::GameState;
 use crate::types::effects::{
-    AffectedSet, ObjectSet, AmountExpr, Condition, CounterType, Effect, EffectRecipient, ObjectFilter,
-    Primitive, SelectionFilter, TargetCount,
+    AffectedSet, ObjectSet, AmountExpr, Condition, CounterKind, Effect, EffectRecipient, ObjectFilter,
+    EffectPrimitive, ObjectOrPlayerFilter, TargetCount,
 };
 use crate::types::ids::{IdSet, ObjectId, ObjectOrPlayerId, ObjectRef, PlayerId};
 use crate::types::replacement::{
@@ -328,7 +328,7 @@ fn gather_sweeping(
     // (CR 113.6.) Source 1's read over a candidate list, never a zone, one
     // way on per gate leg: printed (`off_battlefield_replacement_ability_sources`, its
     // frame read only when a def could apply to this proposal), named (a grant
-    // or copy row's `SourceOnly` or `Fixed` objects) and zoned (a `Filter` row's
+    // or copy row's `ThisObjectOnly` or `Fixed` objects) and zoned (a `Filter` row's
     // zones walked whole, while such a row exists). In id order, the
     // battlefield's. The entering object is source 1a's alone: read here off
     // its source zone, its filter-scoped rows would reach its own entry, which
@@ -559,7 +559,7 @@ fn printed_could_apply(
 /// > only that permanent (as opposed to a general subset of permanents that
 /// > includes it) …
 ///
-/// So an entering permanent contributes its `ObjectSet::SourceOnly`
+/// So an entering permanent contributes its `ObjectSet::ThisObjectOnly`
 /// replacements ("this land enters tapped") and **not** its filter-scoped ones.
 /// Orb of Dreams says "Permanents enter tapped" and enters untapped; without
 /// this the entering Orb finds its own row through `set_affects`, which matches
@@ -574,7 +574,7 @@ enum SelfScope {
     /// The battlefield sweep and the zone leg. Every replacement ability the
     /// object has counts.
     Existing,
-    /// Source 1a. Only `ObjectSet::SourceOnly` counts (CR 614.12).
+    /// Source 1a. Only `ObjectSet::ThisObjectOnly` counts (CR 614.12).
     EnteringSelf,
 }
 
@@ -620,7 +620,7 @@ fn push_static_ability_replacements(
             if !replacement_exists(condition, game, id) {
                 continue;
             }
-            if scope == SelfScope::EnteringSelf && !matches!(def.affected.objects, ObjectSet::SourceOnly) {
+            if scope == SelfScope::EnteringSelf && !matches!(def.affected.objects, ObjectSet::ThisObjectOnly) {
                 continue;
             }
             let Some(object) = game.object_ref(id) else { continue };
@@ -789,7 +789,7 @@ fn def_applies(
 ///
 /// `frame` is where CR 614.12 and 614.17d land on the object side: a `Filter`
 /// about an entering permanent is matched against the permanent *as it would
-/// exist on the battlefield*, not against the card. `SourceOnly` and `Fixed`
+/// exist on the battlefield*, not against the card. `ThisObjectOnly` and `Fixed`
 /// match by id and never look. A player subject reaches no frame at all — a
 /// player is not an object and no layer computes one.
 pub(crate) fn set_affects(
@@ -811,10 +811,10 @@ pub(crate) fn set_affects(
     match &affected.objects {
         // CR 303.4m's host by id like the other two: an entering permanent is
         // attached to by nothing, so the frame has nothing to say.
-        named @ (ObjectSet::SourceOnly | ObjectSet::Fixed(_) | ObjectSet::Host) => {
+        named @ (ObjectSet::ThisObjectOnly | ObjectSet::Fixed(_) | ObjectSet::Host) => {
             named.named_objects(game, source).into_iter().flatten().any(|named| named == id)
         }
-        // On behalf of the effect, not a selection: `ObjectFilter::NotSource` is
+        // On behalf of the effect, not a selection: `ObjectFilter::NotThisObject` is
         // "other than the effect's `source`", which a selection has no source for —
         // Palisade Giant's "other permanents you control" (`codebase-state.md` item 103).
         ObjectSet::Filter { filter, zones } => {
@@ -1030,7 +1030,7 @@ pub(crate) fn pattern_watches(
 // ---------------------------------------------------------------------------
 
 /// The replacement effects the counters on `id` create
-/// (`CounterType::makes_a_replacement` names the three kinds).
+/// (`CounterKind::makes_a_replacement` names the three kinds).
 ///
 /// **Their text is the CR's, verbatim.** Nothing on the card says any of this
 /// (CR 122.1's counters are the source, not an ability), so the rule is quoted
@@ -1038,7 +1038,7 @@ pub(crate) fn pattern_watches(
 fn counter_replacements(
     game: &GameState,
     id: ObjectId,
-) -> Vec<(CounterType, CounterEffectKind, ReplacementDef)> {
+) -> Vec<(CounterKind, CounterEffectKind, ReplacementDef)> {
     let Some(entry) = game.battlefield.get(&id) else {
         return Vec::new();
     };
@@ -1050,21 +1050,21 @@ fn counter_replacements(
     }
     let mut out = Vec::new();
 
-    if entry.counter_count(CounterType::Shield) > 0 {
+    if entry.counter_count(CounterKind::Shield) > 0 {
         // > 122.1c … "If this permanent would be destroyed as the result of an
         // > effect, instead remove a shield counter from it"
         // "As the result of an effect" is CR 701.8b way 1 only: lethal damage is
         // stopped by the prevention half below, before 704.5g asks.
         out.push((
-            CounterType::Shield,
+            CounterKind::Shield,
             CounterEffectKind::Replacement,
             ReplacementDef::new(
                 EventPattern::Destroy {
                     source: Some(crate::types::replacement::DestructionSourcePattern::Effect),
                 },
-                ObjectSet::SourceOnly,
+                ObjectSet::ThisObjectOnly,
                 Rewrite::Instead(GameActionTemplate::RemoveCountersFromAffected {
-                    counter: CounterType::Shield,
+                    counter: CounterKind::Shield,
                     n: 1,
                 }),
             ),
@@ -1075,48 +1075,48 @@ fn counter_replacements(
         // `Prevent` plus a rider, not an `Instead`: CR 615.13 lets triggers fire on
         // damage *being prevented*.
         out.push((
-            CounterType::Shield,
+            CounterKind::Shield,
             CounterEffectKind::Prevention,
             ReplacementDef::new(
                 EventPattern::DealDamage { source: None, combat: None },
-                ObjectSet::SourceOnly,
+                ObjectSet::ThisObjectOnly,
                 Rewrite::Prevent,
             )
-            .with_then(remove_one_counter(CounterType::Shield)),
+            .with_then(remove_one_counter(CounterKind::Shield)),
         ));
     }
 
-    if entry.counter_count(CounterType::Stun) > 0 {
+    if entry.counter_count(CounterKind::Stun) > 0 {
         // > 122.1d ... "If a permanent with a stun counter on it would become
         // > untapped, instead remove a stun counter from it."
         out.push((
-            CounterType::Stun,
+            CounterKind::Stun,
             CounterEffectKind::Replacement,
             ReplacementDef::new(
                 EventPattern::Untap,
-                ObjectSet::SourceOnly,
+                ObjectSet::ThisObjectOnly,
                 Rewrite::Instead(GameActionTemplate::RemoveCountersFromAffected {
-                    counter: CounterType::Stun,
+                    counter: CounterKind::Stun,
                     n: 1,
                 }),
             ),
         ));
     }
 
-    if entry.counter_count(CounterType::Finality) > 0 {
+    if entry.counter_count(CounterKind::Finality) > 0 {
         // > 122.1h … "If this permanent would be put into a graveyard from the
         // > battlefield, exile it instead."
         // Any cause, and the counter is not removed: 122.1h does not say to, and
         // CR 122.2 ends its counters as it leaves anyway.
         out.push((
-            CounterType::Finality,
+            CounterKind::Finality,
             CounterEffectKind::Replacement,
             ReplacementDef::new(
                 EventPattern::ZoneChange {
                     change: ZoneChangePattern { from: Some(Zone::Battlefield), to: Some(Zone::Graveyard), act: None },
                     object: None,
                 },
-                ObjectSet::SourceOnly,
+                ObjectSet::ThisObjectOnly,
                 Rewrite::Instead(GameActionTemplate::ZoneChangeTo { to: Zone::Exile }),
             ),
         ));
@@ -1131,10 +1131,10 @@ fn counter_replacements(
 /// `ResolutionContext` whose single target is the affected object; the
 /// recipient's filter is never re-validated, since nothing was targeted in the
 /// CR 115 sense.
-fn remove_one_counter(counter: CounterType) -> Effect {
-    Effect::Atom(
-        Primitive::RemoveCounters(counter, AmountExpr::Fixed(1)),
-        EffectRecipient::Target(SelectionFilter::Permanent(ObjectFilter::All), TargetCount::Exactly(1)),
+fn remove_one_counter(counter: CounterKind) -> Effect {
+    Effect::Instruction(
+        EffectPrimitive::RemoveCounters(counter, AmountExpr::Fixed(1)),
+        EffectRecipient::Target(ObjectOrPlayerFilter::Permanent(ObjectFilter::All), TargetCount::Exactly(1)),
     )
 }
 
@@ -1242,7 +1242,7 @@ mod tests {
     /// The board that shows why: a permanent card whose "permanents enter
     /// tapped" functions from anywhere (CR 113.6b), on the stack, entering. Its
     /// row is filter-scoped, so CR 614.12's parenthesis says it must not apply
-    /// to its own entry — source 1a admits `SourceOnly` alone. The zone leg
+    /// to its own entry — source 1a admits `ThisObjectOnly` alone. The zone leg
     /// finds the same card on the stack, where the ability functions, and
     /// reading it there with the sweeps' scope would offer that row to the
     /// entry it is about. Zero candidates is the CR's answer.

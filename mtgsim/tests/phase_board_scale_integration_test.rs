@@ -17,7 +17,7 @@ use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{put_in_library, put_on_battlefield, setup_game, test_ctx, textless_static, enchantment_with, plus_one_counters_on_each, game_with_audit_enabled};
 use mtgsim::types::card_types::{CardType, CreatureType};
 use mtgsim::types::colors::Color;
-use mtgsim::types::effects::{CounterType, Effect, ObjectFilter, ObjectSet, PlayerRef, TokenDef};
+use mtgsim::types::effects::{CounterKind, Effect, ObjectFilter, ObjectSet, PlayerRef, TokenDefinition};
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::replacement::{EnterModsTemplate, EventPattern, ReplacementDef, Rewrite};
 use mtgsim::types::zones::Zone;
@@ -43,17 +43,17 @@ fn put_replacement(game: &mut GameState, def: ReplacementDef) -> ObjectId {
 }
 
 fn plus_one_counter() -> EnterModsTemplate {
-    EnterModsTemplate::with_counters(CounterType::PlusOnePlusOne, 1)
+    EnterModsTemplate::with_counters(CounterKind::PlusOnePlusOne, 1)
 }
 
-fn create(game: &mut GameState, defs: Vec<TokenDef>, controller: PlayerId) {
+fn create(game: &mut GameState, defs: Vec<TokenDefinition>, controller: PlayerId) {
     game.execute_action(GameAction::CreateTokens { defs, controller, attacking: None }, &test_ctx())
         .expect("the creation performs");
 }
 
 /// A noncreature token of one type, with nothing else to it.
-fn token_of_type(card_type: CardType) -> TokenDef {
-    TokenDef { colors: Vec::new(), types: vec![card_type], subtypes: Vec::new(), power: None, toughness: None, ..TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]) }
+fn token_of_type(card_type: CardType) -> TokenDefinition {
+    TokenDefinition { colors: Vec::new(), types: vec![card_type], subtypes: Vec::new(), power: None, toughness: None, ..TokenDefinition::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]) }
 }
 
 /// The tokens `owner` owns, whoever controls them, oldest first (CR 613.7d,
@@ -70,7 +70,7 @@ fn board_walks_for(n: usize, board: impl Fn(&mut GameState)) -> u64 {
     let mut game = setup_game(4);
     board(&mut game);
     let before = game.diagnostics.board_walks();
-    create(&mut game, vec![TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]); n], 0);
+    create(&mut game, vec![TokenDefinition::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]); n], 0);
     game.diagnostics.board_walks() - before
 }
 
@@ -96,9 +96,9 @@ fn a_run_of_tokens_costs_the_same_passes_however_long_it_is() {
 fn memo_hits_beside(goblins: usize) -> u64 {
     let mut game = setup_game(4);
     put_on_battlefield(&mut game, sigarda_host_of_herons(), 0);
-    create(&mut game, vec![TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]); goblins], 1);
+    create(&mut game, vec![TokenDefinition::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]); goblins], 1);
     let before = game.diagnostics.memo_hits();
-    create(&mut game, vec![TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]); 2], 0);
+    create(&mut game, vec![TokenDefinition::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]); 2], 0);
     game.diagnostics.memo_hits() - before
 }
 
@@ -113,10 +113,10 @@ fn a_static_cant_costs_an_event_nothing_for_the_permanents_beside_it() {
 fn a_cant_is_found_with_the_sweep_narrowed_to_its_sources() {
     let mut game = game_with_audit_enabled(4);
     let sigarda = put_on_battlefield(&mut game, sigarda_host_of_herons(), 0);
-    create(&mut game, vec![TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]); 3], 0);
+    create(&mut game, vec![TokenDefinition::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]); 3], 0);
     assert!(game.restriction_ability_sources.contains_key(&sigarda));
 
-    create(&mut game, vec![TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]); 3], 1);
+    create(&mut game, vec![TokenDefinition::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]); 3], 1);
 
     assert_eq!(tokens_owned_by(&game, 1).len(), 3, "she says nothing of an entry");
 }
@@ -131,7 +131,7 @@ fn a_token_that_entered_as_a_copy_is_announced_under_the_copys_name() {
     game.record_events();
     put_on_battlefield(&mut game, essence_of_the_wild(), 0);
 
-    create(&mut game, vec![TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]); 3], 0);
+    create(&mut game, vec![TokenDefinition::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]); 3], 0);
 
     for token in tokens_owned_by(&game, 0) {
         assert_eq!(compute_characteristics(&game, token).unwrap().name, "Essence of the Wild");
@@ -150,9 +150,9 @@ fn a_token_that_entered_as_a_copy_is_announced_under_the_copys_name() {
 #[test]
 fn counters_and_an_anthem_apply_to_every_creature_of_a_board_of_counters() {
     let mut game = game_with_audit_enabled(4);
-    create(&mut game, vec![TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]); 5], 0);
+    create(&mut game, vec![TokenDefinition::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]); 5], 0);
     let goblins = tokens_owned_by(&game, 0);
-    let put_on = |&id| GameAction::AddCounters { subject: ObjectOrPlayerId::Object(id), counter: CounterType::PlusOnePlusOne, n: 1, by: 0 };
+    let put_on = |&id| GameAction::AddCounters { subject: ObjectOrPlayerId::Object(id), counter: CounterKind::PlusOnePlusOne, n: 1, by: 0 };
     game.execute_actions(goblins.iter().map(put_on).collect(), &test_ctx()).expect("the counters go on");
     put_on_battlefield(&mut game, glorious_anthem(), 0);
 
@@ -167,8 +167,8 @@ fn every_token_of_a_run_is_read_with_the_anthem_it_enters_under() {
     put_on_battlefield(&mut game, glorious_anthem(), 0);
     put_replacement(&mut game, entry_at_power(2, plus_one_counter()));
 
-    create(&mut game, vec![TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]); 5], 0);
-    create(&mut game, vec![TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]); 5], 1);
+    create(&mut game, vec![TokenDefinition::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]); 5], 0);
+    create(&mut game, vec![TokenDefinition::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]); 5], 1);
 
     assert_eq!(plus_one_counters_on_each(&game, &tokens_owned_by(&game, 0)), vec![1; 5]);
     assert_eq!(plus_one_counters_on_each(&game, &tokens_owned_by(&game, 1)), vec![0; 5]);
@@ -184,7 +184,7 @@ fn a_replacement_already_applied_is_in_every_tokens_next_frame() {
     put_replacement(&mut game, entry_at_power(2, plus_one_counter()));
     put_replacement(&mut game, entry_at_power(3, EnterModsTemplate::tapped()));
 
-    create(&mut game, vec![TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]); 4], 0);
+    create(&mut game, vec![TokenDefinition::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]); 4], 0);
 
     let goblins = tokens_owned_by(&game, 0);
     assert_eq!(plus_one_counters_on_each(&game, &goblins), vec![1; 4]);
@@ -205,14 +205,14 @@ fn a_token_whose_proposal_differs_is_not_served_its_runs_frame() {
     let the_counter_for = |goblin: ObjectId| Question::HaveObjectEnterWith {
         entering_object: goblin,
         replacement_effect_source: welcome,
-        enters_with: EntersWith::Counters { counter_type: CounterType::PlusOnePlusOne, how_many: 1 },
+        enters_with: EntersWith::Counters { counter_type: CounterKind::PlusOnePlusOne, how_many: 1 },
     };
     // The Goblins have no id until they are created, so each answer is
     // scripted against `welcome` and its question matched by variant alone.
     dp.expect_no(the_counter_for(welcome));
     dp.expect_yes(the_counter_for(welcome));
     dp.expect_no(the_counter_for(welcome));
-    let create = GameAction::CreateTokens { defs: vec![TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]); 3], controller: 0, attacking: None };
+    let create = GameAction::CreateTokens { defs: vec![TokenDefinition::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]); 3], controller: 0, attacking: None };
     game.execute_action(create, &ActionContext::new(&dp)).expect("the creation performs");
 
     let goblins = tokens_owned_by(&game, 0);
@@ -246,7 +246,7 @@ fn a_token_entering_under_another_player_is_read_under_that_player() {
     dp.expect_no(asked.clone());
     dp.expect_picks(asked.clone(), vec![DecisionOption::Object(defects)]);
     dp.expect_no(asked);
-    let create = GameAction::CreateTokens { defs: vec![TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]); 3], controller: 0, attacking: None };
+    let create = GameAction::CreateTokens { defs: vec![TokenDefinition::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]); 3], controller: 0, attacking: None };
     game.execute_action(create, &ActionContext::new(&dp)).expect("the creation performs");
 
     assert_eq!(plus_one_counters_on_each(&game, &tokens_owned_by(&game, 0)), vec![1, 1, 0]);
@@ -256,12 +256,12 @@ fn a_token_entering_under_another_player_is_read_under_that_player() {
 /// and the Plant's power is its own.
 #[test]
 fn each_run_of_a_creation_is_read_as_its_own_definition() {
-    let plant = TokenDef::creature(0, 1, &[Color::Green], &[CreatureType::Plant]);
+    let plant = TokenDefinition::creature(0, 1, &[Color::Green], &[CreatureType::Plant]);
     let mut game = game_with_audit_enabled(4);
     put_on_battlefield(&mut game, glorious_anthem(), 0);
     put_replacement(&mut game, entry_at_power(2, plus_one_counter()));
 
-    create(&mut game, vec![TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]), TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]), plant.clone(), plant, TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Goblin])], 0);
+    create(&mut game, vec![TokenDefinition::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]), TokenDefinition::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]), plant.clone(), plant, TokenDefinition::creature(1, 1, &[Color::Red], &[CreatureType::Goblin])], 0);
 
     assert_eq!(plus_one_counters_on_each(&game, &tokens_owned_by(&game, 0)), vec![1, 1, 0, 0, 1]);
 }
@@ -311,10 +311,10 @@ fn a_run_of_instants_is_refused_whole() {
 fn the_run_after_a_refused_one_asks_for_itself() {
     let mut game = game_with_audit_enabled(4);
 
-    create(&mut game, vec![token_of_type(CardType::Instant), TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]), TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Goblin])], 0);
+    create(&mut game, vec![token_of_type(CardType::Instant), TokenDefinition::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]), TokenDefinition::creature(1, 1, &[Color::Red], &[CreatureType::Goblin])], 0);
     assert_eq!(tokens_owned_by(&game, 0).len(), 2);
 
-    create(&mut game, vec![TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]), token_of_type(CardType::Instant)], 0);
+    create(&mut game, vec![TokenDefinition::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]), token_of_type(CardType::Instant)], 0);
     assert_eq!(tokens_owned_by(&game, 0).len(), 3);
 }
 
@@ -324,7 +324,7 @@ fn the_tokens_of_a_shared_frame_are_each_a_permanent_of_their_own() {
     let mut game = game_with_audit_enabled(4);
     put_on_battlefield(&mut game, glorious_anthem(), 0);
 
-    create(&mut game, vec![TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]); 3], 0);
+    create(&mut game, vec![TokenDefinition::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]); 3], 0);
 
     let goblins = tokens_owned_by(&game, 0);
     assert_eq!(goblins.len(), 3);
@@ -336,7 +336,7 @@ fn the_tokens_of_a_shared_frame_are_each_a_permanent_of_their_own() {
 /// A token of seat 0's, moved off the battlefield and left there, as a
 /// resolution leaves one until the next state-based check.
 fn token_moved_to(game: &mut GameState, zone: Zone) -> ObjectId {
-    create(game, vec![TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Goblin])], 0);
+    create(game, vec![TokenDefinition::creature(1, 1, &[Color::Red], &[CreatureType::Goblin])], 0);
     let token = *tokens_owned_by(game, 0).last().expect("the token was created");
     let moved = GameAction::ZoneChange { object: token, from: Zone::Battlefield, to: zone, act: ZoneChangeAct::Put };
     game.execute_action(moved, &test_ctx()).expect("the move performs");

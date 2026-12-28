@@ -12,8 +12,8 @@ use mtgsim::objects::card_data::AbilityType;
 use mtgsim::oracle::characteristics::{get_effective_abilities, get_effective_subtypes};
 use mtgsim::test_support::{put_on_battlefield, setup_two_player_game};
 use mtgsim::types::card_types::{CardType, LandType, Subtype, Supertype};
-use mtgsim::types::effects::{Effect, Primitive};
-use mtgsim::types::keywords::KeywordFlag;
+use mtgsim::types::effects::{Effect, EffectPrimitive};
+use mtgsim::types::keywords::FlagKeyword;
 use mtgsim::types::mana::ManaType;
 
 #[test]
@@ -162,8 +162,8 @@ fn test_serra_angel() {
     assert_eq!(card.name, "Serra Angel");
     assert_eq!(card.power, Some(4));
     assert_eq!(card.toughness, Some(4));
-    assert!(card.keyword_flags.contains(&KeywordFlag::Flying));
-    assert!(card.keyword_flags.contains(&KeywordFlag::Vigilance));
+    assert!(card.flag_keywords.contains(&FlagKeyword::Flying));
+    assert!(card.flag_keywords.contains(&FlagKeyword::Vigilance));
     assert_eq!(card.mana_cost.as_ref().unwrap().mana_value(), 5);
 }
 
@@ -173,8 +173,8 @@ fn test_thornweald_archer() {
     assert_eq!(card.name, "Thornweald Archer");
     assert_eq!(card.power, Some(2));
     assert_eq!(card.toughness, Some(1));
-    assert!(card.keyword_flags.contains(&KeywordFlag::Reach));
-    assert!(card.keyword_flags.contains(&KeywordFlag::Deathtouch));
+    assert!(card.flag_keywords.contains(&FlagKeyword::Reach));
+    assert!(card.flag_keywords.contains(&FlagKeyword::Deathtouch));
     assert_eq!(card.mana_cost.as_ref().unwrap().mana_value(), 2);
 }
 
@@ -184,7 +184,7 @@ fn test_raging_cougar() {
     assert_eq!(card.name, "Raging Cougar");
     assert_eq!(card.power, Some(2));
     assert_eq!(card.toughness, Some(2));
-    assert!(card.keyword_flags.contains(&KeywordFlag::Haste));
+    assert!(card.flag_keywords.contains(&FlagKeyword::Haste));
     assert_eq!(card.mana_cost.as_ref().unwrap().mana_value(), 3);
 }
 
@@ -194,7 +194,7 @@ fn test_wall_of_stone() {
     assert_eq!(card.name, "Wall of Stone");
     assert_eq!(card.power, Some(0));
     assert_eq!(card.toughness, Some(8));
-    assert!(card.keyword_flags.contains(&KeywordFlag::Defender));
+    assert!(card.flag_keywords.contains(&FlagKeyword::Defender));
     assert_eq!(card.mana_cost.as_ref().unwrap().mana_value(), 3);
 }
 
@@ -204,7 +204,7 @@ fn test_elvish_archers() {
     assert_eq!(card.name, "Elvish Archers");
     assert_eq!(card.power, Some(2));
     assert_eq!(card.toughness, Some(1));
-    assert!(card.keyword_flags.contains(&KeywordFlag::FirstStrike));
+    assert!(card.flag_keywords.contains(&FlagKeyword::FirstStrike));
     assert_eq!(card.mana_cost.as_ref().unwrap().mana_value(), 2);
 }
 
@@ -214,7 +214,7 @@ fn test_ridgetop_raptor() {
     assert_eq!(card.name, "Ridgetop Raptor");
     assert_eq!(card.power, Some(2));
     assert_eq!(card.toughness, Some(1));
-    assert!(card.keyword_flags.contains(&KeywordFlag::DoubleStrike));
+    assert!(card.flag_keywords.contains(&FlagKeyword::DoubleStrike));
     assert_eq!(card.mana_cost.as_ref().unwrap().mana_value(), 4);
 }
 
@@ -224,7 +224,7 @@ fn test_war_mammoth() {
     assert_eq!(card.name, "War Mammoth");
     assert_eq!(card.power, Some(3));
     assert_eq!(card.toughness, Some(3));
-    assert!(card.keyword_flags.contains(&KeywordFlag::Trample));
+    assert!(card.flag_keywords.contains(&FlagKeyword::Trample));
     assert_eq!(card.mana_cost.as_ref().unwrap().mana_value(), 4);
 }
 
@@ -234,8 +234,8 @@ fn test_knight_of_meadowgrain() {
     assert_eq!(card.name, "Knight of Meadowgrain");
     assert_eq!(card.power, Some(2));
     assert_eq!(card.toughness, Some(2));
-    assert!(card.keyword_flags.contains(&KeywordFlag::FirstStrike));
-    assert!(card.keyword_flags.contains(&KeywordFlag::Lifelink));
+    assert!(card.flag_keywords.contains(&FlagKeyword::FirstStrike));
+    assert!(card.flag_keywords.contains(&FlagKeyword::Lifelink));
     assert_eq!(card.mana_cost.as_ref().unwrap().mana_value(), 2);
 }
 
@@ -245,7 +245,7 @@ fn test_rhox_war_monk() {
     assert_eq!(card.name, "Rhox War Monk");
     assert_eq!(card.power, Some(3));
     assert_eq!(card.toughness, Some(4));
-    assert!(card.keyword_flags.contains(&KeywordFlag::Lifelink));
+    assert!(card.flag_keywords.contains(&FlagKeyword::Lifelink));
     assert_eq!(card.mana_cost.as_ref().unwrap().mana_value(), 3);
 }
 
@@ -255,7 +255,7 @@ fn test_giant_spider() {
     assert_eq!(card.name, "Giant Spider");
     assert_eq!(card.power, Some(2));
     assert_eq!(card.toughness, Some(4));
-    assert!(card.keyword_flags.contains(&KeywordFlag::Reach));
+    assert!(card.flag_keywords.contains(&FlagKeyword::Reach));
     assert_eq!(card.mana_cost.as_ref().unwrap().mana_value(), 4);
 }
 
@@ -265,9 +265,9 @@ fn test_vampire_nighthawk() {
     assert_eq!(card.name, "Vampire Nighthawk");
     assert_eq!(card.power, Some(2));
     assert_eq!(card.toughness, Some(3));
-    assert!(card.keyword_flags.contains(&KeywordFlag::Flying));
-    assert!(card.keyword_flags.contains(&KeywordFlag::Lifelink));
-    assert!(card.keyword_flags.contains(&KeywordFlag::Deathtouch));
+    assert!(card.flag_keywords.contains(&FlagKeyword::Flying));
+    assert!(card.flag_keywords.contains(&FlagKeyword::Lifelink));
+    assert!(card.flag_keywords.contains(&FlagKeyword::Deathtouch));
     assert_eq!(card.mana_cost.as_ref().unwrap().mana_value(), 3);
 }
 
@@ -287,7 +287,7 @@ fn blood_moon_turns_a_dual_into_a_mountain_that_taps_for_red() {
         get_effective_abilities(game, id)
             .iter()
             .filter_map(|a| match &a.effect {
-                Effect::Atom(Primitive::ProduceMana(out), _) => Some(out.mana[0].0),
+                Effect::Instruction(EffectPrimitive::ProduceMana(out), _) => Some(out.mana[0].0),
                 _ => None,
             })
             .collect()

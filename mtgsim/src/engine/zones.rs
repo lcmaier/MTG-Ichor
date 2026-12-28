@@ -676,12 +676,12 @@ mod tests {
     #[test]
     fn the_construction_door_files_rows_and_counters_and_announces_nothing() {
         use crate::cards::{printings::glorious_anthem, printings::grizzly_bears, fixtures::loyalty_probe};
-        use crate::types::effects::CounterType;
+        use crate::types::effects::CounterKind;
         let (game, ids) = constructed(vec![glorious_anthem(), grizzly_bears(), loyalty_probe()]);
         assert_eq!(game.continuous_effects.len(), 1, "Glorious Anthem's row is filed");
         let bears = crate::oracle::characteristics::get_effective_power(&game, ids[1]);
         assert_eq!(bears, Some(3), "and applies to the Bears");
-        assert_eq!(game.battlefield[&ids[2]].counter_count(CounterType::Loyalty), 3, "CR 306.5b");
+        assert_eq!(game.battlefield[&ids[2]].counter_count(CounterKind::Loyalty), 3, "CR 306.5b");
         assert_eq!(game.events.next_seq().0, 0, "no event was emitted");
         assert_eq!(game.recorded_events().events().count(), 0);
     }

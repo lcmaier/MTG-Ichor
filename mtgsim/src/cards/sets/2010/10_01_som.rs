@@ -7,7 +7,7 @@ use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
 use crate::types::effects::Effect;
-use crate::types::keywords::KeywordFlag;
+use crate::types::keywords::FlagKeyword;
 use crate::types::mana::{ManaCost, ManaType};
 
 /// Arc Trail — {1}{R}
@@ -40,8 +40,8 @@ pub fn arc_trail() -> Arc<CardData> {
 /// 0/1 Indestructible
 ///
 /// **The pool's only indestructible permanent**, added 2026-08-26 because it was
-/// the one gap card selection could actually close. `KeywordFlag::Indestructible`
-/// is read in two places — SBA 704.5g and `Primitive::Destroy` — and no card in
+/// the one gap card selection could actually close. `FlagKeyword::Indestructible`
+/// is read in two places — SBA 704.5g and `EffectPrimitive::Destroy` — and no card in
 /// any card file had it, so neither branch was ever taken by `fuzz_games`.
 ///
 /// Three things it exercises at once, which is why this card and not another:
@@ -63,7 +63,7 @@ pub fn darksteel_myr() -> Arc<CardData> {
         .subtype(Subtype::Creature(CreatureType::Myr))
         .mana_cost(ManaCost::build(&[], 3))
         .power_toughness(0, 1)
-        .keyword_flag(KeywordFlag::Indestructible)
+        .flag_keyword(FlagKeyword::Indestructible)
         .rules_text("Indestructible")
         .build()
 }

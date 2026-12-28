@@ -18,7 +18,7 @@ use crate::oracle::characteristics::{controller_or_owner, get_effective_abilitie
 use crate::state::game_state::GameState;
 use crate::types::effects::{AffectedSet, ObjectSet};
 use crate::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
-use crate::types::keywords::KeywordFlag;
+use crate::types::keywords::FlagKeyword;
 use crate::types::replacement::EventPattern;
 use crate::types::restriction::{
     ReplacementKindFilter, Restriction, RestrictionDef, RuleAction, SourceFilter,
@@ -68,7 +68,7 @@ pub(crate) struct Prohibition {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ProhibitedBy {
     /// A keyword the source has, as indestructible is (CR 702.12b).
-    Keyword(KeywordFlag),
+    Keyword(FlagKeyword),
     /// One of the source's static abilities, by its text.
     StaticAbility(&'static str),
     /// An effect a resolving spell or ability registered.
@@ -319,14 +319,14 @@ fn cause_matches(by: Option<&SourceFilter>, cause: &EventCause, referents: &mut 
 ///
 /// **Asked only of the event's own subject, and that is exact rather than a
 /// shortcut.** Every keyword-derived restriction below is
-/// `ObjectSet::SourceOnly`, so the only object whose synthesized restriction
+/// `ObjectSet::ThisObjectOnly`, so the only object whose synthesized restriction
 /// can match an event about X is X itself. Sweeping the battlefield instead
 /// would cost one full `compute_characteristics` walk per permanent per proposed
 /// action, where this costs the one walk `is_blocked` already paid. The
 /// `debug_assert` is what keeps the argument true as the list grows: a keyword
-/// restriction that is *not* `SourceOnly` needs the sweep, and it must not be
+/// restriction that is *not* `ThisObjectOnly` needs the sweep, and it must not be
 /// able to arrive here quietly.
-fn keyword_prohibits(game: &GameState, id: ObjectId, action: &GameAction, cause: EventCause, sweep: Sweep) -> Option<KeywordFlag> {
+fn keyword_prohibits(game: &GameState, id: ObjectId, action: &GameAction, cause: EventCause, sweep: Sweep) -> Option<FlagKeyword> {
     let defs = keyword_restrictions(game, id, action, sweep);
     if defs.is_empty() {
         return None;
@@ -340,9 +340,9 @@ fn keyword_prohibits(game: &GameState, id: ObjectId, action: &GameAction, cause:
         debug_assert!(
             matches!(
                 def.restriction,
-                Restriction::Event { affected: AffectedSet { objects: ObjectSet::SourceOnly, .. }, .. }
+                Restriction::Event { affected: AffectedSet { objects: ObjectSet::ThisObjectOnly, .. }, .. }
             ),
-            "a keyword-derived restriction that is not `ObjectSet::SourceOnly` \
+            "a keyword-derived restriction that is not `ObjectSet::ThisObjectOnly` \
              cannot be found by asking the event's subject about its own \
              keywords — it has to join the battlefield sweep, and until it does \
              it silently forbids nothing. See `keyword_prohibits`."
@@ -355,7 +355,7 @@ fn keyword_prohibits(game: &GameState, id: ObjectId, action: &GameAction, cause:
             // A keyword's prohibition is unscoped by cause (its `by` is `None`):
             // CR 702.12b does not care who is destroying the permanent.
             &Query::EventHappens { action, cause, lookahead: None },
-            // `SourceOnly`, per the assertion above, so no frame is ever read.
+            // `ThisObjectOnly`, per the assertion above, so no frame is ever read.
             None,
         ) {
             return Some(keyword);
@@ -375,7 +375,7 @@ fn keyword_prohibits(game: &GameState, id: ObjectId, action: &GameAction, cause:
 /// Each keyword is asked only of an event its pattern can watch: the pattern
 /// reads the action, and `has_keyword` is a walk of the board for an object
 /// the memo cannot hold, as a token whose entry is being decided.
-fn keyword_restrictions(game: &GameState, id: ObjectId, action: &GameAction, sweep: Sweep) -> Vec<(KeywordFlag, RestrictionDef)> {
+fn keyword_restrictions(game: &GameState, id: ObjectId, action: &GameAction, sweep: Sweep) -> Vec<(FlagKeyword, RestrictionDef)> {
     use crate::oracle::characteristics::has_keyword;
 
     let mut out = Vec::new();
@@ -387,12 +387,12 @@ fn keyword_restrictions(game: &GameState, id: ObjectId, action: &GameAction, swe
     //
     // No `DestructionSourcePattern`: 702.12b names both of CR 701.8b's ways.
     let destruction = EventPattern::Destroy { source: None };
-    if could_watch(&destruction) && has_keyword(game, id, KeywordFlag::Indestructible) {
+    if could_watch(&destruction) && has_keyword(game, id, FlagKeyword::Indestructible) {
         out.push((
-            KeywordFlag::Indestructible,
+            FlagKeyword::Indestructible,
             RestrictionDef::new(Restriction::Event {
                 pattern: destruction,
-                affected: AffectedSet::objects(ObjectSet::SourceOnly),
+                affected: AffectedSet::objects(ObjectSet::ThisObjectOnly),
                 by: None,
             }),
         ));

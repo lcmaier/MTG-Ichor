@@ -1,9 +1,9 @@
 //! Layer 6 — ability adding and removing (CR 613.1f).
 //!
 //! Two channels, because `EffectiveCharacteristics` has two fields:
-//! `GrantKeywordFlag`/`RemoveKeywordFlag` write `keywords`, `GrantAbility`/
+//! `GrantFlagKeyword`/`LoseFlagKeyword` write `keywords`, `GrantAbility`/
 //! `LoseAbility` write `abilities`, and `LoseAllAbilities` clears both. See
-//! `KeywordFlag`'s docs for which CR 702 keywords belong on which channel.
+//! `FlagKeyword`'s docs for which CR 702 keywords belong on which channel.
 //!
 //! The rows here are built with `test_support::continuous_effect_on`, which produces an
 //! `EffectOrigin::Resolution` / `Duration::UntilEndOfTurn` row over a fixed
@@ -28,12 +28,12 @@ use mtgsim::engine::resolve::ResolutionContext;
 use mtgsim::engine::actions::ZoneChangeAct;
 use mtgsim::test_support::{test_ctx, test_dp};
 use mtgsim::types::effects::{
-    AmountExpr, CounterType, Duration, Effect, EffectRecipient, Primitive, SelectionFilter,
+    AmountExpr, CounterKind, Duration, Effect, EffectRecipient, EffectPrimitive, ObjectOrPlayerFilter,
     TargetCount,
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::ids::{AbilityId, ObjectId, ObjectOrPlayerId};
-use mtgsim::types::keywords::KeywordFlag;
+use mtgsim::types::keywords::FlagKeyword;
 use mtgsim::engine::targeting::{ChosenTargets};
 
 // ---------------------------------------------------------------------------
@@ -47,8 +47,8 @@ fn row(id: ObjectId, timestamp: Timestamp, modification: EffectModification) -> 
 /// A static ability with no effect this file ever observes. Layer 6 tests care
 /// about an ability's *identity*, not what it does.
 fn inert_ability() -> AbilityDef {
-    textless_static(Effect::Atom(
-        Primitive::GrantKeywordFlag(KeywordFlag::Vigilance, Duration::WhileSourceOnBattlefield),
+    textless_static(Effect::Instruction(
+        EffectPrimitive::GrantFlagKeyword(FlagKeyword::Vigilance, Duration::WhileThisObjectOnBattlefield),
         EffectRecipient::ThisObject,
     ))
 }
@@ -103,21 +103,21 @@ fn test_losing_an_ability_removes_every_instance_of_it() {
 
 /// The keyword channel reaches the same answer structurally: `keywords` is a
 /// `HashSet`, so a printed flying and a granted flying were never two entries
-/// to begin with, and one `RemoveKeywordFlag` clears it.
+/// to begin with, and one `LoseFlagKeyword` clears it.
 // COVERS-PARTIAL: ATOM-113.10b-001
 #[test]
 fn test_removing_a_keyword_clears_it_however_many_effects_granted_it() {
     let mut game = setup_two_player_game();
-    let id = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[KeywordFlag::Flying]), 0);
+    let id = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[FlagKeyword::Flying]), 0);
 
     game.continuous_effects
-        .add(row(id, 1, EffectModification::GrantKeywordFlag(KeywordFlag::Flying)));
-    assert!(has_keyword(&game, id, KeywordFlag::Flying));
+        .add(row(id, 1, EffectModification::GrantFlagKeyword(FlagKeyword::Flying)));
+    assert!(has_keyword(&game, id, FlagKeyword::Flying));
 
     game.continuous_effects
-        .add(row(id, 2, EffectModification::RemoveKeywordFlag(KeywordFlag::Flying)));
+        .add(row(id, 2, EffectModification::LoseFlagKeyword(FlagKeyword::Flying)));
     assert!(
-        !has_keyword(&game, id, KeywordFlag::Flying),
+        !has_keyword(&game, id, FlagKeyword::Flying),
         "CR 113.10b: one removal clears the printed and the granted instance alike"
     );
 }
@@ -135,16 +135,16 @@ fn test_removing_a_keyword_clears_it_however_many_effects_granted_it() {
 #[test]
 fn test_add_after_remove_prevails_by_timestamp_not_by_cant_beating_can() {
     let mut game = setup_two_player_game();
-    let id = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[KeywordFlag::Flying]), 0);
+    let id = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[FlagKeyword::Flying]), 0);
 
     // Remove at ts 1, add back at ts 2. If "can't overrides can" applied, the
     // removal would win regardless of order. It does not apply.
     game.continuous_effects
-        .add(row(id, 1, EffectModification::RemoveKeywordFlag(KeywordFlag::Flying)));
+        .add(row(id, 1, EffectModification::LoseFlagKeyword(FlagKeyword::Flying)));
     game.continuous_effects
-        .add(row(id, 2, EffectModification::GrantKeywordFlag(KeywordFlag::Flying)));
+        .add(row(id, 2, EffectModification::GrantFlagKeyword(FlagKeyword::Flying)));
     assert!(
-        has_keyword(&game, id, KeywordFlag::Flying),
+        has_keyword(&game, id, FlagKeyword::Flying),
         "CR 101.2a/113.10c: the later effect prevails, and it adds"
     );
 }
@@ -156,11 +156,11 @@ fn test_remove_after_add_prevails_by_timestamp() {
     let id = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
 
     game.continuous_effects
-        .add(row(id, 1, EffectModification::GrantKeywordFlag(KeywordFlag::Flying)));
+        .add(row(id, 1, EffectModification::GrantFlagKeyword(FlagKeyword::Flying)));
     game.continuous_effects
-        .add(row(id, 2, EffectModification::RemoveKeywordFlag(KeywordFlag::Flying)));
+        .add(row(id, 2, EffectModification::LoseFlagKeyword(FlagKeyword::Flying)));
     assert!(
-        !has_keyword(&game, id, KeywordFlag::Flying),
+        !has_keyword(&game, id, FlagKeyword::Flying),
         "the mirror of the previous test: timestamp decides, not the operation"
     );
 }
@@ -206,12 +206,12 @@ fn test_granting_an_ability_clears_its_characteristic_defining_flag() {
 fn test_a_flying_counter_grants_flying() {
     let mut game = setup_two_player_game();
     let id = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
-    assert!(!has_keyword(&game, id, KeywordFlag::Flying));
+    assert!(!has_keyword(&game, id, FlagKeyword::Flying));
 
-    game.add_counters(id, CounterType::Flying, 1);
+    game.add_counters(id, CounterKind::Flying, 1);
 
     assert!(
-        has_keyword(&game, id, KeywordFlag::Flying),
+        has_keyword(&game, id, FlagKeyword::Flying),
         "CR 122.1b: a keyword counter causes the object to gain that keyword"
     );
     assert!(game.continuous_effects.is_empty(), "no registry row involved");
@@ -224,17 +224,17 @@ fn test_keyword_counters_are_live_and_only_keyword_counters_grant() {
     let mut game = setup_two_player_game();
     let id = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
 
-    game.add_counters(id, CounterType::Menace, 2);
-    game.add_counters(id, CounterType::PlusOnePlusOne, 1);
-    assert!(has_keyword(&game, id, KeywordFlag::Menace));
+    game.add_counters(id, CounterKind::Menace, 2);
+    game.add_counters(id, CounterKind::PlusOnePlusOne, 1);
+    assert!(has_keyword(&game, id, FlagKeyword::Menace));
 
     // A +1/+1 counter is layer 7c and grants no keyword — it must not have
     // fallen through the mapping into some default.
-    assert!(!has_keyword(&game, id, KeywordFlag::Flying));
+    assert!(!has_keyword(&game, id, FlagKeyword::Flying));
 
-    game.remove_counters(id, CounterType::Menace, 2);
+    game.remove_counters(id, CounterKind::Menace, 2);
     assert!(
-        !has_keyword(&game, id, KeywordFlag::Menace),
+        !has_keyword(&game, id, FlagKeyword::Menace),
         "the keyword came from the counters, so it leaves with them"
     );
 }
@@ -249,15 +249,15 @@ fn test_keyword_counters_are_live_and_only_keyword_counters_grant() {
 fn test_an_ability_strip_removes_a_flying_counters_keyword_when_it_is_later() {
     let mut game = setup_two_player_game();
     let id = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
-    game.add_counters(id, CounterType::Flying, 1);
-    assert!(has_keyword(&game, id, KeywordFlag::Flying));
+    game.add_counters(id, CounterKind::Flying, 1);
+    assert!(has_keyword(&game, id, FlagKeyword::Flying));
 
     let strip_at = game.allocate_timestamp();
     game.continuous_effects
         .add(row(id, strip_at, EffectModification::LoseAllAbilities));
 
     assert!(
-        !has_keyword(&game, id, KeywordFlag::Flying),
+        !has_keyword(&game, id, FlagKeyword::Flying),
         "CR 613.7: the strip has the later timestamp, so it applies after the counter granted the keyword"
     );
 }
@@ -276,10 +276,10 @@ fn test_a_flying_counter_put_on_after_a_strip_still_grants_flying() {
         .add(row(id, strip_at, EffectModification::LoseAllAbilities));
 
     // Allocated after the strip, so CR 613.7c gives it the later timestamp.
-    game.add_counters(id, CounterType::Flying, 1);
+    game.add_counters(id, CounterKind::Flying, 1);
 
     assert!(
-        has_keyword(&game, id, KeywordFlag::Flying),
+        has_keyword(&game, id, FlagKeyword::Flying),
         "CR 613.7: the counter is later, so it applies after the strip"
     );
 }
@@ -292,20 +292,20 @@ fn test_a_flying_counter_put_on_after_a_strip_still_grants_flying() {
 fn test_adding_a_counter_of_the_same_kind_retimestamps_the_whole_stack() {
     let mut game = setup_two_player_game();
     let id = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
-    game.add_counters(id, CounterType::Flying, 1);
+    game.add_counters(id, CounterKind::Flying, 1);
 
     let strip_at = game.allocate_timestamp();
     game.continuous_effects
         .add(row(id, strip_at, EffectModification::LoseAllAbilities));
-    assert!(!has_keyword(&game, id, KeywordFlag::Flying), "strip is later");
+    assert!(!has_keyword(&game, id, FlagKeyword::Flying), "strip is later");
 
-    game.add_counters(id, CounterType::Flying, 1);
+    game.add_counters(id, CounterKind::Flying, 1);
     assert_eq!(
-        game.battlefield[&id].counter_count(CounterType::Flying),
+        game.battlefield[&id].counter_count(CounterKind::Flying),
         2
     );
     assert!(
-        has_keyword(&game, id, KeywordFlag::Flying),
+        has_keyword(&game, id, FlagKeyword::Flying),
         "CR 613.7c: the new counter re-timestamps every counter of its kind, so the pair now applies after the strip"
     );
 }
@@ -363,14 +363,14 @@ fn test_humility_strips_tarmogoyfs_cda_before_layer_7a_can_read_it() {
 fn test_humility_does_not_strip_itself() {
     let mut game = setup_two_player_game();
     let humility = put_on_battlefield(&mut game, printings::humility(), 0);
-    let bear = put_on_battlefield(&mut game, vanilla_creature(4, 4, &[KeywordFlag::Flying]), 0);
+    let bear = put_on_battlefield(&mut game, vanilla_creature(4, 4, &[FlagKeyword::Flying]), 0);
 
     assert_eq!(
         get_effective_abilities(&game, humility).len(),
         1,
         "Humility is an Enchantment; its filter is creatures, so CR 604.2 finds its ability intact at every layer"
     );
-    assert!(!has_keyword(&game, bear, KeywordFlag::Flying));
+    assert!(!has_keyword(&game, bear, FlagKeyword::Flying));
     assert_eq!(
         (get_effective_power(&game, bear), get_effective_toughness(&game, bear)),
         (Some(1), Some(1))
@@ -450,17 +450,17 @@ fn test_a_granted_static_ability_takes_the_granting_effects_timestamp() {
         game.allocate_timestamp();
     }
 
-    let granted = textless_static(Effect::Atom(
-        Primitive::SetPowerToughness(
+    let granted = textless_static(Effect::Instruction(
+        EffectPrimitive::SetPowerToughness(
             AmountExpr::Fixed(3),
             AmountExpr::Fixed(3),
-            Duration::WhileSourceOnBattlefield,
+            Duration::WhileThisObjectOnBattlefield,
         ),
         EffectRecipient::ThisObject,
     ));
-    let spell = Effect::Atom(
-        Primitive::GrantAbility(std::sync::Arc::new(granted), Duration::UntilEndOfTurn),
-        EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
+    let spell = Effect::Instruction(
+        EffectPrimitive::GrantAbility(std::sync::Arc::new(granted), Duration::UntilEndOfTurn),
+        EffectRecipient::Target(ObjectOrPlayerFilter::Creature, TargetCount::Exactly(1)),
     );
     let ctx = ResolutionContext {
         source: caster,
@@ -491,18 +491,18 @@ fn test_stripping_a_granted_ability_retires_the_effect_it_generated() {
     let caster = put_on_battlefield(&mut game, printings::humility(), 0);
     game.continuous_effects.remove_by_source(caster);
 
-    let granted = textless_static(Effect::Atom(
-        Primitive::SetPowerToughness(
+    let granted = textless_static(Effect::Instruction(
+        EffectPrimitive::SetPowerToughness(
             AmountExpr::Fixed(7),
             AmountExpr::Fixed(7),
-            Duration::WhileSourceOnBattlefield,
+            Duration::WhileThisObjectOnBattlefield,
         ),
         EffectRecipient::ThisObject,
     ));
     let granted_id = granted.id;
-    let spell = Effect::Atom(
-        Primitive::GrantAbility(std::sync::Arc::new(granted), Duration::UntilEndOfTurn),
-        EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
+    let spell = Effect::Instruction(
+        EffectPrimitive::GrantAbility(std::sync::Arc::new(granted), Duration::UntilEndOfTurn),
+        EffectRecipient::Target(ObjectOrPlayerFilter::Creature, TargetCount::Exactly(1)),
     );
     let ctx = ResolutionContext {
         source: caster,
@@ -539,9 +539,9 @@ fn test_granting_a_non_static_ability_registers_no_derived_effect() {
     let mut activated = inert_ability();
     activated.ability_type = mtgsim::objects::card_data::AbilityType::Activated(mtgsim::objects::card_data::Activation::new(Vec::new()));
 
-    let spell = Effect::Atom(
-        Primitive::GrantAbility(std::sync::Arc::new(activated), Duration::UntilEndOfTurn),
-        EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
+    let spell = Effect::Instruction(
+        EffectPrimitive::GrantAbility(std::sync::Arc::new(activated), Duration::UntilEndOfTurn),
+        EffectRecipient::Target(ObjectOrPlayerFilter::Creature, TargetCount::Exactly(1)),
     );
     let ctx = ResolutionContext {
         source: caster,
@@ -580,11 +580,11 @@ fn test_a_card_authors_cda_flag_does_not_suppress_a_granted_abilitys_effect() {
     let caster = put_on_battlefield(&mut game, printings::humility(), 0);
     game.continuous_effects.remove_by_source(caster);
 
-    let mut granted = textless_static(Effect::Atom(
-        Primitive::SetPowerToughness(
+    let mut granted = textless_static(Effect::Instruction(
+        EffectPrimitive::SetPowerToughness(
             AmountExpr::Fixed(6),
             AmountExpr::Fixed(6),
-            Duration::WhileSourceOnBattlefield,
+            Duration::WhileThisObjectOnBattlefield,
         ),
         EffectRecipient::ThisObject,
     ));
@@ -593,9 +593,9 @@ fn test_a_card_authors_cda_flag_does_not_suppress_a_granted_abilitys_effect() {
     // "drop it".
     granted.is_characteristic_defining = true;
 
-    let spell = Effect::Atom(
-        Primitive::GrantAbility(std::sync::Arc::new(granted), Duration::UntilEndOfTurn),
-        EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
+    let spell = Effect::Instruction(
+        EffectPrimitive::GrantAbility(std::sync::Arc::new(granted), Duration::UntilEndOfTurn),
+        EffectRecipient::Target(ObjectOrPlayerFilter::Creature, TargetCount::Exactly(1)),
     );
     let ctx = ResolutionContext {
         source: caster,
@@ -621,7 +621,7 @@ fn test_a_card_authors_cda_flag_does_not_suppress_a_granted_abilitys_effect() {
 
 // ---------------------------------------------------------------------------
 // Citanul Hierophants — a *static* ability granting an activated ability over
-// a live filter. The `Primitive::GrantAbility` arm of `static_primitive_rows`
+// a live filter. The `EffectPrimitive::GrantAbility` arm of `static_primitive_rows`
 // had no card reaching it until this one: every other `GrantAbility` in the
 // pool arrives through a resolution, which produces `ObjectSet::Fixed`
 // against the spell's targets rather than a filter re-evaluated every walk.
@@ -736,7 +736,7 @@ mod humility_card {
     use mtgsim::types::effects::Effect;
 
     #[test]
-    fn humility_is_one_ability_with_two_atoms() {
+    fn humility_is_one_ability_with_two_instructions() {
         let card = humility();
         assert_eq!(
             card.abilities.len(),

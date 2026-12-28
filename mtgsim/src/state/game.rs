@@ -522,7 +522,7 @@ mod tests {
         assert!(drew_in_next_turn(&mut game, &dp, 0));
     }
 
-    /// A loss proposed the way `Primitive::LoseGame` proposes one, in its own
+    /// A loss proposed the way `EffectPrimitive::LoseGame` proposes one, in its own
     /// batch, so the settlement is the batch's (CR 104.2a / 104.4a).
     fn lose(game: &mut Game, player: usize) {
         use crate::engine::actions::GameAction;
@@ -600,7 +600,7 @@ mod tests {
         // grant performs player 1's loss, and CR 104.1 ends the game there —
         // nobody is asked to pass in a game that has ended, though both seats
         // now stop at every priority point.
-        game.state.players[1].add_counters(crate::types::effects::CounterType::Poison, 10);
+        game.state.players[1].add_counters(crate::types::effects::CounterKind::Poison, 10);
         let after_loss = ScriptedDecisionProvider::new()
             .with_client_preferences(ClientPreferences { asked_when_only_pass_is_legal: true });
         game.run_turn(&after_loss).unwrap();
