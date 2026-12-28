@@ -97,9 +97,21 @@ RULED_WORDS = [
     (("triggering",), "the event a triggered ability triggers on is a \"trigger event\" (CR 603.2), which the CR "
                       "never writes as \"triggering event\" "
                       "(the owner, 2026-12-13, decision/'s whole read, page 6: \"CR uses 'trigger event' for this, we should mirror\")"),
-    (("Def",), "one word is spelled two ways, `Def` in types and `definition` in `AbilityId::definition` and "
-               "`ability_definition`; the first unit that declares such a type puts one spelling to the owner "
-               "(the owner, 2026-12-15, decision/'s whole read, page 6: that there are both \"is itself a problem\")"),
+    (("Def",), "written in full, `Definition`: `TokenDefinition` in `types/effects.rs`'s unit, and `AbilityDef`, "
+               "`TriggerDef`, `ReplacementDef`, `RestrictionDef`, `CostModificationDef` and `TriggerMultiplierDef` "
+               "as their units come, with fields and locals `definition` "
+               "(the owner, 2026-12-23, `types/effects.rs`'s words, group 10 change 1: \"a\"; raised 2026-12-15, "
+               "decision/'s whole read, page 6: that there are both \"is itself a problem\")"),
+    (("Source",), "in a type a card is written in, the object whose ability it is takes the card's word, `ThisObject`, "
+                  "as `ObjectSet::ThisObjectOnly` and `Condition::ThisObjectUntapped`; the engine's fields and locals "
+                  "keep `source`, and `DamageSource` is CR 609.7's source of damage, another thing "
+                  "(the owner, 2026-12-23, `types/effects.rs`'s words, group 5 change 2: \"a\")"),
+    (("referred",), "what a delayed trigger refers to (CR 603.7c) is \"referenced\" where it is read, as "
+                    "`referenced_objects_or_players()` and the arms `EffectRecipient::Referenced` and "
+                    "`TriggerSubject::Referenced`, and \"referring to\" where the link is made, as `.referring_to(..)`; "
+                    "`decision/`'s `objects_referred_to` was settled before it "
+                    "(the owner, 2026-12-28, `types/effects.rs`'s words, group 2 change 4: "
+                    "\"Can we do `.referring_to` but a for the rest?\")"),
 ]
 IDENTIFIER = re.compile(r"\b[A-Za-z_][A-Za-z0-9_]*\b")
 WORD = re.compile(r"[A-Z]?[a-z0-9]+|[A-Z]+(?![a-z])")

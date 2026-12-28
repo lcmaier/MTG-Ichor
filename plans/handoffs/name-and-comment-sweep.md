@@ -242,6 +242,43 @@ touched, and how long the owner's review of the rename table took.
   shown at a line before anything is said about it, and a sentence about
   two functions names both. Whose decision it was is said too: a heading
   in a design doc is not a ruling from this read.
+- **A decision of the owner's is asked on a page or in chat, never only in
+  this file** (the owner, 2026-12-23, of a page line that said two rules
+  "were put to you in the handoff": "I don't read the handoff, that's for
+  you, decisions I need to make shouldn't be going there"). This file
+  records what was asked and what was answered. A table written here for
+  the owner is still unasked until a page or a message shows it.
+- **A change is asked with the lines it rests on** (the owner, 2026-12-23,
+  three answers on one page). A name another enum shares is asked with the
+  other enum's lines beside it: "the context of the other users needs to be
+  present when I make that call otherwise I'm doing it blind". An exception
+  a pick admits is shown at its line: "in the future when there's an
+  exception like this it would be nice to see in context". A rule stated in
+  words gets a real line for each thing it tells apart: "The fact there are
+  no examples of this is a problem, I can't make an informed decision".
+- **Engine work that is a pure fold or merge is not kept out of a sweep PR**
+  (the owner, 2026-12-23: "Shouldn't exclude engine work if it's a pure
+  fold/merge"). Before a fold is called pure, the session lists where the
+  two things differ, from the code, and a fold that changes what a card does
+  goes back to the owner as a shape question with those differences on it.
+- **Every name that holds an id says `_id`** (the owner, 2026-12-28, group
+  12 change 2 of `types/effects.rs`'s page, against the session's pick of
+  marking the whole object instead: "it muddies things too much to have to
+  think about whether something is a reference or not, and `_object` is not
+  universal (like what would the suffix be to delineate a PlayerId from a
+  Player? Players aren't objects so `_object` wouldn't work)"). A field, a
+  parameter or a local that holds one `ObjectId` or one `PlayerId` ends
+  `_id`, one that holds several ends `_ids`, the bare `id` stays, and so
+  does a suffix that says which id, as `_definition`. The plural and the
+  timing are the session's reading, put to the owner the same day: each
+  unit does its own names as it is swept, in a commit of its own, and the
+  units already swept get theirs in the consolidation step. The rule is by
+  type and `RULED_WORDS` reads words, so nothing gates it yet.
+- **A "not run" on a page is checked on the machine the day the page is
+  sent** (the owner, 2026-12-28, of a page that argued from reading the
+  lints "since the laptop has no Rust" on a day it had Rust: "So I'm
+  confused"). What can be run is run, in a probe with a control, and the
+  page says which it was.
 - **A blind reader is asked what a name says, never what the code does**
   (the owner, 2026-12-12, on two runs asked whether a game would run
   differently with a line deleted: "Aren't they only for names? Like who
@@ -312,7 +349,14 @@ touched, and how long the owner's review of the rename table took.
      does the page's order**: "that's an easy way for me to completely lose
      what a number is referencing". A change a round splits keeps its number
      with a part (27.1, 27.2), and a round's answered changes fold under
-     their group. **From the next unit on, changes are numbered from 1 in
+     their group. **Since 2026-12-28 no change gets a part again**: a
+     follow-on question takes the next whole number at the end of its group
+     and names its parent in its first sentence. `types/effects.rs`'s second
+     page hung each follow-on on its parent as a part, and in a reply a
+     group's number went in front, so "1.1" was a part under one heading and
+     group 1's change 1 in the next sentence (the owner: "Feels like
+     something that can get out of hand and become self-defeating"). The
+     parts already seen keep their numbers. **From the next unit on, changes are numbered from 1 in
      each group**, and a new one goes at the end of its group: `decision/`'s
      second page gave its new changes 32 to 44 and placed them among the
      old, and the owner had to answer 43 and then 6 ("unacceptable").
@@ -3357,11 +3401,14 @@ to apply**: the files follow the names the unit ends with.
   renames and the split, which is a fourth PR if the renames take two. The
   count in **Order** is the owner's to change.
 
-### The two tables, put to the owner 2026-12-17
+### The two tables, counted 2026-12-17 for the owner's page
 
-Brought in unit 2's first PR, #350, before `types/effects.rs`'s first rename.
-Counted that day. **Neither is ruled yet**: each row's last column is the
-session's proposal.
+Written in unit 2's first PR, #350, before `types/effects.rs`'s first rename.
+Counted that day. Each row's last column is the session's proposal. **The
+owner first met them on the word page**, as its last group's two changes,
+and answered there on 2026-12-23: the first table's rule is settled with a
+second half, and the second is open (**`types/effects.rs`'s words, the
+owner's first answers**, below).
 
 **1. Enums that mirror each other.** `name_sweep_sets.py --mirrors` lists 71
 pairs that share three variant names or more, 55 of them across two units
@@ -3477,6 +3524,394 @@ renamed until the owner answers the page.**
   runs again on the names the owner picks.
 - *The numbers are fixed from here.* A change a round adds goes at the end
   of its group.
+
+### `types/effects.rs`'s words, the owner's first answers, 2026-12-23
+
+The owner answered all 40 changes, by group and number, from the laptop
+(the main PC is off until about 2027-01-02). The groups file holds each
+answer in the owner's words (`said:`), each change's state and, for an open
+one, its candidates and the session's pick. The page is rebuilt from it and
+has 47 changes: 26 settled, 1 withdrawn, 20 open. **Nothing is renamed
+yet.** The laptop has no Rust toolchain, no git identity and no `gh`
+sign-in, each asked of the owner and not answered, so no rename can be
+built there. A change is written here as its group and number, 7.2.1 being
+group 7, change 2, part 1.
+
+- **Settled as proposed**: 1.1 (`EffectRecipient::Choose` goes in this
+  unit), 1.2 (`Condition::History`), 2.1 (`Effect::Instruction`), 2.3.1
+  (`TakeExtraTurn`), 2.6, 3.1 (`NoneNamed`), 3.2 (the trigger-event names),
+  3.3 (`ObjectOrPlayerFilter`), 4.3 (`ObjectAntecedent`), 5.2 (`ThisObject`
+  in the eight names), 8.2 (one word for a field that holds a
+  `CounterType`), 8.3, 8.4, 9.1, 9.2 (`ModeList`), 9.4, 10.1 (`Definition`
+  in full, now in `RULED_WORDS`, as is 5.2), 10.2, 10.3, 11.1, 11.2.1
+  (`CreateTokens`), 12.1.
+- **Settled against the session's pick**: 3.4 (`TargetCount` stays), 3.5
+  (`FilteredPermanents` and `FilteredObjectsIn` stay), 9.3 (`ModeIndex`
+  stays: "what's wrong with `Index`?", which is only that it counts from 1).
+- **Settled in part**: 7.2. The verb is `Primitive::Choose` (7.2.1). The
+  type `ValueChoice` and the step's field `value` wait for 7.1 (7.2.2).
+- **Withdrawn**: 11.2.2. `GameAction::PlayerLoses` and `PlayerWins` keep
+  their names, and so do `Primitive::LoseGame` and `WinGame`. The owner:
+  "`GameAction::LoseGame` reads like it's only about you". A verb is an
+  order with its subject beside it and an action carries its subject, and
+  four other enums share `PlayerLoses` or `PlayerWins`. The page's "three"
+  was the count of mismatches among 17 pairs and did not say so.
+- **Open, with candidates on the page**: 1.1.1 (a gate for an arm no card
+  can be written with), 2.2 (`EffectPrimitive`, the owner's, or `Primitive`
+  stays; `Verb` and `Action` withdrawn), 2.3.2 (`AddPhases`), 2.4
+  (`Remember` and `Referred`), 2.5 (`target_instances`: the owner asked why
+  not `mode_instances`), 3.6 (`EffectRecipient::Group`), 4.1 (`PlayerRef`'s
+  arms), 4.2 (`TurnOrderStart`), 4.4 (one way to point), 5.1
+  (`PlayerGroup`), 6.1 (`AmountExpr`; `Amount` withdrawn), 7.1 (the fold),
+  7.2.2, 7.3 (`Choosers`: the owner said a and asked to see the exception),
+  7.4 (`PickTotal`), 8.1 (`ends_with_its_source`), 8.2.1 (`CounterKind`,
+  the owner's question), 10.3.1 (`EffectModification::RemoveKeywordFlag`
+  with its verb), 11.3 (`CounterSpellOrAbility`: "I lean a"), 12.2 (`_id`).
+- **The fold is not a pure merge** (7.1). The owner asked for the fold of
+  `EffectRecipient::ChosenBy` into the choose step in this PR "if it's a
+  pure fold/merge". Both ask `Question::ChooseWithoutTargeting`, and they
+  differ in four places. An edict's candidates drop what a "can't" forbids
+  the verb (`choose_as_it_applies`, CR 701.21a); a choose step offers what
+  its filter matches. `PickCount::All` asks nobody. `Primitive::Sacrifice`
+  checks that the effect's controller controls a named permanent and skips
+  the check for a `ChosenBy` pick. A choose step keeps its answer and an
+  edict keeps nothing. The fold would delete `ChosenBy`, `Choice`,
+  `ChoiceScope`, `ChoiceSide`, `Pick` and `PickCount`. The page asks: the
+  fold in this unit after a short design (the pick), a phase of its own, or
+  two mechanisms for good.
+- **How the dead arm came about, and the count behind the gate** (1.1 and
+  1.1.1). `98cb9e2d` (2026-11-15) took the last card off
+  `EffectRecipient::Choose` and left the arm because the resolver builds it
+  to word five error messages; it went into `codebase-state.md` as a debt.
+  `rustc` cannot warn on a public enum's arm, and this one is constructed.
+  A text census (an upper bound: it takes a unit test inside an engine file
+  for the engine) finds at most 15 of the file's 295 arms that no card,
+  fixture, authoring word or integration test names and that are no answer
+  the engine builds: `EffectRecipient::Choose`, `ExtraPhasesAfter::ThisPhase`,
+  `Duration::WhileEnchanted` and `WhileEquipped`, `Primitive::Fight`,
+  `Surveil`, `PutOnTopOfLibrary` and `PutOnBottomOfLibrary`,
+  `AmountExpr::TargetPower` and `TargetToughness`, `ObjectFilter::ThisCombat`
+  and `OneOf`, `Effect::ForEach`, `Repeat` and `TriggerMultiplier`. None but
+  the first has been read to say whether it is owed a test or is dead.
+- **Three of the owner's answers are one finding** (4.4). `PlayerRef::NamedBy`
+  "might need a deeper rework", `TurnOrderStart` is "such a weird type" and
+  `Antecedent` is "somewhat suspect". Each is a way to point at one player
+  or one object: an enum that copies two of `EffectRecipient`'s arms, an
+  arm that wraps a whole `EffectRecipient` and trusts it to name one
+  player, and a type that wraps one and adds the active player.
+  `PlayerRef::NamedBy` also means two things, which `player_named_by`
+  decides as it resolves: the player a recipient names, or the controller
+  of the object it names. The page asks whether one way to point is
+  designed after this unit (the pick), first, or not at all.
+- **The blind reads, four runs, one candidate for a name in a run.** A run
+  cost about 11,000 tokens and ten seconds.
+
+  | Name | Read | What the reader said |
+  |---|---|---|
+  | `EffectPrimitive` / `Primitive` | medium / medium, a guess | right both times; the rules have no "primitive" |
+  | `Effect::ReferencedLater` / `ReferredToLater` / `Remember` / `ReferredToByDelayedTrigger` | low / medium / medium / low | "Later" read twice as the effect being delayed; no name says what is kept |
+  | `referenced_object_or_player()` / `referred_to()` / `remembered()` | medium each | |
+  | `EffectRecipient::Set` / `AllOf` | medium / high | `Set` "reads first as the verb" |
+  | `PlayerRef::ControllerOf` | high, four runs | |
+  | `PlayerRef::NamedBy` / `SamePlayerAs` / `Recipient` | low, twice / low / low | "named" is a card's name (CR 201); why does a player wrap a player |
+  | `PlayerRef::They` / `ThatPlayer` | medium, three runs / medium | |
+  | `starting_with: PlayerRef::ActivePlayer` | high, twice | |
+  | `Players` / `ResolutionPlayers` / `EffectPlayers` / `PlayerGroup` today | medium / medium / low / medium | "Group" and "Set" are synonyms |
+  | `AmountExpression` / `AmountExpr` today | high / high | the same words for both |
+  | `ChoiceLimit` / `ChoiceTotalBound` | medium / high | "limit" suggested a cap on how many, "yet it allows AtLeast" |
+  | `ends_with_its_source`, `ends_with_control_of_its_source` today | high / high | no question |
+  | `is_tied_to_its_source` / `is_tied_to_control_of_its_source` | medium / high | tied to what about the source |
+  | `Duration::WhileThisObject(Stays::UnderYourControl)` | medium / high | the arm reads only with its value |
+
+- **What the owner asked that is no rename**, and the session's answers, each
+  on its change. *How did the arm end up dead, and can it be prevented?*
+  Above, and 1.1.1. *Is a plural `Phases` wrong for one phase?* The arm
+  holds a `Vec<PhaseType>`, and Relentless Assault adds two in one
+  instruction (2.3.2). *Why `target_instances` and not `mode_instances`?*
+  It lists the instances of the word "target" inside one mode (CR 700.2c),
+  and `mode_instances` would read as CR 700.2d's a mode chosen more than
+  once. *What did the blind reader confuse `ThisObject` with?* Nothing: its
+  doubt was of candidate b's `Source`, the one the owner turned down. *Is
+  "gains keyword" only for flag keywords?* Yes; a keyword with a cost or a
+  number is a whole ability and goes through `GainsAbility` or
+  `GrantAbility`. *What does "a whole object says it is one" mean?*
+  `engine/actions.rs:2170`, `let token = self.get_object(object)?`: `object`
+  is an id and `token` the whole `GameObject`.
+- **The session's own corrections.** The first page's contention on
+  `ends_with_its_source` is withdrawn: "its source" reads as the owner read
+  it, and so did the blind reader. `Amount` is withdrawn on the owner's
+  worry: backlog §2.28's `GameNumber` is the value an `AmountExpr` evaluates
+  to, and `evaluate_amount` would return it.
+- **Still unasked or unanswered from before this round**: the ceiling gate
+  for `STILL_TO_SPLIT`, the catch-up of the 42 private names, whether the
+  carried commits `1434ddf6` and `c4455e9c` ride in #350, and a 60-name
+  sample against a whole read.
+
+### `types/effects.rs`'s words, the owner's second answers, 2026-12-28
+
+The owner answered the page's open changes by group and number, and five new
+changes came out of the owner's questions. The page has 52 changes: 42
+settled, 1 withdrawn, 9 open. **Nothing is
+renamed yet**, and nothing is committed: the session believed the laptop still had no Rust, no
+git identity and no `gh` sign-in. A change is written here as "group 7,
+change 5", and a part the owner has already seen as "group 2, change 3.2".
+
+- **Settled as proposed**: group 2, changes 3.2 (`AddPhases`) and 5
+  (`target_instances`, `SameTargetInstanceAs`); group 3, change 6
+  (`EffectRecipient::AllOf`); group 4, change 2 (`PlayerRef::ActivePlayer`,
+  `TurnOrderStart` goes); group 5, change 1 (`Players`); group 6, change 1
+  (`AmountExpr` stays, a local is `amount`); group 7, changes 1 (the fold,
+  in this unit), 2.2 (`Choice` once the fold frees the word, field `choice`)
+  and 3 (`Choosers`); group 8, changes 1 (`ends_with_its_source` and its
+  twin stay) and 2.1 (`CounterKind` now, its fields `kind`); group 10,
+  change 3.1 (`LoseKeywordFlag`); group 11, change 3
+  (`CounterSpellOrAbility`).
+- **Settled against the session's pick**: group 12, change 2. Every id says
+  `_id`. The rule and the owner's reason are in the method above.
+- **Settled in part**: group 4, change 1. `PlayerRef::ControllerOf` is in
+  ("I like `ControllerOf`"). The "they" arm became group 4, change 5, and
+  the leftover arm, a recipient that names a player, keeps `NamedBy` until
+  the design.
+- **Settled on a question**: group 4, change 4. The owner asked for "a
+  universal `calculate_referents` function or something" and whether that
+  aligns with candidate a. It does: a is a design note for one way to point,
+  after this unit, and one function is what it would design.
+- **Unanswered, and not taken as said**: group 2, change 2 (`Primitive` or
+  the owner's `EffectPrimitive`). The owner's list reads "1. a" for group 2,
+  where change 1 was settled in the first round. Asked in chat whether that
+  a was for change 2.
+- **Open, with candidates on the page**: group 1, change 1.1 (the check for
+  an unwritten arm, now a fifth check inside `check_invariants.py`); group
+  2, change 4 (the word, waiting for change 7) and change 7 (whether
+  `Effect::Remember` exists); group 4, change 5 (`PlayerRef::Named`: wait
+  for the design, or `They` now); group 7, change 4 (`ChoiceConstraint`, the
+  owner's, or `ChoiceTotalBound`), change 5 (what an edict is once its five
+  types go) and change 6 (`Primitive::Sacrifice` says who sacrifices);
+  group 10, change 4 (`KeywordFlag`, `FlagKeyword` or `BooleanKeyword`).
+- **Clippy cannot be the check** (group 1, change 1.1), read from how the
+  lints work and not run. `rustc`'s "variant is never constructed" skips a
+  library's public items and counts any construction, and the resolver
+  builds `EffectRecipient::Choose` once. Clippy's lints read one crate, and
+  its configurable ones forbid a use; none can require that a file outside
+  the engine builds an arm. The check proposed is a fifth one inside
+  `plans/check_invariants.py`, with a plant in `check_gates_bite.py`: no new
+  file and no new CI step. A Rust test over the registered cards cannot see
+  the integration tests and needs a hand-kept list of arms.
+- **`Effect::Remember` stores nothing** (group 2, change 7). The owner asked
+  why "the statement that something will be referred to later needs a type
+  at all, why not just store it in a table/registry". The delayed trigger's
+  own entry already holds what it refers to. The wrapper is a mark that says
+  which instruction the reference means, and it exists because
+  `Primitive::CreateDelayedTrigger` has an empty recipient. It works by
+  reading the event history since the mark (`remembered_since`), so the
+  instruction that makes the trigger could say what it refers to and read
+  the same records: `.referring_to(the_card_exiled_this_way())` for
+  Flickerwisp and `.referring_to(the_target())` for Ray of Command, the only
+  two registered cards that use the mark. The names are placeholders. It
+  would take out the arm, `ResolutionWalk`'s `remembering` and `remembered`,
+  and the rule of one remembered instruction per resolution. Read, not
+  built.
+- **One piece of data, four words** (group 2, change 4). `Effect::Remember`
+  on the card, `ResolutionWalk::remembered` in the resolver, `Referred` and
+  `binding.referred` on the delayed trigger, and `objects_referred_to` on
+  `decision/`'s `TriggerKind::Delayed`, which a player ordering triggers is
+  shown. `Question::referenced_object()` is another thing, the one object
+  any question is about.
+- **Who answers "which player does this word mean"** (group 4, change 4). A
+  text search over signatures, a floor: nine functions in five files take a
+  `&PlayerRef` and answer with a player (`resolve_player_ref`,
+  `player_the_instruction_names`, `draw_recipient`, `entering_controller`,
+  `player_putting_counters`, `named_for_an_entry`, `player_ref_names`,
+  `player_ref_is`, `admits`), and seven more take an `&EffectRecipient`
+  (`chooser_named_by`, `player_named_by`, `named_player`,
+  `players_named_by`, `each_player_acted_on`, `player_acted_on`,
+  `triggered_mana_recipient`). They differ by what "you" and "they" are
+  bound to where each runs. The design note starts from this list.
+- **The fold's design, as two questions** (group 7, changes 5 and 6). Five
+  of the ten edicts written choose nothing: `sacrifice_all` rides the
+  choice arm with `PickCount::All` only so that `Primitive::Sacrifice`
+  skips its check that the effect's controller controls the permanent
+  (`resolve.rs`, `let named = ..`). So the fold is two changes. The verb
+  holds who sacrifices (change 6, pick a, `sacrificed_by`), and
+  `sacrifice_all` then needs no choice. The edicts that do choose keep one
+  instruction whose recipient is a choice in the choose step's own type
+  (change 5, pick b), which changes no game; the other candidate is two
+  instructions, which needs a new word telling the step which verb it
+  chooses for and makes the picks a kept answer. Five test files build an
+  edict by hand, not three as the last page said.
+- **The blind reads, three runs**, each read given with its confidence:
+
+  | Name shown | Read | What it said |
+  |---|---|---|
+  | `ChoiceConstraint`, fields `value` and `constraint` (two runs) | medium, medium | "could cover any restriction on a choice (count, filter, distinctness)"; `constraint` "repeats the type's word"; `value` read first as the bound's own number |
+  | `FlagKeyword` / `BooleanKeyword` / `KeywordFlag` today | medium each | all right; `FlagKeyword` outright, the other two as a guess; "flag" and "Boolean" are programmer's words |
+  | `PlayerRef::from(starting)` / `PlayerRef::the_player(starting)` / `starting.into()` | low each | nothing says how a recipient becomes one player; two runs read `starting` as CR 103.1's starting player |
+  | `.about(..)` / `.referring_to(..)` | low / medium | the second matched CR 603.7c's "refers to" |
+  | `exiled_this_way()` / `the_card_exiled_this_way()` | high / high | asked whether it is found as the trigger is made or as it resolves |
+  | `Primitive::Sacrifice { by }` | high | "the player who performs the sacrifice"; could not tell one player from several |
+  | `EffectRecipient::Chosen { choice, choosers }` | medium, high, high | the arm "reads as already chosen" |
+
+- **The session's own corrections.** Candidate a of group 2's change 4 was
+  singular where the data is plural: it showed the owner's first phrase as
+  written and said the plural in a sentence. The part numbers are answered
+  in the method above. The last page's "three test files" is five.
+- **Still unasked or unanswered**: the laptop's git identity and the commit
+  of this record, the Rust and build-tools install, and the four older
+  questions listed at the end of the first answers.
+
+### `types/effects.rs`'s words, the owner's third answers, 2026-12-28
+
+The owner answered the nine open changes the same day. The page has 53
+changes: 48 settled, 1 withdrawn, 4 open. **Nothing is renamed or
+committed.** The second answers' paragraph above was wrong about the laptop
+when it was written: Rust 1.100.1 and a signed-in `gh` were there that day,
+found only after the page was sent. The git identity is still unset, asked
+three times and not answered. The laptop's baseline at `757feaff`:
+`cargo build --all-targets` exit 0 with no warning, and `cargo test` exit 0
+with 3,272 passed and 10 ignored. Clippy and the release build are not run
+there yet.
+
+- **Settled as proposed**: group 2, change 7 (`Effect::Remember` goes, the
+  instruction that makes the delayed trigger says what it refers to); group
+  4, change 5 (`PlayerRef::Named` keeps its name until the design: "Don't
+  like `They` either"); group 7, change 4 (`ChoiceTotalBound`, field
+  `value`, `is` stays); group 7, change 5, the shape only (an edict stays
+  one instruction whose recipient is a choice in the choose step's type);
+  group 10, change 4 (`FlagKeyword`, `flag_keywords`, `flag_keyword`).
+- **Settled on the owner's word**: group 2, change 2. `Primitive` becomes
+  `EffectPrimitive`: "My a from before was for this, let's go with
+  `EffectPrimitive` so it can stand on its own".
+- **Two settled changes follow a later one.** Group 10's changes 3 and 3.1
+  were settled as `LoseKeywordFlag` and `GainsKeywordFlag`. With change 4
+  they are `LoseFlagKeyword` and `GainsFlagKeyword`, and the verb
+  `GrantKeywordFlag` becomes `GrantFlagKeyword`, so that no arm is renamed
+  twice. The type is declared in the next unit's file and is renamed in
+  this one, in one commit across the tree, for the same reason.
+- **Open, with candidates on the page**: group 1, change 1.1 (the check for
+  an unwritten arm; the owner gave no letter, stopped by the stale
+  sentence); group 2, change 4 (narrowed to the word a delayed trigger
+  reads its reference by); group 7, change 6 (`sacrificed_by`: "I like a
+  but I need a little more context on how it will look", which is a
+  question and not taken as the answer); group 7, change 7 (new: the name
+  of the arm change 5 leaves, `OfTheirChoice` being "a pretty bad name").
+- **The lint probe** (group 1, change 1.1), run in a crate outside the tree
+  with every clippy group on, `all`, `pedantic`, `nursery`, `restriction`
+  and `cargo`. A public enum's arm that no code builds: no warning. The
+  same enum private, the control: `rustc` warns "variant `Choose` is never
+  constructed". A private enum's arm built once: no warning. So neither
+  `rustc` nor clippy can see an arm of a public enum that only the engine
+  builds, and the proposal stands as a fifth check in
+  `check_invariants.py`.
+- **What is left of group 2's change 4.** The mark's name is moot. The two
+  ends of the link take one word: the new `.referring_to(..)` on
+  `create_delayed_trigger`, and what the trigger's effect reads,
+  `referred()`, `EffectRecipient::Referred` and `TriggerSubject::Referred`.
+  The recipient `the_card_exiled_this_way()` comes back to the owner with
+  its real lines when the reshape is built.
+- **The fold's second question, as the owner needed it** (group 7, change
+  6). "Pick" and "choice" were two words of the session's for one thing.
+  The three cards that show it: Grafted Wargear ("sacrifice that
+  permanent", sacrificed by you, and its third ruling that you cannot
+  sacrifice an opponent's creature), Diabolic Edict (the target player
+  sacrifices, so the control check is skipped, by the recipient's shape),
+  and Slaughter the Strong (each player sacrifices all, written as a choice
+  with a count of "all" to get the skip). Under a the check is one rule: a
+  permanent is sacrificed when its controller is one of `sacrificed_by`.
+  Demonic Hordes, "sacrifice a land of an opponent's choice", is the
+  printed card where the chooser and the sacrificer are different players,
+  which is why an edict holds both.
+- **`EffectRecipient::Choose` may come back** (group 7, change 7). Group 1's
+  change 1 removes the dead arm of that name, whose doc calls it "a choice
+  of objects without targeting them". The session's pick for the new arm is
+  the same name on the new fields, `Choose { choice, choosers }`, the pair
+  `EffectPrimitive::Choose` holds. If the owner picks it, group 1's change
+  1 is the arm changing its fields and gaining its first card, not a
+  removal.
+- **The blind reads, five runs**, one candidate per name in each:
+
+  | Name shown | Read | What it said |
+  |---|---|---|
+  | `EffectRecipient::Choose { choice, choosers }` | high | "objects that the listed choosers pick under a stated choice, without targeting"; "the two `Choose`s read alike" |
+  | `EffectRecipient::ChosenBy { choosers, choice }` | high | "whatever the named choosers choose"; it and `TheChosen` "differ by little more than a preposition and article" |
+  | `EffectRecipient::ToBeChosen` | medium | when they pick; whether "recipient" is the things or the choosers |
+  | `EffectRecipient::ResolutionChoice` | medium, a guess | "reads as the choice itself, not a recipient" |
+  | `sacrificed_by` | medium | "the players who are allowed or told to sacrifice the recipient objects"; names the actor or filters; "redundant" beside `choosers` |
+  | `referred()` / `TriggerSubject::Referred` today | low | "doesn't say by whom or to what" |
+  | `referenced_objects_or_players()` / `TriggerSubject::Referenced` | medium, a guess / low | who sets them; one or many |
+  | `objects_or_players_referred_to()` / `TriggerSubject::ReferredTo` | medium / low | referred to by whom |
+  | `.referring_to(..)` / `.referencing(..)` | high, high, medium / high | the third run read it high alone and medium beside the reading end |
+
+- **The session's own corrections.** The page said "the laptop has no
+  Rust" on a day it had Rust, and argued from reading what it could have
+  run: the owner, "So I'm confused". The probe above replaced the argument.
+  The sketch arm `OfTheirChoice` was a stand-in put on the page without
+  candidates.
+
+### `types/effects.rs`'s words, the owner's fourth answers, 2026-12-28
+
+The owner answered the last four the same day, and **the page is settled**:
+53 changes, 52 settled, 1 withdrawn, none open. Nothing is renamed or
+committed. The git identity is still unset, asked four times and not
+answered, and it is all that keeps the renames from being committed.
+
+- **Group 1, change 1.1: a.** The check for an arm nothing a card is
+  written with builds is a fifth check inside `check_invariants.py`, a
+  commit of its own in this PR, with a plant in `check_gates_bite.py`. The
+  arms it finds on its first day go on a list that may only shrink.
+- **Group 2, change 4: the owner's mix**, "Can we do `.referring_to` but a
+  for the rest?". The link is written `.referring_to(..)` and read as
+  `referenced_objects_or_players()`, and both arms named `Referred`,
+  `EffectRecipient`'s and `TriggerSubject`'s, become `Referenced`. **What
+  keeps the old word:** the struct `Referred` and the fields `referred` in
+  `types/triggers.rs` and `types/zones.rs`, and `TriggerBindingReads::REFERRED`
+  and the delayed trigger's field in `engine/triggers/`. They are declared
+  in units still to come, a unit is swept alone, and `RULED_WORDS` now holds
+  `referred` with this ruling, so each meets it on its own unit's page. The
+  session's first record of the answer said the struct and a field follow
+  in this unit's commit; that was written before the tree was read and is
+  corrected on the page. `decision/`'s `objects_referred_to` and
+  `referenced_object()` keep the names the owner settled there.
+- **Group 7, change 6: a.** `EffectPrimitive::Sacrifice { sacrificed_by }`.
+  One rule replaces the check and its skip: a permanent is sacrificed when
+  its controller is one of the players the verb names (CR 701.21a).
+  "Sacrifices all" acts on `EffectRecipient::FilteredPermanents(filter)`,
+  and the count of "all" goes. Designed from the code as read; built with
+  the fold, after the renames.
+- **Group 7, change 7: a.** The edict's arm is
+  `EffectRecipient::Choose { choice, choosers }`. So group 1's change 1 is
+  the arm changing its fields and gaining its first cards, and its title on
+  the page says so: the dead shape `Choose(filter, count)` goes and the name
+  stays.
+
+**What the unit does next, in order.** The renames are one commit, the
+old → new table in its message, as `decision/`'s were. A rename whose type
+is declared in a later unit's file and was settled here (`CounterKind`,
+`FlagKeyword`, `TriggerSubject::Referenced`, the trigger-event names) is in
+it. Then each change of shape is a commit of its own:
+
+1. `Condition::History(HistorySpan, HistoryCount, CountIs)` (group 1, change 2).
+2. `PlayerRef::ControllerOf`, split off `NamedBy` (group 4, change 1).
+3. `TurnOrderStart` goes and `starting_with` holds a `PlayerRef`, with
+   `PlayerRef::ActivePlayer` (group 4, change 2).
+4. The fold of the two ways a player chooses objects (group 7, changes 1,
+   2.2, 5, 6 and 7, and group 1, change 1): `ValueChoice` becomes `Choice`
+   as the edict's `Choice` goes, the edict's recipient is
+   `EffectRecipient::Choose { choice, choosers }`, and `Sacrifice` holds
+   `sacrificed_by`. Before it is called pure, the places the two paths
+   differ are listed, and one that changes what a card does goes back to
+   the owner.
+5. `Effect::Remember` goes and `create_delayed_trigger(..).referring_to(..)`
+   says what the trigger refers to (group 2, changes 4 and 7). The
+   recipient `the_card_exiled_this_way()` goes back to the owner once, with
+   its real lines.
+6. The fifth check in `check_invariants.py` and its plant (group 1, change
+   1.1).
+7. This unit's ids say `_id` (group 12, change 2).
+
+Then the comment pass, the owner's closing read, the gates, the close-out,
+the lessons and `/pr-handover`. The file's split is the unit's last PR. The
+design note for one way to point at a player or an object (group 4, change
+4) follows the unit.
 
 ## Consolidation, the four swept units
 
