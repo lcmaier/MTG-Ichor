@@ -129,8 +129,8 @@ Three invariants fall out, and each is load-bearing:
    `Game::setup`'s opening hands and `Scenario::build`'s board are written
    before the first turn by a caller holding no `DecisionProvider`, through the
    engine's construction doors, and emit nothing (`setup-architecture.md`
-   §3.2), so the exemptions in play stay the two write tags: `// CAST-ROLLBACK:`
-   and `// NOT REPLACEABLE:`, a write no replacement effect can watch for (CR
+   §3.2), so the exemptions in play stay the two write tags: `// ALLOW(write, cast-rollback):`
+   and `// ALLOW(write, not replaceable):`, a write no replacement effect can watch for (CR
    614.1).
 3. **`GameAction` carries semantics the state delta cannot.** "Destroyed" is not
    "moved to graveyard" (CR 701.8b); "drawn" is not "put into hand" (CR 121.5);
@@ -3061,7 +3061,7 @@ test.
    one. Under "a site with nothing honest to say is a site whose reason nobody
    worked out", the honest answer is that they are not zone changes: **take them
    back out of the chokepoint** as direct `move_object` calls tagged
-   `// CAST-ROLLBACK:`, with a Deferred Migrations line. Decide this in RA-1, not
+   `// ALLOW(write, cast-rollback):`, with a Deferred Migrations line. Decide this in RA-1, not
    by inventing a cause for it.
 
    Note also that 9 of the 10 object-moving `Primitive`s (`Exile`, `Sacrifice`,
@@ -3200,7 +3200,7 @@ close RB's half at zero engine cost; do not let RC open a second such gap.
 
 #### RC-4b — entering is one event — ✅ landed 2026-09-02
 
-**Shipped.** Entering is one event: `EnterBattlefield` carries `from`, its performer moves the card, no `ZoneChange` onto the battlefield is ever proposed; a substituted entry is one move with no LKI walk, a refused one leaves the card where it was (CR 608.3e), and `cast_spell`'s 601.2a move is `// CAST-ROLLBACK:` silent both ways. Trace page `rc-4b-entering-is-one-event.html`. The token residual — a substituted token logs `from: Battlefield` — was left as the cheap answer (`codebase-state.md` item 52) and is RE-4's.
+**Shipped.** Entering is one event: `EnterBattlefield` carries `from`, its performer moves the card, no `ZoneChange` onto the battlefield is ever proposed; a substituted entry is one move with no LKI walk, a refused one leaves the card where it was (CR 608.3e), and `cast_spell`'s 601.2a move is `// ALLOW(write, cast-rollback):` silent both ways. Trace page `rc-4b-entering-is-one-event.html`. The token residual — a substituted token logs `from: Battlefield` — was left as the cheap answer (`codebase-state.md` item 52) and is RE-4's.
 
 → The section as sized, what the building changed and the measurement: `plans/archive/replacement-architecture-landed.md`, "RC-4b" (evicted 2026-09-11).
 

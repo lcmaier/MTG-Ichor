@@ -660,7 +660,7 @@ fn copy_refusal(game: &GameState, source: ObjectId, id: ObjectId) -> WhyLine {
         .iter()
         .find(|ability| ability.effect.replacements().any(|(_, def)| def.class == ReplacementClass::CopyAsEnters))
         .map(|ability| ability.rules_text.words);
-    // AS PRINTED: a resolving spell's words, for a line no rule reads.
+    // ALLOW(printed, as printed): a resolving spell's words, for a line no rule reads.
     let resolving = || {
         let card = &game.objects.get(&source)?.card_data;
         card.abilities.iter().find(|ability| ability.ability_type == AbilityType::Spell).map(|ability| ability.rules_text.words)
@@ -774,7 +774,7 @@ fn priority_refusals(game: &GameState, open: &OpenQuestion, id: ObjectId) -> Vec
         }
         Zone::Stack => Vec::new(),
         Zone::Hand | Zone::Library | Zone::Graveyard | Zone::Exile | Zone::Command => {
-            // PRE-LAYER ZONE: a card is played or cast by what it is in its
+            // ALLOW(printed, pre-layer zone): a card is played or cast by what it is in its
             // zone, before it is a permanent or a spell.
             if obj.card_data.types.contains(&CardType::Land) {
                 can_play_land(game, player, id)
@@ -1065,7 +1065,7 @@ fn step_words(game: &GameState, step: &LayerStep) -> Option<&'static str> {
             static_ability_words(game, source, ability)
         }
         AppliedBy::Effect { source, origin: EffectOrigin::Resolution, .. } => {
-            // AS PRINTED: the resolved spell's words, for a line no rule reads.
+            // ALLOW(printed, as printed): the resolved spell's words, for a line no rule reads.
             let card = &game.objects.get(&source)?.card_data;
             card.abilities.iter().find(|ability| ability.ability_type == AbilityType::Spell).map(|ability| ability.rules_text.words)
         }
@@ -1088,7 +1088,7 @@ fn step_words(game: &GameState, step: &LayerStep) -> Option<&'static str> {
 /// does by layer 7b.
 fn static_ability_words(game: &GameState, source: ObjectId, ability: AbilityId) -> Option<&'static str> {
     let now = crate::oracle::characteristics::effective_ability(game, source, ability).map(|a| a.rules_text.words);
-    // AS PRINTED: the ability's printed words, for a line no rule reads.
+    // ALLOW(printed, as printed): the ability's printed words, for a line no rule reads.
     now.or_else(|| {
         let card = &game.objects.get(&source)?.card_data;
         crate::objects::card_data::printed_place(&card.abilities, ability).map(|place| card.abilities[place].rules_text.words)

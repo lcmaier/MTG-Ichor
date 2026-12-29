@@ -57,7 +57,7 @@ pub(crate) const ABILITY_IT_NO_LONGER_HAS: &str = "an ability it no longer has";
 /// and the dispatch audit may not do (`the_sink_changes_nothing_the_game_does`,
 /// `an_audited_game_counts_and_traces_what_an_unaudited_one_does`).
 pub fn printed_name(game: &GameState, id: ObjectId) -> String {
-    // AS PRINTED: the card's own name, for a record no rule reads.
+    // ALLOW(printed, as printed): the card's own name, for a record no rule reads.
     game.objects.get(&id)
         .map(|obj| obj.card_data.name.clone())
         .unwrap_or_else(|| "<unknown>".to_string())
@@ -179,7 +179,7 @@ fn ability_texts(game: &GameState, id: ObjectId) -> Vec<&'static str> {
 /// face: its name and mana cost, type line, rules text and numbers, a line
 /// each. Beside what the object is now, it shows what an effect changed.
 pub fn printed_faces(game: &GameState, id: ObjectId) -> Vec<String> {
-    // AS PRINTED: the card itself, for a display no rule reads.
+    // ALLOW(printed, as printed): the card itself, for a display no rule reads.
     game.objects.get(&id).map(|obj| vec![printed_face(&obj.card_data)]).unwrap_or_default()
 }
 
@@ -1127,7 +1127,7 @@ pub fn step_name(step: StepType) -> &'static str {
 /// "Grizzly Bears (Clone, #12)" when `name` is not its card's, so a copy reads
 /// as what it is.
 pub fn object_label(game: &GameState, id: ObjectId, name: &str) -> String {
-    // AS PRINTED: the card's own name, beside the one it has now.
+    // ALLOW(printed, as printed): the card's own name, beside the one it has now.
     match game.objects.get(&id).map(|obj| obj.card_data.name.as_str()) {
         Some(card) if card != name => format!("{name} ({card}, {id})"),
         _ => format!("{name} ({id})"),
@@ -1141,7 +1141,7 @@ fn name_with_id(game: &GameState, id: ObjectId, announced: &NamesAsAnnounced) ->
     let kept = announced.as_deref().and_then(|names| names.iter().find(|(named, _)| *named == id));
     match (kept, game.objects.get(&id)) {
         (Some((_, name)), _) => object_label(game, id, name),
-        // AS PRINTED: no name was kept, so the card's own.
+        // ALLOW(printed, as printed): no name was kept, so the card's own.
         (None, Some(obj)) => format!("{} ({})", obj.card_data.name, id),
         (None, None) => format!("{}", id),
     }

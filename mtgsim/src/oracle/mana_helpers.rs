@@ -88,7 +88,7 @@ pub fn can_begin_to_cast(game: &GameState, player_id: PlayerId, card_id: ObjectI
     let Some(obj) = crate::oracle::board::card_in_hand(game, player_id, card_id) else {
         return Err(CannotCast::NotInHand);
     };
-    // PRE-LAYER ZONE: reads printed types on purpose. This is cast-zone /
+    // ALLOW(printed, pre-layer zone): reads printed types on purpose. This is cast-zone /
     // play-from-hand legality, which happens before the object is a permanent,
     // so the layer system has nothing to contribute. Same exemption as
     // engine/cast.rs -- see "Before Layers" in plans/codebase-state.md.
@@ -135,7 +135,7 @@ fn can_cast_with(
     // CR 700.2a: a modal spell needs a legal group of modes, each mode's targets
     // among what makes one legal; the announcement's own list, asked for its
     // first. At the least X, as the mana below is asked.
-    // PRE-LAYER ZONE: printed abilities on purpose, the card still in hand, as
+    // ALLOW(printed, pre-layer zone): printed abilities on purpose, the card still in hand, as
     // `cast_spell` reads them.
     if let Some(node) = crate::objects::card_data::spell_modes(&obj.card_data.abilities) {
         let least_x = obj.card_data.mana_cost.as_ref().filter(|cost| cost.x_symbol_count() > 0).map(|_| u64::from(obj.card_data.x_cant_be_zero));

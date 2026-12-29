@@ -213,7 +213,7 @@ fn applies_to(
 /// summary flags, which is the caller's `widened` leg. That is why this is
 /// OR'd with them rather than consulted alone.
 fn prints_cost_ability(game: &GameState, spell: ObjectId) -> bool {
-    // NO ROW REACHES: or a summary flag says one may, and the caller's
+    // ALLOW(printed, no row reaches): or a summary flag says one may, and the caller's
     // `widened` leg asks the effective list instead.
     game.objects.get(&spell).is_some_and(|obj| {
         obj.card_data.abilities.iter().any(|ability| {

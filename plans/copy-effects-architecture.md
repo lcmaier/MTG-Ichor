@@ -1117,7 +1117,7 @@ must work from the moment it transforms.
 avoid circularity inside `place_on_battlefield`, and that reasoning is sound for
 the case it was written for. (As built it reads the abilities the object
 arrived with, printed or an entry copy's (CR 707.5), never a frame; its
-`// PRE-LAYER ZONE:` tag says why: the registry it builds is the layer walk's
+`// ALLOW(printed, pre-layer zone):` tag says why: the registry it builds is the layer walk's
 input. `perform_entry` runs it for the battlefield and `move_object` for every
 other zone, so only a permanent that becomes a copy *later*, CR 707.4, needs
 `register_copied_static_effects`.) But it means **a copy of a permanent with a static

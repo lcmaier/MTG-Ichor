@@ -627,7 +627,7 @@ fn extract_stats<'a>(
                 stats.combat_phases_with_attackers += 1;
             }
             GameEvent::PermanentEnteredBattlefield { object, .. } => {
-                // AS PRINTED: the colors, for the reason `named` reads the
+                // ALLOW(printed, as printed): the colors, for the reason `named` reads the
                 // printed name: the question is which *cards* the required
                 // one met, and a copy's effective color is its donor's.
                 if !watch.is_empty() && !stats.met_another_color {

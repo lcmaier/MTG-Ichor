@@ -223,7 +223,7 @@ fn refused(by: Option<&str>, state: bool) -> WhyLine {
 fn ability_words(game: &GameState, source: ObjectId, ability: Option<&str>) -> Option<&'static str> {
     let ability = ability?;
     let now = get_effective_abilities(game, source).iter().find(|a| a.id.to_string() == ability).map(|a| a.rules_text.words);
-    // AS PRINTED: an ability's printed words, for a line no rule reads.
+    // ALLOW(printed, as printed): an ability's printed words, for a line no rule reads.
     now.or_else(|| {
         let card = &game.objects.get(&source)?.card_data;
         card.abilities.iter().find(|a| a.id.to_string() == ability).map(|a| a.rules_text.words)

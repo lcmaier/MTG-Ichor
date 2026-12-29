@@ -488,7 +488,7 @@ pub fn graveyard_reveler() -> Arc<CardData> {
 /// it brings is every card in every zone it names, every seat's.
 ///
 /// **Nothing reads the grant yet.** The cast-timing check reads a card's
-/// printed flash (`// PRE-LAYER ZONE:`), so a game with this fixture plays as
+/// printed flash (`// ALLOW(printed, pre-layer zone):`), so a game with this fixture plays as
 /// it does without it, and the difference is cost alone.
 ///
 /// Registered nowhere: either of these two in the stress pool moves every

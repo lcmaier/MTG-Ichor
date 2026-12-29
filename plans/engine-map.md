@@ -242,7 +242,7 @@ Three doors sit beside `execute_action` `engine/actions.rs:772`:
 `// AUXILIARY-MOVE:` marks `decide_just_before_entry` in `engine/actions.rs`,
 where CR 614.13's moves are decided under a batch id of their own, which
 the entering batch performs them under right before its entries. The
-`// CAST-ROLLBACK:` exemption is `rollback_cast_to_hand`
+`// ALLOW(write, cast-rollback):` exemption is `rollback_cast_to_hand`
 `engine/put_on_stack.rs:732`, and `announce_zone_change` has one caller outside
 the arms: `cast_spell`, at CR 601.2i.
 
@@ -351,7 +351,7 @@ The prompts the engine answers itself, and why: `elisions.md` §2, §3.
 
 | Invariant | Lives at | Doc |
 |---|---|---|
-| Characteristics of an object in any zone come through the layers | `oracle/characteristics.rs` → `compute_characteristics` `engine/layers/compute.rs:103`; exemptions tagged `// PRE-LAYER ZONE:`, `// AS PRINTED:` (`printed_faces` `words/display.rs:172`) and `// NO ROW REACHES:` (`prints_cost_ability` `engine/cost_determination/gather.rs:208`, `objects_that_may_trigger` `engine/triggers/audit.rs:154`), and `register_static_effects` `state/game_state.rs:1984` | `layers-architecture.md` §11.1; the tags, `engineering-practices.md#invariant-gates` |
+| Characteristics of an object in any zone come through the layers | `oracle/characteristics.rs` → `compute_characteristics` `engine/layers/compute.rs:103`; exemptions tagged `// ALLOW(printed, pre-layer zone):`, `// ALLOW(printed, as printed):` (`printed_faces` `words/display.rs:172`) and `// ALLOW(printed, no row reaches):` (`prints_cost_ability` `engine/cost_determination/gather.rs:208`, `objects_that_may_trigger` `engine/triggers/audit.rs:154`), and `register_static_effects` `state/game_state.rs:1984` | `layers-architecture.md` §11.1; the tags, `engineering-practices.md#invariant-gates` |
 | Ability indices are into the effective list | `activatable_abilities` `oracle/mana_helpers.rs:360`, the re-derivation by id at `engine/priority.rs:143`, `activate_ability` `engine/put_on_stack.rs:484` | `cant-effects-architecture.md` §4.4 |
 | Registry membership is not effect existence | `static_ability_still_exists` `engine/layers/board.rs:1192`, asked per layer; nothing inside the pass calls the top-level entry, and only a non-member's walk recurses, at a strictly lower ceiling: `Board::frame_of` `engine/layers/board.rs:412` | `layers-architecture.md` §5.2 |
 | CDAs are never registry effects | `cda_modifications` `engine/layers/cda.rs:71`; skipped at registration, `state/game_state.rs:2090`; a Layer 6 grant clears the flag at `engine/layers/compute.rs:1211`, in `apply_resolved` | `layers-architecture.md` §6 |

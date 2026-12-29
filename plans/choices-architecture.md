@@ -947,7 +947,7 @@ know what is being chosen and among what.
   narrow the name by what the card is ("a nonland card name", 17; "a creature
   card name", "an artifact card name"): CR 201.4a reads that against the
   named card's Oracle characteristics, so the filter is over each registered
-  definition as printed (`// AS PRINTED:`, the invariant's tag for exactly
+  definition as printed (`// ALLOW(printed, as printed):`, the invariant's tag for exactly
   this read). CR 201.4's "not a token's name unless also a card's" holds by
   construction. An Alchemy spellbook's draft is the same pick over the list
   the card names.

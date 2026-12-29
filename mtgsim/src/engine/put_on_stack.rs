@@ -92,7 +92,7 @@ impl GameState {
         // Snapshot data we need before moving the card
         let card_data = self.get_object(card_id)?.card_data.clone();
 
-        // PRE-LAYER ZONE: printed abilities and types on purpose, the card still in
+        // ALLOW(printed, pre-layer zone): printed abilities and types on purpose, the card still in
         // hand. The spell's abilities in printed order (CR 608.2c); a permanent
         // spell may have none, and resolves by entering. Its instances of "target"
         // are `CardData::spell_instances`' (an Aura's is its enchant ability, CR 303.4a).
@@ -113,7 +113,7 @@ impl GameState {
         // The card as it was, for a delayed trigger whose source it is: the
         // move below ends that object, and its record is 601.2i's.
         let card_before_cast = self.object_ref(card_id);
-        // CAST-ROLLBACK: silent in both directions. Nothing replaces a card put on
+        // ALLOW(write, cast-rollback): silent in both directions. Nothing replaces a card put on
         // the stack (a "can't cast" is CR 601.3's, asked first), and a cast that
         // rewinds (CR 732.1) leaves no trace; announced at 601.2i, once cast.
         // `rollback_cast_to_hand` is the other direction.
@@ -883,7 +883,7 @@ impl GameState {
     /// reverses: neither direction is an event, and the forward move is
     /// announced at 601.2i only once the spell is cast.
     fn rollback_cast_to_hand(&mut self, card_id: ObjectId) -> Result<(), String> {
-        // CAST-ROLLBACK: see the doc comment. Do not "fix" this into change_zone.
+        // ALLOW(write, cast-rollback): see the doc comment. Do not "fix" this into change_zone.
         self.move_object(card_id, Zone::Hand)
     }
 

@@ -327,7 +327,7 @@ impl Subtypes {
     }
 }
 
-// COMPARED BY RULE: an object's subtypes are a set (CR 205.3), and with
+// ALLOW(compared, by rule): an object's subtypes are a set (CR 205.3), and with
 // "every creature type" (CR 702.73a) it has each one, listed or not.
 impl PartialEq for Subtypes {
     /// As sets: the mark contains every creature type, listed or not.

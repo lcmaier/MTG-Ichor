@@ -219,7 +219,7 @@ pub fn random_deck(
 ///
 /// Reads printed abilities on purpose — this runs before the game exists, so
 /// there is no object to compute effective characteristics for. Deck
-/// construction is a `// PRE-LAYER ZONE:` concern in the same sense as
+/// construction is a `// ALLOW(printed, pre-layer zone):` concern in the same sense as
 /// `oracle::legality`'s hand queries.
 pub fn land_mana_colors(card: &CardData) -> Vec<Color> {
     let mut colors = Vec::new();

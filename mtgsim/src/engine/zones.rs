@@ -34,7 +34,7 @@ impl GameState {
     /// can still call it.
     ///
     /// **One documented class of exception, and it is permanent:**
-    /// `// CAST-ROLLBACK:` — `cast_spell`'s CR 601.2a move onto the stack and
+    /// `// ALLOW(write, cast-rollback):` — `cast_spell`'s CR 601.2a move onto the stack and
     /// the rewind that undoes it. Neither is an event when it happens: the
     /// spell is not cast until 601.2i, and a cast that rewinds (CR 732.1) was
     /// never cast at all, so no object legally moved and nothing may observe
@@ -46,7 +46,7 @@ impl GameState {
     /// `GameEvent::ZoneChange` is emitted by `GameState::announce_zone_change`,
     /// whose callers know the [`ZoneChangeAct`] and, for the two performer
     /// arms, capture the CR 603.10a LKI frame before the object stops being a
-    /// permanent. That split is also what makes the `// CAST-ROLLBACK:` tag
+    /// permanent. That split is also what makes the `// ALLOW(write, cast-rollback):` tag
     /// true: a rewind really is unobservable, and so is the 601.2a move it undoes.
     pub(crate) fn move_object(&mut self, id: ObjectId, to: Zone) -> Result<(), String> {
         let from = {
@@ -259,7 +259,7 @@ impl GameState {
         let epoch = self.next_zone_change_epoch;
         self.next_zone_change_epoch += 1;
         // CR 613.7d stamps the object entering any zone, not only the
-        // battlefield (CR 613.7a reads Wonder's in a graveyard). `CAST-ROLLBACK:`
+        // battlefield (CR 613.7a reads Wonder's in a graveyard). `ALLOW(write, cast-rollback):`
         // moves are stamped too: the card really is back in its owner's hand.
         let timestamp = self.allocate_timestamp();
         let obj = self.get_object_mut(id)?;
@@ -279,7 +279,7 @@ impl GameState {
 
         // Every collection touched by the caller and the zone written here are
         // layer-walk inputs; one bump after the last of them. The
-        // `// CAST-ROLLBACK:` moves come through here too, so a rewound cast
+        // `// ALLOW(write, cast-rollback):` moves come through here too, so a rewound cast
         // leaves the memo without having been an event.
         self.bump_layer_epoch();
         Ok(())

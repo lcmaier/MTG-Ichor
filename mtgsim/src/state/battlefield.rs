@@ -458,7 +458,7 @@ impl PermanentState {
     /// 122.1c/d/h), which is what files it in
     /// `GameState::replacement_counter_holders`.
     pub fn holds_a_replacement_counter(&self) -> bool {
-        // ORDER-FREE: whether any does.
+        // ALLOW(unordered, order-free): whether any does.
         self.counters.keys().any(|kind| kind.makes_a_replacement())
     }
 
@@ -471,7 +471,7 @@ impl PermanentState {
     pub fn counters_of(&self, kind: Option<CounterKind>) -> u32 {
         match kind {
             Some(kind) => self.counter_count(kind),
-            // ORDER-FREE: a sum.
+            // ALLOW(unordered, order-free): a sum.
             None => self.counters.values().map(|stack| stack.count).sum(),
         }
     }

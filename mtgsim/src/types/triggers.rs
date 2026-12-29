@@ -2068,7 +2068,7 @@ impl Lki {
         entry: Option<&StackEntry>,
     ) -> Lki {
         let permanent = permanent.map(|entry| {
-            // ORDER-FREE: sorted next.
+            // ALLOW(unordered, order-free): sorted next.
             let mut counters: Vec<(CounterKind, u32)> =
                 entry.counters().iter().map(|(&kind, stack)| (kind, stack.count)).filter(|&(_, n)| n > 0).collect();
             counters.sort_unstable_by_key(|&(kind, _)| kind);

@@ -70,7 +70,7 @@ impl GameState {
     /// abilities and nothing else. An ability on the stack is an object (CR
     /// 113.1c) without its source's abilities.
     pub(crate) fn objects_that_may_carry(&self, kind: impl Fn(&Effect) -> bool) -> Vec<ObjectId> {
-        // NO ROW REACHES: asked only of an object no row reaches, whose
+        // ALLOW(printed, no row reaches): asked only of an object no row reaches, whose
         // abilities are its printed ones.
         let printed = |id: &ObjectId| self.objects.get(id).is_some_and(|o| o.card_data.abilities.iter().any(|a| kind(&a.effect)));
         let mut ids = self.battlefield_ids();
@@ -125,7 +125,7 @@ pub(crate) fn permanents_as_they_are(game: &GameState) -> Frames {
 /// characteristic an object has.
 pub(crate) fn assert_frames_agree(site: &str, question: impl FnOnce() -> String, gated: &Frames, everything: &Frames) {
     let differs = |one: &Frames, other: &Frames, id: &ObjectId| one.get(id) != other.get(id);
-    // ORDER-FREE: `assert_shortcut_agrees` sorts what it is handed.
+    // ALLOW(unordered, order-free): `assert_shortcut_agrees` sorts what it is handed.
     let in_one_only_or_unlike: Vec<String> =
         gated.keys().chain(everything.keys()).filter(|id| differs(gated, everything, id)).map(ObjectId::to_string).collect();
     assert_shortcut_agrees(site, question, in_one_only_or_unlike, Vec::new());

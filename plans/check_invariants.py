@@ -58,8 +58,10 @@ test writes it, and an entry that is no longer unwritten fails.
 **Tags.** A site the rule does not mean carries a tag, in the comment block
 directly above its statement or trailing on its own line. Above, the tag
 covers the whole statement: a `let`, an `if` with its `else`, a match arm, a
-`fn`. The tag word starts its comment line; one quoted mid-sentence is a
-mention. Each check reads its own words, in `TAGS`.
+`fn`. A tag is `ALLOW(check, reason):`, the check it lets the site past and
+which of that check's reasons applies; a check with one reason names only
+itself. The tag starts its comment line; one quoted mid-sentence is a
+mention. Each check reads its own tags, in `TAGS`.
 
 **`#[cfg(test)]` items and `test_support/` are not read by printed, write,
 compared and one-sided**: a test builds and inspects a board directly, which
@@ -100,12 +102,12 @@ CRATE = ROOT / "mtgsim"
 SRC = CRATE / "src"
 GAME_STATE = SRC / "state" / "game_state.rs"
 
-#: The tag words each check accepts.
+#: The tags each check accepts: its own name, then the reason.
 TAGS = {
-    "printed": ("PRE-LAYER ZONE", "AS PRINTED", "NO ROW REACHES"),
-    "unordered": ("ORDER-FREE",),
-    "write": ("CAST-ROLLBACK", "NOT REPLACEABLE"),
-    "compared": ("COMPARED BY RULE",),
+    "printed": ("ALLOW(printed, pre-layer zone)", "ALLOW(printed, as printed)", "ALLOW(printed, no row reaches)"),
+    "unordered": ("ALLOW(unordered, order-free)",),
+    "write": ("ALLOW(write, cast-rollback)", "ALLOW(write, not replaceable)"),
+    "compared": ("ALLOW(compared, by rule)",),
     "one-sided": (),
     "unwritten": ("ALLOW(unwritten)",),
 }
@@ -556,14 +558,14 @@ def main() -> int:
 
     advice = {
         "printed": "Read the effective value through oracle::characteristics, or tag the statement\n"
-        "`// PRE-LAYER ZONE:` (asked before the layers can answer for it), `// AS PRINTED:` (shown, never\n"
-        "ruled on) or `// NO ROW REACHES:` (no continuous effect reaches it, so printed is effective).",
+        "`// ALLOW(printed, pre-layer zone):` (asked before the layers can answer for it), `// ALLOW(printed, as printed):` (shown, never\n"
+        "ruled on) or `// ALLOW(printed, no row reaches):` (no continuous effect reaches it, so printed is effective).",
         "unordered": "Sort what the walk collects (by id, the engine's order where no rule names one), keep the field\n"
-        "in an `ObjectTable`, or tag the statement `// ORDER-FREE:` with why no order can be observed.",
-        "write": "Propose it with execute_action / change_zone, or tag it `// NOT REPLACEABLE:` with the rule\n"
+        "in an `ObjectTable`, or tag the statement `// ALLOW(unordered, order-free):` with why no order can be observed.",
+        "write": "Propose it with execute_action / change_zone, or tag it `// ALLOW(write, not replaceable):` with the rule\n"
         "that leaves no replacement effect to watch for it (CR 614.1). A new performer is a row in PERFORMERS, which a review reads in the diff.",
         "compared": "Derive it, so every field is compared and a test that leaves one out fails. If the game makes two\n"
-        "values equal that do not look it, tag the `impl` `// COMPARED BY RULE:` with that rule.",
+        "values equal that do not look it, tag the `impl` `// ALLOW(compared, by rule):` with that rule.",
         "one-sided": "A comparison that leaves a side unread answers the same for any two values. Derive it, or read\n"
         "both sides. If a test cannot fill a field, the test writes the real value or the engine builds it.",
         "unwritten": "No card, fixture, token, authoring word or test names the arm, so nothing can write it. If a refactor\n"

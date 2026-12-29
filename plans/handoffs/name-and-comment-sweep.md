@@ -4080,8 +4080,16 @@ it. Then each change of shape is a commit of its own:
    called an exemption unprompted, by its likeness to `#[allow(..)]`; its
    caveat is that "unwritten" first read as "not written yet". All three
    readers tripped on the reason after the colon, which was rewritten.
-   **Still to ask, as a rule of its own:** the other seven tags (60 lines
-   in 32 files) state a fact and do not say they skip a check either.
+   **Asked as a rule and answered 2026-12-28:** the gate's other seven
+   tags stated a fact and did not say they skip a check either. The owner
+   picked "check then the reason": `ALLOW(write, not replaceable):`,
+   `ALLOW(printed, as printed):`. Applied to 120 lines in 49 files
+   (`23-allow-tags.edits`). The two tags whose old word repeated the
+   check's name are `ALLOW(unordered, order-free)` and `ALLOW(compared,
+   by rule)`, which the owner has not seen spelled out. `AUXILIARY-MOVE:`
+   is no exemption and no gate reads it, so it keeps its form. Two more
+   plants: a check named without its reason, and one named with another
+   check's reason.
    Six plants in
    `check_gates_bite.py`. The practices page's section took a bullet and
    a tag row inside its line budget, by rewrapping two bullets.

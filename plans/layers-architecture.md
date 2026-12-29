@@ -1018,7 +1018,7 @@ residual rather than in advance.
     `resolve.rs` (tokens, ceasing to exist), `sba.rs`, `stack.rs` and `game_state.rs`;
     `stack_entries` and `resolving` in `stack.rs` and `put_on_stack.rs`, because a stack
     object's controller is read off its entry; the base controller, set at placement;
-  - the `// CAST-ROLLBACK:` exemption, which moves a card without a zone change.
+  - the `// ALLOW(write, cast-rollback):` exemption, which moves a card without a zone change.
   Status the walk does not read — damage — does not bump. LH's
   `attached_to` and mutable timestamps join the list when they land; conditional
   statics are registry rows and are covered already. **A row's condition reads
@@ -1085,7 +1085,7 @@ that differ from the sketch above:
 - **Three inputs had no funnel and got one** — `remove_object`,
   `remove_counters`, `set_stack_entry` / `take_stack_entry` — so every input in
   the census has exactly one writer that bumps. `move_object` bumps once, after
-  the zone is written, which is what covers the `// CAST-ROLLBACK:` moves.
+  the zone is written, which is what covers the `// ALLOW(write, cast-rollback):` moves.
 - **The CR 603.10a capture reads `compute_characteristics_uncached`**, the
   owned walk the audit also compares a hit against; `compute_as_entering` never
   went through the top-level entry and still does not. (Since TR-1b the capture
@@ -2305,7 +2305,7 @@ layer-system invariant holding at a module boundary: CR 113.6's first sentence
 splits on instant-or-sorcery, the answer must be the *effective* types, and a
 module that takes the types cannot read the wrong ones. The callers route
 through `oracle/characteristics.rs`; the one that runs before a frame exists
-passes printed types and is tagged `// PRE-LAYER ZONE:` like every other.
+passes printed types and is tagged `// ALLOW(printed, pre-layer zone):` like every other.
 
 **No `playable_from` parameter.** §11 item 9's sizing and `roadmap-v2.md` A5
 both name CR 113.6e's "any zone from which it could be played or cast", and the

@@ -207,8 +207,8 @@ impl GameState {
         // flag is almost always clear.
         let dealt_deathtouch_damage: crate::types::ids::IdSet<ObjectId> =
             self.battlefield.iter().filter(|(_, entry)| entry.damaged_by_deathtouch).map(|(id, _)| id).collect();
-        // NOT REPLACEABLE: deathtouch's memory of damage already announced.
-        // ORDER-FREE: each flag is cleared alone.
+        // ALLOW(write, not replaceable): deathtouch's memory of damage already announced.
+        // ALLOW(unordered, order-free): each flag is cleared alone.
         for id in &dealt_deathtouch_damage {
             if let Some(entry) = self.battlefield.get_mut(id) {
                 entry.damaged_by_deathtouch = false;

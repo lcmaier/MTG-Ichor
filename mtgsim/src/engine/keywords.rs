@@ -41,7 +41,7 @@ pub fn apply_deathtouch_flag(
     if !deals_damage_with_keyword(game, source, lki, FlagKeyword::Deathtouch) {
         return;
     }
-    // NOT REPLACEABLE: CR 704.5h's memory of the damage, which `DealDamage`
+    // ALLOW(write, not replaceable): CR 704.5h's memory of the damage, which `DealDamage`
     // announced.
     if let ObjectOrPlayerId::Object(id) = target
         && let Some(entry) = game.battlefield.get_mut(id) {

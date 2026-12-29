@@ -1727,7 +1727,7 @@ mana emits none: `pay_single_cost` writes the pool directly.
   on the spell, which the engine already carries onto the permanent it
   becomes (CR 400.7a, `engine/zones.rs`); and a replacement of that spell's
   entry. Spending is not replaceable (no effect says "if you would spend
-  mana"), so the write stays where it is, takes the `// NOT REPLACEABLE:`
+  mana"), so the write stays where it is, takes the `// ALLOW(write, not replaceable):`
   tag, and gains the event the rule needs. **The event takes the name**: it
   is `ManaSpent` beside `ManaAdded` and `ManaLost`, and the record of what a
   payment spent, `ManaSpent` today, becomes `SpentMana` (decision 6).

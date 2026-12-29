@@ -4492,7 +4492,7 @@ Under any option (the options' shape is decision 6's; this is its A):
   "creature", "artifact", "other than a basic land"). It is an
   `ObjectFilter` whose type, subtype, supertype and color leaves, with
   `And`, `Or` and `Not`, are matched against each card's definition as
-  printed by a matcher of its own (`// AS PRINTED:`); nothing matches a
+  printed by a matcher of its own (`// ALLOW(printed, as printed):`); nothing matches a
   filter against a card outside the game today. Any other leaf (a
   controller, counters, "tapped") means nothing on a card name and is an
   error as the question is asked.

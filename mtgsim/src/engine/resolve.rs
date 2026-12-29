@@ -2575,7 +2575,7 @@ impl GameState {
                 Ok(())
             }
 
-            // NOT REPLACEABLE: CR 506.4. Writes `PermanentState` directly: 506.4 defines a
+            // ALLOW(write, not replaceable): CR 506.4. Writes `PermanentState` directly: 506.4 defines a
             // *consequence* with seven causes, and this arm is one of them. The CR
             // does not forbid "can't be removed from combat"; it puts that card's
             // enforcement at all seven causes, which makes it a `RestrictionDef`
@@ -2588,7 +2588,7 @@ impl GameState {
                 self.announce_removal_from_combat(removed, ctx.cause())
             }
 
-            // NOT REPLACEABLE: a direct write because nothing replaces *this* removal — Pyramids, the
+            // ALLOW(write, not replaceable): a direct write because nothing replaces *this* removal — Pyramids, the
             // one printed card that removes all damage, uses it as a replacement's
             // substituted event. Not by analogy to the CR 514.2 cleanup wipe, a
             // rule's action a card can switch off (`Restriction::RuleDoesNotApply`),
@@ -3173,7 +3173,7 @@ impl GameState {
                     format!("{source}'s ability {} is gone and only a trigger carries its own def", identity.ability)
                 })?;
                 let effect = Effect::Triggered(std::sync::Arc::clone(&trigger.def));
-                // PRE-LAYER ZONE: the printed text, which a rebuilt def carries
+                // ALLOW(printed, pre-layer zone): the printed text, which a rebuilt def carries
                 // for the window and no rule reads.
                 let printed = self.objects.get(&source).and_then(|obj| {
                     crate::objects::card_data::printed_place(&obj.card_data.abilities, identity.ability)

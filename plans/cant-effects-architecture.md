@@ -942,7 +942,7 @@ allows that player to cast it and no rule or effect prohibits that player from
 casting it."
 
 **Site.** `put_on_stack.rs`'s cast-legality check and `legality.rs::playable_lands`.
-Both are already tagged `// PRE-LAYER ZONE:` for reading printed characteristics
+Both are already tagged `// ALLOW(printed, pre-layer zone):` for reading printed characteristics
 on purpose, and that exemption stays: the restriction check is about whether the
 *player may act*, which is a separate question from what the object's
 characteristics are.

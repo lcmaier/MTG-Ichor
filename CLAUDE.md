@@ -42,8 +42,8 @@ in any zone** — route through `oracle/characteristics.rs`, and assume a new qu
 by id and `put_on_stack.rs::activate_ability` must all index the *effective* list; migrating one alone
 mis-activates silently (CR 305.7 grants abilities that exist in no `CardData`).
 
-**An exemption is a tag in source, and `check_invariants.py` fails a read without one:** `// PRE-LAYER ZONE:`,
-`// AS PRINTED:`, `// NO ROW REACHES:`, each in `engineering-practices.md#invariant-gates`. → `layers-architecture.md`.
+**An exemption is a tag in source, and `check_invariants.py` fails a read without one:** `// ALLOW(printed, pre-layer zone):`,
+`// ALLOW(printed, as printed):`, `// ALLOW(printed, no row reaches):`, each in `engineering-practices.md#invariant-gates`. → `layers-architecture.md`.
 
 ## Registry membership is not effect existence
 
@@ -86,7 +86,7 @@ the event. Propose with `execute_action` / `change_zone`; `check_invariants.py` 
 - **A simultaneous rule needs `execute_actions`, not a loop.** CR 704.3's single event, 704.7's
   collapse and 615.7's shield allocation are unreachable from a loop; a *nested* call joins the
   enclosing batch unless the CR makes its events no *result of* the outer one (`// AUXILIARY-MOVE:`,
-  CR 614.13). Two permanent write tags: `// CAST-ROLLBACK:` (CR 601.2a's move, silent both ways, loud at 601.2i) and `// NOT REPLACEABLE:` (a write no replacement effect can watch for, CR 614.1). → `replacement-architecture.md` §2.
+  CR 614.13). Two permanent write tags: `// ALLOW(write, cast-rollback):` (CR 601.2a's move, silent both ways, loud at 601.2i) and `// ALLOW(write, not replaceable):` (a write no replacement effect can watch for, CR 614.1). → `replacement-architecture.md` §2.
 - **A decision site may hold nothing off `GameState` past the next anchor** (a priority prompt's first ask, where a fork resumes). → `setup-architecture.md#7e-pausing-at-a-decision`.
 
 ## The replacement pipeline (CR 614–616)

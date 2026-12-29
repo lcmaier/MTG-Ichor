@@ -854,7 +854,7 @@ keeps both today, and the offer item 72 adds must undo both.
 **This gains the player nothing** — sacrificing
 Mind Stone to Ironworks with priority reaches the same board legally — unless
 the one question below has its second answer. The engine's rollback already
-keeps mana abilities (`CLAUDE.md`, `// CAST-ROLLBACK:`) and never offers the
+keeps mana abilities (`CLAUDE.md`, `// ALLOW(write, cast-rollback):`) and never offers the
 reversal (§8). The Hobbit update touched 605.1a and nothing in 601.2, 605.3
 or 732 (§12), so the puzzle reads the same under both texts.
 
@@ -904,14 +904,14 @@ item 6's exit criterion rather than any phase's here.
 The seam §6 named (`backlog.md` §2.1's payment half) reaches this document at
 exactly one point: a sacrifice is the first payment that is a *choice* and a
 *move*, and a move that is later un-made is a chokepoint question. `CLAUDE.md`
-names `// CAST-ROLLBACK:`, CR 601.2a's silent move, as a permanent exemption
-(beside `// NOT REPLACEABLE:`, a write no replacement effect can watch for).
+names `// ALLOW(write, cast-rollback):`, CR 601.2a's silent move, as a permanent exemption
+(beside `// ALLOW(write, not replaceable):`, a write no replacement effect can watch for).
 The question this phase had to settle is whether 732.1 is a new exemption,
 a reuse of the rollback's, or neither. **It is neither, and CM-3 builds the
 property that makes it so rather than the cancellation it would otherwise
 need.** `CLAUDE.md`'s chokepoint section is unchanged.
 
-**Why not an exemption.** `// CAST-ROLLBACK:` is silent in *both* directions
+**Why not an exemption.** `// ALLOW(write, cast-rollback):` is silent in *both* directions
 because the 601.2a move was never an event — nothing observed it, so nothing
 observes its undoing. A sacrifice is the opposite: it is a proposal, it goes
 through `apply_replacements`, a replacement may have changed where it went,

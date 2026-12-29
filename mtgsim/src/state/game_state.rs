@@ -572,7 +572,7 @@ pub struct GameState {
     /// Disjoint by construction: the registration doors know the zone.
     ///
     /// The zone half of membership is the *printed* statement
-    /// (`zone_function::functions_in` on printed types, `// PRE-LAYER ZONE:`);
+    /// (`zone_function::functions_in` on printed types, `// ALLOW(printed, pre-layer zone):`);
     /// the sweep re-asks it of the effective list, which is the exact check.
     /// Over-approximates in the same one direction as the set above.
     ///
@@ -2071,7 +2071,7 @@ impl GameState {
         use crate::objects::card_data::AbilityType;
         use crate::types::effects::Duration;
 
-        // PRE-LAYER ZONE: the abilities it arrived with, printed or a copy's. The
+        // ALLOW(printed, pre-layer zone): the abilities it arrived with, printed or a copy's. The
         // registry this builds is the layer walk's input, so the walk cannot answer.
         // An `Arc` bump rather than a `Vec<AbilityDef>` clone: `move_object` calls
         // this on every zone change, so a deep clone would land on every draw, mill
@@ -2117,7 +2117,7 @@ impl GameState {
 
             // CR 113.6 — does this ability function where the object is?
             //
-            // PRE-LAYER ZONE: the arrived-with types, for the reason the whole function
+            // ALLOW(printed, pre-layer zone): the arrived-with types, for the reason the whole function
             // reads the arrived-with abilities. Exact rather than an over-approximation: the only
             // thing `functioning_zones` asks the types is CR 113.6's instant-or-sorcery
             // split, and no continuous effect can make a permanent an instant (CR 205.1b).

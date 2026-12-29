@@ -312,7 +312,7 @@ returns has never emitted an event (asserted: the event sequence is still at
 its start). That is construction, which the tree already does without a tag:
 `Game::new`'s `create_in_zone`, and `Game::setup`'s opening draws, "safe by
 construction rather than by exemption". **So no source tag.** One sentence goes
-into `replacement-architecture.md` §2 beside `// CAST-ROLLBACK:`, and
+into `replacement-architecture.md` §2 beside `// ALLOW(write, cast-rollback):`, and
 `CLAUDE.md` is unchanged. SU-2's setup actions are not construction: they are
 played, through the chokepoint like any other action.
 
@@ -321,7 +321,7 @@ characteristic of a permanent, and a check that needs one (who controls an
 attacker) runs after the board is built, through `oracle/characteristics.rs`.
 The one printed read is CR 304.4 and 307.4, "instants can't enter the
 battlefield", asked of a card before it is a permanent, so it carries
-`// PRE-LAYER ZONE:`.
+`// ALLOW(printed, pre-layer zone):`.
 
 ### 3.3 Tests after this
 

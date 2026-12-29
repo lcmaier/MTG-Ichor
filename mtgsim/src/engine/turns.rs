@@ -379,7 +379,7 @@ impl GameState {
                 .battlefield.keys()
                 .filter(|id| self.battlefield.get(id).is_some_and(|e| e.attacking.is_some() || e.blocking.is_some()))
                 .collect();
-            // NOT REPLACEABLE: CR 511.3's removal from combat, of everything in it at
+            // ALLOW(write, not replaceable): CR 511.3's removal from combat, of everything in it at
             // once, announced as one record that CR 508.5 reads after combat.
             let removed = self.remove_from_combat(&combatants);
             self.announce_removal_from_combat(removed, EventCause::GameRule(GameRule::CombatEnds))?;
@@ -435,7 +435,7 @@ impl GameState {
                     .into_iter()
                     .filter(|&id| crate::engine::restriction::rule_applies(self, rule, ObjectOrPlayerId::Object(id)))
                     .collect();
-                // NOT REPLACEABLE: CR 514.2's damage wearing off. The cards that
+                // ALLOW(write, not replaceable): CR 514.2's damage wearing off. The cards that
                 // stop it say the rule does not apply; none replaces it.
                 for id in removed {
                     if let Some(entry) = self.battlefield.get_mut(&id) {

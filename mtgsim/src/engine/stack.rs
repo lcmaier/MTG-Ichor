@@ -390,7 +390,7 @@ mod tests {
         controller: usize,
         targets: Vec<ObjectOrPlayerId>,
     ) -> crate::types::ids::ObjectId {
-        // PRE-LAYER ZONE: printed abilities, on the card being put on the stack --
+        // ALLOW(printed, pre-layer zone): printed abilities, on the card being put on the stack --
         // the same exemption engine/cast.rs runs under.
         let effect = crate::objects::card_data::spell_effect(&card_data.abilities).unwrap();
         let recipient = card_data

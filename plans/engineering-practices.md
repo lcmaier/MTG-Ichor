@@ -651,19 +651,19 @@ fit for v1's AI use case at all (derived in `plans/references/ai-performance-flo
 
 ### The tags
 
-A site the rule does not mean carries a tag that says why, starting a comment
-line in the block directly above its statement (covering the whole statement),
-or trailing on its line.
+A site the rule does not mean carries a tag, `ALLOW(check, reason):`: the check it is let past, then which of
+that check's reasons applies, so it reads as an exemption and not a remark (the owner, #350). It starts a comment
+line in the block directly above its statement (covering the whole statement), or trails on its line.
 
 | Tag | Check | Says |
 |---|---|---|
-| `PRE-LAYER ZONE:` | printed | asked before the layer system can answer for the object: legality from a hand, an entering permanent's lookahead (CR 614.12), `register_static_effects` |
-| `AS PRINTED:` | printed | the card as printed, for a display, a statistic or the scenario format; no rule reads it |
-| `NO ROW REACHES:` | printed | an object no continuous effect reaches, or with a leg that asks the effective list when one may |
-| `ORDER-FREE:` | unordered | nothing observes a hash map's order: a sort by a total key next, a set, a count, an `any`, each entry written alone |
-| `CAST-ROLLBACK:` | write | CR 601.2a's move onto the stack and its rewind, silent both ways and announced at 601.2i |
-| `NOT REPLACEABLE:` | write | a write no replacement effect can watch for (CR 614.1): damage wearing off, removal from combat, the deathtouch flag |
-| `COMPARED BY RULE:` | compared | the rule by which two values are equal, or ordered, where their fields are not: subtypes are a set (CR 205.3) |
+| `ALLOW(printed, pre-layer zone):` | printed | asked before the layer system can answer for the object: legality from a hand, an entering permanent's lookahead (CR 614.12), `register_static_effects` |
+| `ALLOW(printed, as printed):` | printed | the card as printed, for a display, a statistic or the scenario format; no rule reads it |
+| `ALLOW(printed, no row reaches):` | printed | an object no continuous effect reaches, or with a leg that asks the effective list when one may |
+| `ALLOW(unordered, order-free):` | unordered | nothing observes a hash map's order: a sort by a total key next, a set, a count, an `any`, each entry written alone |
+| `ALLOW(write, cast-rollback):` | write | CR 601.2a's move onto the stack and its rewind, silent both ways and announced at 601.2i |
+| `ALLOW(write, not replaceable):` | write | a write no replacement effect can watch for (CR 614.1): damage wearing off, removal from combat, the deathtouch flag |
+| `ALLOW(compared, by rule):` | compared | the rule by which two values are equal, or ordered, where their fields are not: subtypes are a set (CR 205.3) |
 | `ALLOW(unwritten):` | unwritten | an arm only the engine builds, an answer and no card's text: what a choose step chose |
 
 - **`AUXILIARY-MOVE:` is not read by the gate**: it marks a batch, which is proposed.

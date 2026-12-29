@@ -1719,7 +1719,7 @@ impl GameState {
     /// `play_land` route through here too, which is why a draw from an empty
     /// library reaches the pipeline at all (CR 121.6a). One production mover
     /// sits below the chokepoint and no more: `cast_spell`'s CR 601.2a move,
-    /// in both directions — the permanent `// CAST-ROLLBACK:` exemption, which
+    /// in both directions — the permanent `// ALLOW(write, cast-rollback):` exemption, which
     /// is announced at 601.2i once the spell is cast.
     pub fn change_zone(
         &mut self,

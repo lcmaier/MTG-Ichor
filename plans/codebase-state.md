@@ -594,7 +594,7 @@ for nothing, and `double-faced-cards` adds it in the commit that populates it.
 
 - `ActionContext { dp, resolution }` threaded through every mutation chokepoint. `dp` is still unread — RB is where `apply_replacements` consults it. `resolution` is read: RA-3 stamps it onto every emitted event.
 - `ZoneChangeCause` on `GameAction::ZoneChange`, **11** production movers labelled. Not 10, and not 9: §11's derivation counted `change_zone` callers and missed both `resolve.rs`'s direct `execute_action(ZoneChange)` for `Primitive::Destroy` **and** `play_land`, which wrote straight to `move_object` (see the RA-3 findings below).
-- **Cast rollbacks left the chokepoint.** Four `cast_spell` failure paths had been routing CR 601.2 rewinds through `change_zone` since the Phase 6 migration. A rewind is not a zone change and no replacement may see one — under RB, CR 903.9b would have redirected a commander whose cast merely failed. Now `rollback_cast_to_hand`, tagged `// CAST-ROLLBACK:`.
+- **Cast rollbacks left the chokepoint.** Four `cast_spell` failure paths had been routing CR 601.2 rewinds through `change_zone` since the Phase 6 migration. A rewind is not a zone change and no replacement may see one — under RB, CR 903.9b would have redirected a commander whose cast merely failed. Now `rollback_cast_to_hand`, tagged `// ALLOW(write, cast-rollback):`.
 - New events: `CardDrawn` (CR 121.5), `Tapped`/`Untapped` (transition-only per CR 603.2e), `AbilityActivated`/`AbilityResolved` (durable `(source, ability)` identity per CR 603.7h).
 - `StackEntry.cast_from: Option<Zone>` and `StackEntry.ability_ref: Option<AbilityRef>`, with complementary invariants against `is_spell`.
 - `perform_action`'s `Tap`/`Untap` arms are loud; `Primitive::Untap` gained the CR 608.2b guard that makes them safe.
@@ -645,7 +645,7 @@ The replacement pipeline is designed to sit inside `execute_action` at `engine/a
 5. **CR 601.2a announces a move that CR 601.2 may un-happen (recorded
     2026-08-25, RA-3).** — ✅ closed, archived.
     **Reachability (2026-09-03):** closed — by RC-4b (PR #87, 6541d0b), and
-    nobody struck it: `put_on_stack.rs` moves the card with the silent `CAST-ROLLBACK`
+    nobody struck it: `put_on_stack.rs` moves the card with the silent `ALLOW(write, cast-rollback)`
     mover in both directions and `announce_zone_change` records the 601.2a move
     at 601.2i beside `SpellCast` (`cast.rs:269`), so a rewound cast leaves no
     forward event. …
@@ -2683,7 +2683,7 @@ empty set to act on, and the reason is a property rather than a rewind:
   `rollback_ability_activation` has nothing to cancel. The Ironworks
   activation stands with its mana and its cost, which is what both readings of
   the open judge question agree on.
-- **No second chokepoint exemption.** `// CAST-ROLLBACK:` stays the only one.
+- **No second chokepoint exemption.** `// ALLOW(write, cast-rollback):` stays the only one.
   Un-sacrificing would mean retracting an emitted, already-replaced
   `ZoneChange` from the stream the trigger phase reads, and restoring a
   `PermanentState` the move destroyed — a system, not an arm. `CLAUDE.md`'s
@@ -8595,7 +8595,7 @@ filed. Its other findings went to the route: `roadmap-v2.md` A6q and `route-revi
      tokens a seat, which is item 354's.
 
 265. **A card cast from a graveyard carries no frame.** CR 601.2a's move is
-     silent (`// CAST-ROLLBACK:`) and announced at 601.2i, so no batch frames
+     silent (`// ALLOW(write, cast-rollback):`) and announced at 601.2i, so no batch frames
      it, and a card leaving a graveyard by being cast (flashback, escape) would
      reach a "leaves your graveyard" trigger with `lki: None` (CR 603.10a's
      second class; Syr Konrad, the Grim).

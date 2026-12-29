@@ -608,7 +608,7 @@ mod tests {
         assert_eq!(power(&game, bears), (Some(2), false), "no entity, so no counter");
     }
 
-    /// The `// CAST-ROLLBACK:` shape: a move that is not an event still writes
+    /// The `// ALLOW(write, cast-rollback):` shape: a move that is not an event still writes
     /// the zone, and `move_object` bumps for it.
     #[test]
     fn a_silent_move_bumps() {

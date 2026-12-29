@@ -111,7 +111,7 @@ pub fn can_play_land(game: &GameState, player_id: PlayerId, card_id: ObjectId) -
     let Some(obj) = crate::oracle::board::card_in_hand(game, player_id, card_id) else {
         return Err(CannotPlayLand::NotInHand);
     };
-    // PRE-LAYER ZONE: reads printed types on purpose. This is cast-zone /
+    // ALLOW(printed, pre-layer zone): reads printed types on purpose. This is cast-zone /
     // play-from-hand legality, which happens before the object is a permanent,
     // so the layer system has nothing to contribute. Same exemption as
     // engine/cast.rs -- see "Before Layers" in plans/codebase-state.md.

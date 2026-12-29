@@ -253,7 +253,7 @@ fn test_a_stale_zone_change_proposal_is_loud() {
 #[test]
 fn test_a_failed_cast_announces_nothing() {
     // RA-1 took cast rollbacks off the chokepoint and tagged them
-    // `// CAST-ROLLBACK:`, but `move_object` still emitted a `ZoneChange` for
+    // `// ALLOW(write, cast-rollback):`, but `move_object` still emitted a `ZoneChange` for
     // them, so the log recorded a Stack→Hand move that never happened. Moving
     // emission into `perform_action`'s arm is what finally makes the tag true.
     let mut game = setup_two_player_game();
