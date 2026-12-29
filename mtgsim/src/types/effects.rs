@@ -837,19 +837,19 @@ impl ObjectSet {
     /// spelling of an existing value costs them nothing.
     pub const NO_OBJECTS: ObjectSet = ObjectSet::Fixed(Vec::new());
 
-    /// The objects a set that names them names, for `source`'s effect: the
-    /// source, the fixed list, or what the source is attached to now (CR
-    /// 303.4m), which an unattached source and anything not on the
-    /// battlefield has nothing as. `None` for a filter, which names zones
-    /// instead.
-    pub fn named_objects(&self, game: &crate::state::game_state::GameState, source: ObjectId) -> Option<impl Iterator<Item = ObjectId> + '_> {
-        let (one, fixed): (Option<ObjectId>, &[ObjectId]) = match self {
-            ObjectSet::ThisObjectOnly => (Some(source), &[]),
+    /// The objects a set that names them names, for the effect of the
+    /// source `source_id`: the source, the fixed list, or what the source is
+    /// attached to now (CR 303.4m), which an unattached source and anything
+    /// not on the battlefield has nothing as. `None` for a filter, which
+    /// names zones instead.
+    pub fn named_objects(&self, game: &crate::state::game_state::GameState, source_id: ObjectId) -> Option<impl Iterator<Item = ObjectId> + '_> {
+        let (one_id, fixed_ids): (Option<ObjectId>, &[ObjectId]) = match self {
+            ObjectSet::ThisObjectOnly => (Some(source_id), &[]),
             ObjectSet::Fixed(ids) => (None, ids),
-            ObjectSet::Host => (crate::oracle::board::host_of(game, source), &[]),
+            ObjectSet::Host => (crate::oracle::board::host_of(game, source_id), &[]),
             ObjectSet::Filter { .. } => return None,
         };
-        Some(one.into_iter().chain(fixed.iter().copied()))
+        Some(one_id.into_iter().chain(fixed_ids.iter().copied()))
     }
 
     /// A filter over the battlefield — what "creatures you control" means, and
@@ -906,21 +906,21 @@ impl ObjectSet {
         }
     }
 
-    /// CR 400.7 — does this set refer to `object` by identity? Only a `Fixed`
-    /// set does, captured as its effect began (CR 611.2c); the other three
-    /// arms read the board each time they are asked, so a move leaves nothing
-    /// of theirs behind.
-    pub fn refers_to(&self, object: ObjectId) -> bool {
-        matches!(self, ObjectSet::Fixed(ids) if ids.contains(&object))
+    /// CR 400.7 — does this set refer to the object `object_id` by identity?
+    /// Only a `Fixed` set does, captured as its effect began (CR 611.2c);
+    /// the other three arms read the board each time they are asked, so a
+    /// move leaves nothing of theirs behind.
+    pub fn refers_to(&self, object_id: ObjectId) -> bool {
+        matches!(self, ObjectSet::Fixed(ids) if ids.contains(&object_id))
     }
 
-    /// CR 400.7 — stop referring to `object`, which has become a new object.
-    /// Returns whether the set is still about any object, which only a
-    /// `Fixed` set left empty is not.
-    pub fn remove_reference_to(&mut self, object: ObjectId) -> bool {
+    /// CR 400.7 — stop referring to the object `object_id`, which has become
+    /// a new object. Returns whether the set is still about any object, which
+    /// only a `Fixed` set left empty is not.
+    pub fn remove_reference_to(&mut self, object_id: ObjectId) -> bool {
         match self {
             ObjectSet::Fixed(ids) => {
-                ids.retain(|&id| id != object);
+                ids.retain(|&id| id != object_id);
                 !ids.is_empty()
             }
             ObjectSet::ThisObjectOnly | ObjectSet::Filter { .. } | ObjectSet::Host => true,
@@ -964,17 +964,18 @@ pub enum PlayerSet {
 }
 
 impl PlayerSet {
-    /// Is `player` in this set, for an effect controlled by `controller`?
+    /// Is the player `player_id` in this set, for an effect controlled by
+    /// the player `controller_id`?
     ///
     /// Needs no board: every arm is answerable from the two ids, which is what
     /// keeps this on the data type rather than in the pipeline.
-    pub fn contains(&self, controller: PlayerId, player: PlayerId) -> bool {
+    pub fn contains(&self, controller_id: PlayerId, player_id: PlayerId) -> bool {
         match self {
             PlayerSet::Nobody => false,
-            PlayerSet::You => player == controller,
-            PlayerSet::Opponents => player != controller,
+            PlayerSet::You => player_id == controller_id,
+            PlayerSet::Opponents => player_id != controller_id,
             PlayerSet::Everyone => true,
-            PlayerSet::Fixed(ids) => ids.contains(&player),
+            PlayerSet::Fixed(ids) => ids.contains(&player_id),
         }
     }
 
@@ -1019,16 +1020,17 @@ impl AffectedSet {
         AffectedSet { objects: ObjectSet::NO_OBJECTS, players }
     }
 
-    /// CR 400.7 — does it refer to `object` by identity? Only its object
-    /// half can ([`ObjectSet::refers_to`]).
-    pub fn refers_to(&self, object: ObjectId) -> bool {
-        self.objects.refers_to(object)
+    /// CR 400.7 — does it refer to the object `object_id` by identity? Only
+    /// its object half can ([`ObjectSet::refers_to`]).
+    pub fn refers_to(&self, object_id: ObjectId) -> bool {
+        self.objects.refers_to(object_id)
     }
 
-    /// CR 400.7 — stop referring to `object`, which has become a new object.
-    /// Returns whether it still affects anything: an object, or a player.
-    pub fn remove_reference_to(&mut self, object: ObjectId) -> bool {
-        self.objects.remove_reference_to(object) || self.players.can_contain_a_player()
+    /// CR 400.7 — stop referring to the object `object_id`, which has become
+    /// a new object. Returns whether it still affects anything: an object, or
+    /// a player.
+    pub fn remove_reference_to(&mut self, object_id: ObjectId) -> bool {
+        self.objects.remove_reference_to(object_id) || self.players.can_contain_a_player()
     }
 }
 
