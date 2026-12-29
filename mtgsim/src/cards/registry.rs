@@ -1981,7 +1981,7 @@ mod instance_references {
     fn chosen_name_problems(effect: &Effect) -> (Vec<String>, usize) {
         use crate::engine::choice_dependencies::{amount_reads, atom_reads, condition_reads, object_set_reads, player_ref_reads, ChoiceDependencies};
         use crate::state::kept_choices::AnswerScope;
-        use crate::types::effects::{AnsweredBy, ChoiceKind, NamedPlayers, PlayerSet, EffectPrimitive, TargetCount, ValueChoice, ValueIs};
+        use crate::types::effects::{AnsweredBy, ChoiceKind, NamedPlayers, PlayerSet, EffectPrimitive, TargetCount, Choice, ValueIs};
 
         /// Every read of what a choose step kept, by the name its arm prints
         /// as: the scan below finds a read inside a definition by it, so a
@@ -2088,16 +2088,16 @@ mod instance_references {
                         }
                         self.read(atom_reads(primitive, recipient), kept, effect);
 
-                        if let EffectPrimitive::Choose { value, choosers, excludes_previous_choices, .. } = primitive {
+                        if let EffectPrimitive::Choose { choice, choosers, excludes_previous_choices, .. } = primitive {
                             if *recipient != EffectRecipient::NoneNamed {
                                 self.problems.push(format!("a choose step acts on nothing, and is written on {recipient:?}"));
                             }
-                            if let ValueChoice::Objects { count, total: Some(total), .. } = value {
+                            if let Choice::Objects { count, total: Some(total), .. } = choice {
                                 if matches!(total.is, ValueIs::Exactly(_)) {
                                     self.problems.push(format!("a pick whose total is exactly a number is not built: {total:?}"));
                                 }
                                 if matches!(count, TargetCount::Divided(_)) || choosers.answered_by == AnsweredBy::AtRandom {
-                                    self.problems.push(format!("a pick under a total is neither divided nor drawn at random: {value:?}"));
+                                    self.problems.push(format!("a pick under a total is neither divided nor drawn at random: {choice:?}"));
                                 }
                             }
                             match (&choosers.in_turn_order, &choosers.answered_by) {
@@ -2115,7 +2115,7 @@ mod instance_references {
                                 _ => {}
                             }
                             let asked_in_turn_order = choosers.in_turn_order.is_some();
-                            keep(kept, Kept { kind: value.kind(), asked_in_turn_order, excludes_previous_choices: *excludes_previous_choices });
+                            keep(kept, Kept { kind: choice.kind(), asked_in_turn_order, excludes_previous_choices: *excludes_previous_choices });
                         }
                     }
                     Effect::Sequence(steps) => steps.iter().for_each(|step| self.step(step, kept)),
@@ -2212,7 +2212,7 @@ mod instance_references {
         };
         use crate::types::effects::{
             AmountExpr, AnsweredBy, ChoiceKind, Choosers, ManaOutput, ObjectValue, ChoiceTotalBound, Players, PlayerRef, PlayerSet,
-            PlayersInTurnOrder, EffectPrimitive, ObjectOrPlayerFilter, TargetCount, TokenDefinition, ValueChoice, ValueIs,
+            PlayersInTurnOrder, EffectPrimitive, ObjectOrPlayerFilter, TargetCount, TokenDefinition, Choice, ValueIs,
         };
         use crate::types::mana::ManaType;
 
@@ -2243,7 +2243,7 @@ mod instance_references {
         let lasting = each(creature()).gains_ability(spell_ability("", you().draw_cards(the_chosen_number()))).until_end_of_turn();
         assert_eq!(problems(Effect::Sequence(vec![you().choose_a_number(0, 3), lasting])).len(), 1, "read by an ability that outlasts it");
         let on_a_recipient =
-            Effect::Instruction(EffectPrimitive::Choose { value: ValueChoice::Color, choosers: you().into(), excludes_previous_choices: false, is_secret_choice: false }, you());
+            Effect::Instruction(EffectPrimitive::Choose { choice: Choice::Color, choosers: you().into(), excludes_previous_choices: false, is_secret_choice: false }, you());
         assert_eq!(problems(on_a_recipient).len(), 1, "a choose step on a recipient");
 
 
@@ -2251,7 +2251,7 @@ mod instance_references {
         // player answers for each, from a player the card names or the
         // active player.
         let chooses_a_color = |choosers: Choosers| {
-            let step = EffectPrimitive::Choose { value: ValueChoice::Color, choosers, excludes_previous_choices: false, is_secret_choice: false };
+            let step = EffectPrimitive::Choose { choice: Choice::Color, choosers, excludes_previous_choices: false, is_secret_choice: false };
             Effect::Instruction(step, EffectRecipient::NoneNamed)
         };
         let players_in_turn_order = |players: PlayerSet| {
@@ -2264,7 +2264,7 @@ mod instance_references {
         assert!(problems(chooses_a_color(each_player_starting_with(you()).into())).is_empty(), "each player, starting with you");
         let at_random_for_each = Choosers { in_turn_order: players_in_turn_order(PlayerSet::Everyone), answered_by: AnsweredBy::AtRandom };
         let chooses_a_player = EffectPrimitive::Choose {
-            value: ValueChoice::Player { among: PlayerSet::Everyone },
+            choice: Choice::Player { among: PlayerSet::Everyone },
             choosers: at_random_for_each,
             excludes_previous_choices: false,
             is_secret_choice: false,
@@ -2291,8 +2291,8 @@ mod instance_references {
         // is inside an "or less" or an "or greater", and no other.
         let under_a_total = |count: TargetCount, is: ValueIs, choosers: Choosers| {
             let total = Some(ChoiceTotalBound { value: ObjectValue::Power, is });
-            let value = ValueChoice::Objects { among: ObjectOrPlayerFilter::Creature, count, total };
-            Effect::Instruction(EffectPrimitive::Choose { value, choosers, excludes_previous_choices: false, is_secret_choice: false }, EffectRecipient::NoneNamed)
+            let choice = Choice::Objects { among: ObjectOrPlayerFilter::Creature, count, total };
+            Effect::Instruction(EffectPrimitive::Choose { choice, choosers, excludes_previous_choices: false, is_secret_choice: false }, EffectRecipient::NoneNamed)
         };
         let four = || AmountExpr::Fixed(4);
         assert!(problems(under_a_total(TargetCount::AnyNumber, ValueIs::AtMost(four()), you().into())).is_empty(), "or less");
@@ -2433,7 +2433,7 @@ mod instance_references {
     /// each row's count being its target's share.
     #[test]
     fn every_divided_atom_prints_what_its_clause_divides() {
-        use crate::types::effects::{AmountExpr, ChoiceKind, EffectPrimitive, TargetCount, ValueChoice};
+        use crate::types::effects::{AmountExpr, ChoiceKind, EffectPrimitive, TargetCount, Choice};
         let pool = CardRegistry::fixture_pool();
         let mut names: Vec<String> = pool.cards.keys().cloned().collect();
         names.sort();
@@ -2444,8 +2444,8 @@ mod instance_references {
                 // it keeps the objects and their shares under.
                 let mut kept_divisions: Vec<(ChoiceKind, &AmountExpr)> = Vec::new();
                 for_each_atom(&ability.effect, &mut |primitive, _| {
-                    if let EffectPrimitive::Choose { value: value @ ValueChoice::Objects { count: TargetCount::Divided(clause), .. }, .. } = primitive {
-                        kept_divisions.push((value.kind(), &clause.total));
+                    if let EffectPrimitive::Choose { choice: choice @ Choice::Objects { count: TargetCount::Divided(clause), .. }, .. } = primitive {
+                        kept_divisions.push((choice.kind(), &clause.total));
                     }
                 });
                 for_each_atom(&ability.effect, &mut |primitive, recipient| {

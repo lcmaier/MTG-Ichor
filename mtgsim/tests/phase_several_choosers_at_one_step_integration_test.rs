@@ -32,7 +32,7 @@ use mtgsim::cards::printings::forest;
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{
-    Condition, CostAnswer, CounterKind, Effect, EffectRecipient, ManaOutput, ObjectValue, ChoiceTotalBound, PlayerFact, PlayerRef, PlayerSet, EffectPrimitive, ObjectOrPlayerFilter, TargetCount, ValueChoice, ValueIs,
+    Condition, CostAnswer, CounterKind, Effect, EffectRecipient, ManaOutput, ObjectValue, ChoiceTotalBound, PlayerFact, PlayerRef, PlayerSet, EffectPrimitive, ObjectOrPlayerFilter, TargetCount, Choice, ValueIs,
 };
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::keywords::FlagKeyword;
@@ -712,12 +712,12 @@ fn a_creature_of_negative_power_makes_room_under_the_total() {
 /// total power [`is`]. Destroy the rest."
 fn keep_some_whose_total_power(is: ValueIs, text: &'static str) -> Arc<CardData> {
     let mine = || creature().and(you_control());
-    let value = ValueChoice::Objects {
+    let choice = Choice::Objects {
         among: ObjectOrPlayerFilter::Permanent(mine()),
         count: TargetCount::AnyNumber,
         total: Some(ChoiceTotalBound { value: ObjectValue::Power, is }),
     };
-    let keep_step = EffectPrimitive::Choose { value, choosers: you().into(), excludes_previous_choices: false, is_secret_choice: false };
+    let keep_step = EffectPrimitive::Choose { choice, choosers: you().into(), excludes_previous_choices: false, is_secret_choice: false };
     let keep = Effect::Instruction(keep_step, EffectRecipient::NoneNamed);
     blue_instant("Keep Some", text, Effect::Sequence(vec![keep, destroy(each(mine().other_than(one_of_the_chosen_objects())))]))
 }

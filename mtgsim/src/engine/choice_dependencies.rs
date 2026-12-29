@@ -24,7 +24,7 @@ use crate::state::kept_choices::AnswerScope;
 use crate::types::costs::Cost;
 use crate::types::effects::{
     AmountExpr, AnsweredBy, ChoiceKind, Choosers, Condition, EffectRecipient, ObjectFilter, ObjectSet, PlayerFact, Players, PlayerRef,
-    EffectPrimitive, ObjectOrPlayerFilter, TargetCount, ValueChoice,
+    EffectPrimitive, ObjectOrPlayerFilter, TargetCount, Choice,
 };
 use crate::types::history::{HistoryCount, ObjectFact};
 
@@ -117,43 +117,43 @@ pub fn acts_on_each_player(primitive: &EffectPrimitive) -> bool {
 /// ask: how many it chooses, and what they must add up to. What it chooses among and who chooses are
 /// the step's own to find missing (a choice that chooses nothing), where an
 /// amount never chosen leaves it no question to ask.
-pub fn amounts_a_choice_reads(value: &ValueChoice) -> ChoiceDependencies {
+pub fn amounts_a_choice_reads(value: &Choice) -> ChoiceDependencies {
     match value {
-        ValueChoice::Objects { count, total, .. } => {
+        Choice::Objects { count, total, .. } => {
             count_reads(count) | total.as_ref().map_or(ChoiceDependencies::NONE, |total| amount_reads(total.is.amount()))
         }
-        ValueChoice::Player { .. }
-        | ValueChoice::Color
-        | ValueChoice::CreatureType
-        | ValueChoice::CardType(_)
-        | ValueChoice::Number { .. }
-        | ValueChoice::Word(_)
-        | ValueChoice::PileSeparation { .. }
-        | ValueChoice::Pile { .. } => ChoiceDependencies::NONE,
+        Choice::Player { .. }
+        | Choice::Color
+        | Choice::CreatureType
+        | Choice::CardType(_)
+        | Choice::Number { .. }
+        | Choice::Word(_)
+        | Choice::PileSeparation { .. }
+        | Choice::Pile { .. } => ChoiceDependencies::NONE,
     }
 }
 
 /// What a choice reads, a choose step's or an instruction's own: what it
 /// chooses among, how many, and who chooses.
-fn choice_and_choosers_reads(value: &ValueChoice, choosers: &Choosers) -> ChoiceDependencies {
+fn choice_and_choosers_reads(value: &Choice, choosers: &Choosers) -> ChoiceDependencies {
     let among = amounts_a_choice_reads(value)
         | match value {
-            ValueChoice::Objects { among, .. } | ValueChoice::PileSeparation { among, .. } => selection_reads(among),
+            Choice::Objects { among, .. } | Choice::PileSeparation { among, .. } => selection_reads(among),
             // A pile is chosen among the piles the latest separation made,
             // so it uses that choice: with no separation made, it chooses
             // nothing (CR 608.2b). One separation for each player it asked
             // in turn order, so no one answer.
-            ValueChoice::Pile { .. } => ChoiceDependencies(vec![ChoiceDependency {
+            Choice::Pile { .. } => ChoiceDependencies(vec![ChoiceDependency {
                 kind: ChoiceKind::PileSeparation,
                 scope: AnswerScope::LatestChoice,
                 needs_exactly_one_answer: false,
             }]),
-            ValueChoice::Player { .. }
-            | ValueChoice::Color
-            | ValueChoice::CreatureType
-            | ValueChoice::CardType(_)
-            | ValueChoice::Number { .. }
-            | ValueChoice::Word(_) => ChoiceDependencies::NONE,
+            Choice::Player { .. }
+            | Choice::Color
+            | Choice::CreatureType
+            | Choice::CardType(_)
+            | Choice::Number { .. }
+            | Choice::Word(_) => ChoiceDependencies::NONE,
         };
     let chooser = match &choosers.answered_by {
         AnsweredBy::Player(chooser) => recipient_reads(chooser),
@@ -356,7 +356,7 @@ fn primitive_reads(primitive: &EffectPrimitive) -> ChoiceDependencies {
         // What it chooses among, and who chooses. Excluding previous choices
         // is no read: what it excludes is whatever was chosen before, which
         // may be nothing.
-        EffectPrimitive::Choose { value, choosers, .. } => choice_and_choosers_reads(value, choosers),
+        EffectPrimitive::Choose { choice, choosers, .. } => choice_and_choosers_reads(choice, choosers),
         // Who sacrifices: "that player" a choose step named.
         EffectPrimitive::Sacrifice { sacrificed_by } => recipient_reads(sacrificed_by),
         // "Those numbers": every answer chosen this way.

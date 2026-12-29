@@ -15,7 +15,7 @@ use crate::types::costs::Cost;
 use crate::types::history::{HistoryCount, ObjectFact};
 use crate::types::effects::{
     ObjectSet, AmountExpr, AnsweredBy, Choosers, ObjectAntecedent, Condition, Duration, Effect, EffectRecipient, ObjectFilter, PlayerFact,
-    PlayerAntecedent, PlayerRef, EffectPrimitive, ObjectOrPlayerFilter, TargetCount, ValueChoice, };
+    PlayerAntecedent, PlayerRef, EffectPrimitive, ObjectOrPlayerFilter, TargetCount, Choice, };
 use crate::types::triggers::{
     BlockOccurrence, DamageRecipient, EventRole, Multiplicity, TargetedBy, TriggerDef, TriggerEvent, TriggerLimit, TriggerSubject,
 };
@@ -284,7 +284,7 @@ fn recipient_reads(r: &EffectRecipient) -> TriggerBindingReads {
         // are read, and the permanents it is among.
         EffectRecipient::Choose { choice, choosers } => {
             let among = match choice.as_ref() {
-                ValueChoice::Objects { among: ObjectOrPlayerFilter::Permanent(among), .. } => filter_reads(among),
+                Choice::Objects { among: ObjectOrPlayerFilter::Permanent(among), .. } => filter_reads(among),
                 _ => TriggerBindingReads::NONE,
             };
             choice_and_choosers_reads(choice, choosers) | among
@@ -294,7 +294,7 @@ fn recipient_reads(r: &EffectRecipient) -> TriggerBindingReads {
 
 /// Who makes a choice, a choose step's or an instruction's own, and how many
 /// objects where the text defines it.
-fn choice_and_choosers_reads(value: &ValueChoice, choosers: &Choosers) -> TriggerBindingReads {
+fn choice_and_choosers_reads(value: &Choice, choosers: &Choosers) -> TriggerBindingReads {
     // The players asked in turn order are a group, one set of players
     // across the entries the elision compares, as `EachOf` is; the player
     // it starts with is read as a chooser is.
@@ -308,7 +308,7 @@ fn choice_and_choosers_reads(value: &ValueChoice, choosers: &Choosers) -> Trigge
         .map_or(TriggerBindingReads::NONE, |in_turn_order| player_ref_reads(&in_turn_order.starting_with));
     let chooser = answering | start;
     match value {
-        ValueChoice::Objects { count, total, .. } => {
+        Choice::Objects { count, total, .. } => {
             let total = total.as_ref().map_or(TriggerBindingReads::NONE, |total| amount_reads(total.is.amount()));
             chooser | count_reads(count) | total
         }
@@ -506,7 +506,7 @@ fn primitive_reads(p: &EffectPrimitive) -> TriggerBindingReads {
         | EffectPrimitive::CounterAbility
         | EffectPrimitive::CounterSpellOrAbility => TriggerBindingReads::NONE,
         EffectPrimitive::Pay { others, .. } => others.iter().fold(TriggerBindingReads::NONE, |reads, cost| reads | cost_reads(cost)),
-        EffectPrimitive::Choose { value, choosers, .. } => choice_and_choosers_reads(value, choosers),
+        EffectPrimitive::Choose { choice, choosers, .. } => choice_and_choosers_reads(choice, choosers),
         // Who sacrifices: "that player" of the triggering event.
         EffectPrimitive::Sacrifice { sacrificed_by } => recipient_reads(sacrificed_by),
         EffectPrimitive::Mill(amount)

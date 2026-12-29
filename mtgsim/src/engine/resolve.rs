@@ -27,7 +27,7 @@ use crate::types::effects::{
     Condition,
     CopyException, CopyRoles, CostAnswer,
     DiscardChooser, Duration, Effect, EffectRecipient, ModeIndex, NamedPlayers, ObjectFilter, ObjectValue, PatternFill,
-    ChoiceTotalBound, PlayerAntecedent, Players, PlayerRef, PlayerSet, EffectPrimitive, ObjectOrPlayerFilter, TargetCount, ValueChoice, ValueIs,
+    ChoiceTotalBound, PlayerAntecedent, Players, PlayerRef, PlayerSet, EffectPrimitive, ObjectOrPlayerFilter, TargetCount, Choice, ValueIs,
 };
 use crate::oracle::characteristics::{controls, defending_player_for, get_effective_controller};
 use crate::state::replacement_effects::{RegisteredReplacementEffect, ReplacementEffectId};
@@ -352,7 +352,7 @@ impl GameState {
             dependencies.iter().any(|dependency| self.answers_for(dependency.kind, dependency.scope, ctx).is_none())
         };
         match effect {
-            Effect::Instruction(EffectPrimitive::Choose { value, .. }, _) => never_made(amounts_a_choice_reads(value)),
+            Effect::Instruction(EffectPrimitive::Choose { choice, .. }, _) => never_made(amounts_a_choice_reads(choice)),
             Effect::Instruction(primitive, recipient) => never_made(atom_reads(primitive, recipient)),
             Effect::Conditional(condition, _) => never_made(condition_reads(condition)),
             // "You may draw that many cards": a "may" on one instruction
@@ -754,7 +754,7 @@ impl GameState {
     /// the choice in an error.
     fn pick_objects(
         &mut self,
-        asked_as: &ValueChoice,
+        asked_as: &Choice,
         filter: &ObjectOrPlayerFilter,
         count: &TargetCount,
         total: Option<&ChoiceTotalBound>,
@@ -911,7 +911,7 @@ impl GameState {
     /// **A secret step** asks each question with its `is_secret_choice` set.
     fn choose_and_keep(
         &mut self,
-        value: &ValueChoice,
+        value: &Choice,
         choosers: &Choosers,
         excludes_previous_choices: bool,
         is_secret_choice: bool,
@@ -1019,7 +1019,7 @@ impl GameState {
     /// limit, or a choice it reads was never made.
     fn choose_value(
         &mut self,
-        value: &ValueChoice,
+        value: &Choice,
         excludes_previous_choices: bool,
         answering: AnsweringHow,
         ctx: &ResolutionContext,
@@ -1033,19 +1033,19 @@ impl GameState {
         // "At random" is printed for a player, for objects and for a pile. No
         // card draws any other value at random, so each other errs.
         let asked_of = move |what: &str| asked.ok_or_else(|| format!("{source:?} chooses {what} at random, which no card prints"));
-        if excludes_previous_choices && matches!(value, ValueChoice::PileSeparation { .. } | ValueChoice::Pile { .. }) {
+        if excludes_previous_choices && matches!(value, Choice::PileSeparation { .. } | Choice::Pile { .. }) {
             return Err(format!("{source:?} separates or chooses a pile other than those chosen, which no card prints"));
         }
         let excluded = if excludes_previous_choices { self.previously_chosen_values(value.kind(), ctx) } else { Vec::new() };
         let offered = |candidate: ChosenValue| !excluded.contains(&candidate);
         Ok(match value {
-            ValueChoice::Color => {
+            Choice::Color => {
                 let candidates: Vec<Color> = Color::ALL.into_iter().filter(|color| offered(ChosenValue::Color(*color))).collect();
                 let (chooser, is_secret_choice, choosing_for_player) = asked_of("a color")?;
                 (!candidates.is_empty())
                     .then(|| ChosenValue::Color(crate::decision::ask::ask_choose_color(dp, self, chooser, source, is_secret_choice, choosing_for_player, &candidates)))
             }
-            ValueChoice::CreatureType => {
+            Choice::CreatureType => {
                 let candidates: Vec<CreatureType> =
                     CreatureType::ALL.into_iter().filter(|creature_type| offered(ChosenValue::CreatureType(*creature_type))).collect();
                 let (chooser, is_secret_choice, choosing_for_player) = asked_of("a creature type")?;
@@ -1053,14 +1053,14 @@ impl GameState {
                     ChosenValue::CreatureType(crate::decision::ask::ask_choose_creature_type(dp, self, chooser, source, is_secret_choice, choosing_for_player, &candidates))
                 })
             }
-            ValueChoice::CardType(printed) => {
+            Choice::CardType(printed) => {
                 let printed: &[CardType] = printed.as_deref().unwrap_or(&CardType::ALL);
                 let candidates: Vec<CardType> = printed.iter().copied().filter(|card_type| offered(ChosenValue::CardType(*card_type))).collect();
                 let (chooser, is_secret_choice, choosing_for_player) = asked_of("a card type")?;
                 (!candidates.is_empty())
                     .then(|| ChosenValue::CardType(crate::decision::ask::ask_choose_card_type(dp, self, chooser, source, is_secret_choice, choosing_for_player, &candidates)))
             }
-            ValueChoice::Number { least, most } => {
+            Choice::Number { least, most } => {
                 let offered_numbers = match most {
                     Some(most) if least > most => {
                         return Err(format!("{source:?} chooses a number between {least} and {most}, which is none"))
@@ -1073,13 +1073,13 @@ impl GameState {
             }
             // "Silence or snitch": one of the card's words. No card draws a
             // word at random.
-            ValueChoice::Word(words) => {
+            Choice::Word(words) => {
                 let candidates: Vec<&'static str> = words.iter().copied().filter(|word| offered(ChosenValue::Word(word))).collect();
                 let (chooser, is_secret_choice, choosing_for_player) = asked_of("a word")?;
                 (!candidates.is_empty())
                     .then(|| ChosenValue::Word(crate::decision::ask::ask_choose_word(dp, self, chooser, source, is_secret_choice, choosing_for_player, &candidates)))
             }
-            ValueChoice::Player { among } => {
+            Choice::Player { among } => {
                 let candidates: Vec<PlayerId> = self
                     .players_in_game()
                     .filter(|player| among.contains(ctx.controller, *player) && offered(ChosenValue::Player(*player)))
@@ -1093,7 +1093,7 @@ impl GameState {
                 }
                 .map(ChosenValue::Player)
             }
-            ValueChoice::Objects { among, count, total } => {
+            Choice::Objects { among, count, total } => {
                 let chooser = asked.map(|(chooser, _, _)| chooser);
                 let Some(filter) = self.selection_as_read_now_choosing_for(among, ctx, choosing_for_player)? else { return Ok(None) };
                 let filter = other_than_chosen_before(filter, &excluded, source)?;
@@ -1109,7 +1109,7 @@ impl GameState {
                     false => ChosenValue::Divided(chosen.zip(shares).collect()),
                 })
             }
-            ValueChoice::PileSeparation { among, how_many_piles } => {
+            Choice::PileSeparation { among, how_many_piles } => {
                 if *how_many_piles < 2 {
                     return Err(format!("{source:?} separates into {how_many_piles} piles, and a separation makes two or more (CR 700.3)"));
                 }
@@ -1119,7 +1119,7 @@ impl GameState {
                 let piles = crate::decision::ask::ask_separate_into_piles(dp, self, separator, source, is_secret_choice, choosing_for_player, &to_separate, *how_many_piles);
                 Some(ChosenValue::PileSeparation(piles))
             }
-            ValueChoice::Pile { how_many } => {
+            Choice::Pile { how_many } => {
                 if *how_many == 0 {
                     return Err(format!("{source:?} chooses no piles"));
                 }
@@ -1193,7 +1193,7 @@ impl GameState {
     /// resolves, as an unbuilt shape does.
     fn cast_vote(
         &mut self,
-        value: &ValueChoice,
+        value: &Choice,
         excludes_previous_choices: bool,
         voter: PlayerId,
         is_secret_choice: bool,
@@ -1203,7 +1203,7 @@ impl GameState {
     ) -> Result<Option<ChosenValue>, String> {
         let excluded = if excludes_previous_choices { self.previously_chosen_values(value.kind(), ctx) } else { Vec::new() };
         match value {
-            ValueChoice::Word(words) => {
+            Choice::Word(words) => {
                 let candidates: Vec<&'static str> = words.iter().copied().filter(|word| !excluded.contains(&ChosenValue::Word(word))).collect();
                 if candidates.is_empty() {
                     return Ok(None);
@@ -1211,7 +1211,7 @@ impl GameState {
                 let voted_for = crate::decision::ask::ask_vote(dp, self, voter, ctx.source, is_secret_choice, choosing_for_player, &candidates, DecisionOption::Word);
                 Ok(Some(ChosenValue::Word(voted_for)))
             }
-            ValueChoice::Objects { among, count: TargetCount::Exactly(1), total: None } => {
+            Choice::Objects { among, count: TargetCount::Exactly(1), total: None } => {
                 let Some(filter) = self.selection_as_read_now_choosing_for(among, ctx, Some(choosing_for_player))? else { return Ok(None) };
                 let filter = other_than_chosen_before(filter, &excluded, ctx.source)?;
                 let candidates = self.objects_to_choose_among(&filter, ctx);
@@ -2058,8 +2058,8 @@ impl GameState {
             // the steps after it. Nothing chosen (no one to choose, no player
             // to name) keeps nothing, and a step that reads it does not
             // happen.
-            EffectPrimitive::Choose { value, choosers, excludes_previous_choices, is_secret_choice } => {
-                self.choose_and_keep(value, choosers, *excludes_previous_choices, *is_secret_choice, ctx, dp, walk)
+            EffectPrimitive::Choose { choice, choosers, excludes_previous_choices, is_secret_choice } => {
+                self.choose_and_keep(choice, choosers, *excludes_previous_choices, *is_secret_choice, ctx, dp, walk)
             }
             // "Then those numbers are revealed": one record, which every
             // player sees. A kind nothing chose was passed over before this
@@ -3323,13 +3323,13 @@ impl GameState {
     fn choose_as_it_applies(
         &mut self,
         primitive: &EffectPrimitive,
-        choice: &ValueChoice,
+        choice: &Choice,
         choosers: &Choosers,
         walk: &mut ResolutionWalk,
         ctx: &ResolutionContext,
         dp: &dyn DecisionProvider,
     ) -> Result<Vec<ObjectOrPlayerId>, String> {
-        let ValueChoice::Objects { among, count, total } = choice else {
+        let Choice::Objects { among, count, total } = choice else {
             return Err(format!("{:?} on {:?} is not objects, and an instruction acts on objects a player chooses", choice.kind(), ctx.source));
         };
         if matches!(count, TargetCount::Divided(_)) {

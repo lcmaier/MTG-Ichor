@@ -32,7 +32,7 @@
 //! - [`Condition`] is an "if" or an "as long as", and [`Duration`] is how
 //!   long a continuous effect lasts (CR 611.2).
 //! - A choose step, [`EffectPrimitive::Choose`], is a choice made as the
-//!   effect applies (CR 608.2d). [`ValueChoice`] is what is asked,
+//!   effect applies (CR 608.2d). [`Choice`] is what is asked,
 //!   [`Choosers`] who answers, [`ChosenValue`] an answer, and
 //!   [`ChoiceKind`] what a later instruction finds the answer by.
 //! - [`ModeList`] and [`Mode`] are "choose one —" (CR 700.2).
@@ -275,7 +275,7 @@ pub enum ChoiceKind {
 
 /// What a choose step asks for ([`EffectPrimitive::Choose`]).
 #[derive(Debug, Clone, PartialEq)]
-pub enum ValueChoice {
+pub enum Choice {
     /// "Choose a color": one of the five (CR 105.4).
     Color,
     /// "Choose a creature type": one of the rule's list (CR 205.3m).
@@ -328,19 +328,19 @@ pub struct ChoiceTotalBound {
     pub is: ValueIs,
 }
 
-impl ValueChoice {
+impl Choice {
     /// The kind of thing this question chooses.
     pub fn kind(&self) -> ChoiceKind {
         match self {
-            ValueChoice::Color => ChoiceKind::Color,
-            ValueChoice::CreatureType => ChoiceKind::CreatureType,
-            ValueChoice::CardType(_) => ChoiceKind::CardType,
-            ValueChoice::Number { .. } => ChoiceKind::Number,
-            ValueChoice::Player { .. } => ChoiceKind::Player,
-            ValueChoice::Objects { .. } => ChoiceKind::Objects,
-            ValueChoice::Word(_) => ChoiceKind::Word,
-            ValueChoice::PileSeparation { .. } => ChoiceKind::PileSeparation,
-            ValueChoice::Pile { .. } => ChoiceKind::Pile,
+            Choice::Color => ChoiceKind::Color,
+            Choice::CreatureType => ChoiceKind::CreatureType,
+            Choice::CardType(_) => ChoiceKind::CardType,
+            Choice::Number { .. } => ChoiceKind::Number,
+            Choice::Player { .. } => ChoiceKind::Player,
+            Choice::Objects { .. } => ChoiceKind::Objects,
+            Choice::Word(_) => ChoiceKind::Word,
+            Choice::PileSeparation { .. } => ChoiceKind::PileSeparation,
+            Choice::Pile { .. } => ChoiceKind::Pile,
         }
     }
 }
@@ -426,7 +426,7 @@ pub struct ChoiceAnswer {
     pub value: ChosenValue,
 }
 
-/// What a choose step chose: the answer to a [`ValueChoice`], arm for arm.
+/// What a choose step chose: the answer to a [`Choice`], arm for arm.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ChosenValue {
     Color(Color),
@@ -1639,13 +1639,13 @@ pub enum EffectRecipient {
     Target(ObjectOrPlayerFilter, TargetCount),
     /// Objects chosen as the instruction applies (CR 608.2d), none of them a
     /// target (CR 115.10a), and acted on in one batch: an edict's "a creature
-    /// of their choice". `choice` is a [`ValueChoice::Objects`], asked as a
+    /// of their choice". `choice` is a [`Choice::Objects`], asked as a
     /// choose step asks it, and `choosers` is one player, or each of a group
     /// for themselves, in turn order (CR 101.4). Unlike a choose step's, a
     /// candidate is one the verb may act on (CR 101.2), since here the
     /// choice is the verb's own, and nothing is kept for a later instruction
     /// to read. Boxed, since `Choosers` holds a recipient.
-    Choose { choice: Box<ValueChoice>, choosers: Box<Choosers> },
+    Choose { choice: Box<Choice>, choosers: Box<Choosers> },
     /// CR 115.3 — an instance of "target" that an **earlier instruction of this same
     /// effect** already announced.
     ///
@@ -1790,7 +1790,7 @@ pub enum EffectRecipient {
 /// What kind of object(s) can be selected.
 ///
 /// Shared by `EffectRecipient::Target` and a choice of objects
-/// ([`ValueChoice::Objects`]).
+/// ([`Choice::Objects`]).
 #[derive(Debug, Clone, PartialEq)]
 pub enum ObjectOrPlayerFilter {
     /// Creature on the battlefield
@@ -2979,7 +2979,7 @@ pub enum EffectPrimitive {
 
     // === A choice made as the effect resolves (CR 608.2d) ===
     /// "Choose a number between 0 and 10", "choose a creature type", "choose
-    /// up to one creature": ask for `value` as this step runs, or draw it at
+    /// up to one creature": ask for `choice` as this step runs, or draw it at
     /// random, and keep the answer as its kind for the steps after it, which
     /// read it as what they act on ([`EffectRecipient::TheChosen`]), as a
     /// number ([`AmountExpr::TheChosen`]) or in a filter
@@ -2997,7 +2997,7 @@ pub enum EffectPrimitive {
     /// its question says so (its own `is_secret_choice`). A seat's view is what withholds
     /// it, and until `information-model` builds one every answer is shown. A
     /// secret choice of objects is not built: it errs as the step resolves.
-    Choose { value: ValueChoice, choosers: Choosers, excludes_previous_choices: bool, is_secret_choice: bool },
+    Choose { choice: Choice, choosers: Choosers, excludes_previous_choices: bool, is_secret_choice: bool },
     /// "Then those numbers are revealed", "then the choices are revealed":
     /// every answer kept as the kind that "chosen this way" reads, each with
     /// the player it is for, written as one record every player sees

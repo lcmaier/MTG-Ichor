@@ -36,7 +36,7 @@ use crate::types::effects::{
     AmountExpr, AnsweredBy, ChoiceKind, Choosers, ColorChange, Condition, CopyException, CopyRoles, CostAnswer, CounterKind,
     DiscardChooser, Duration, Effect, EffectRecipient, ExtraPhasesAfter, ManaOutput, ObjectFilter, ObjectSet, ObjectValue, PatternFill,
     ChoiceTotalBound, Players, PlayerRef, PlayerSet, PlayersInTurnOrder, EffectPrimitive, ReturnUnder, ObjectOrPlayerFilter, TargetCount, TokenDefinition, TypeChange,
-    ValueChoice, ValueIs,
+    Choice, ValueIs,
 };
 use crate::types::mana::{ManaCost, ManaSymbol};
 
@@ -145,7 +145,7 @@ impl EffectRecipient {
             EffectRecipient::Target(..) => the_target(),
             named => named.clone(),
         };
-        let choice = ValueChoice::Objects {
+        let choice = Choice::Objects {
             among: ObjectOrPlayerFilter::Permanent(filter.and(they_control())),
             count: TargetCount::ExactAmount(count.into()),
             total: None,
@@ -406,8 +406,8 @@ pub fn exile_until(recipient: EffectRecipient, until: impl Into<TriggerEvent>, u
 // `each_player()` or `each_opponent()` for an answer from each of them, the
 // active player first (CR 101.4); or `at_random_once()`.
 
-fn choose_step(chooser: impl Into<Choosers>, value: ValueChoice) -> Effect {
-    let step = EffectPrimitive::Choose { value, choosers: chooser.into(), excludes_previous_choices: false, is_secret_choice: false };
+fn choose_step(chooser: impl Into<Choosers>, choice: Choice) -> Effect {
+    let step = EffectPrimitive::Choose { choice, choosers: chooser.into(), excludes_previous_choices: false, is_secret_choice: false };
     Effect::Instruction(step, EffectRecipient::NoneNamed)
 }
 
@@ -428,8 +428,8 @@ impl Effect {
     /// is a card mistake, which a debug build stops at.
     pub fn excluding_previous_choices(self) -> Effect {
         match self {
-            Effect::Instruction(EffectPrimitive::Choose { value, choosers, is_secret_choice, .. }, recipient) => {
-                Effect::Instruction(EffectPrimitive::Choose { value, choosers, excludes_previous_choices: true, is_secret_choice }, recipient)
+            Effect::Instruction(EffectPrimitive::Choose { choice, choosers, is_secret_choice, .. }, recipient) => {
+                Effect::Instruction(EffectPrimitive::Choose { choice, choosers, excludes_previous_choices: true, is_secret_choice }, recipient)
             }
             other => {
                 debug_assert!(false, "only a choose step can exclude previous choices, and this is {other:?}");
@@ -445,8 +445,8 @@ impl Effect {
     /// a debug build stops at.
     pub fn secretly(self) -> Effect {
         match self {
-            Effect::Instruction(EffectPrimitive::Choose { value, choosers, excludes_previous_choices, .. }, recipient) => {
-                Effect::Instruction(EffectPrimitive::Choose { value, choosers, excludes_previous_choices, is_secret_choice: true }, recipient)
+            Effect::Instruction(EffectPrimitive::Choose { choice, choosers, excludes_previous_choices, .. }, recipient) => {
+                Effect::Instruction(EffectPrimitive::Choose { choice, choosers, excludes_previous_choices, is_secret_choice: true }, recipient)
             }
             other => {
                 debug_assert!(false, "only a choose step can be secret, and this is {other:?}");
@@ -523,54 +523,54 @@ fn in_turn_order_from_the_active_player(players: PlayerSet, answered_by: Answere
 pub trait Chooser: Into<Choosers> + Sized {
     /// "[Chooser] chooses a color" (CR 105.4).
     fn choose_a_color(self) -> Effect {
-        choose_step(self, ValueChoice::Color)
+        choose_step(self, Choice::Color)
     }
 
     /// "[Chooser] chooses a creature type" (CR 205.3m).
     fn choose_a_creature_type(self) -> Effect {
-        choose_step(self, ValueChoice::CreatureType)
+        choose_step(self, Choice::CreatureType)
     }
 
     /// "[Chooser] chooses a card type" (CR 205.2a).
     fn choose_a_card_type(self) -> Effect {
-        choose_step(self, ValueChoice::CardType(None))
+        choose_step(self, Choice::CardType(None))
     }
 
     /// "[Chooser] chooses artifact or enchantment": one of the card types
     /// the text prints.
     fn choose_a_card_type_among(self, card_types: impl IntoIterator<Item = CardType>) -> Effect {
-        choose_step(self, ValueChoice::CardType(Some(card_types.into_iter().collect())))
+        choose_step(self, Choice::CardType(Some(card_types.into_iter().collect())))
     }
 
     /// "[Chooser] chooses a number between [least] and [most]".
     fn choose_a_number(self, least: u64, most: u64) -> Effect {
-        choose_step(self, ValueChoice::Number { least, most: Some(most) })
+        choose_step(self, Choice::Number { least, most: Some(most) })
     }
 
     /// "[Chooser] chooses a number", "a number greater than 0": any number
     /// from `least` up, with no most (CR 107.1c).
     fn choose_a_number_at_least(self, least: u64) -> Effect {
-        choose_step(self, ValueChoice::Number { least, most: None })
+        choose_step(self, Choice::Number { least, most: None })
     }
 
     /// "[Chooser] chooses silence or snitch", "friend or foe": one of
     /// `words`, the card's own, each with no rules meaning. A later step
     /// names one as `the_word("silence")`, spelled as it is offered here.
     fn choose_a_word(self, words: &'static [&'static str]) -> Effect {
-        choose_step(self, ValueChoice::Word(words))
+        choose_step(self, Choice::Word(words))
     }
 
     /// "[Chooser] chooses a player", "an opponent": one of `among`, read
     /// against the controller (CR 109.5).
     fn choose_a_player(self, among: PlayerSet) -> Effect {
-        choose_step(self, ValueChoice::Player { among })
+        choose_step(self, Choice::Player { among })
     }
 
     /// "[Chooser] chooses up to one creature", "a creature you control":
     /// `count` of the permanents `among` describes, none of them a target
     /// (CR 115.10a).
     fn choose_objects(self, among: ObjectFilter, count: TargetCount) -> Effect {
-        choose_step(self, ValueChoice::Objects { among: ObjectOrPlayerFilter::Permanent(among), count, total: None })
+        choose_step(self, Choice::Objects { among: ObjectOrPlayerFilter::Permanent(among), count, total: None })
     }
 
     /// "[Chooser] chooses any number of creatures they control with total
@@ -579,7 +579,7 @@ pub trait Chooser: Into<Choosers> + Sized {
     /// takes from the total (CR 107.1b).
     fn choose_objects_with_total_power_at_most(self, among: ObjectFilter, count: TargetCount, at_most: impl Into<AmountExpr>) -> Effect {
         let total = ChoiceTotalBound { value: ObjectValue::Power, is: ValueIs::AtMost(at_most.into()) };
-        choose_step(self, ValueChoice::Objects { among: ObjectOrPlayerFilter::Permanent(among), count, total: Some(total) })
+        choose_step(self, Choice::Objects { among: ObjectOrPlayerFilter::Permanent(among), count, total: Some(total) })
     }
 
     /// "[Separator] separates all creatures target player controls into two
@@ -587,7 +587,7 @@ pub trait Chooser: Into<Choosers> + Sized {
     /// `how_many_piles` piles, any of which may be empty (CR 700.3d), and nothing
     /// moves (CR 700.3c). [`Self::choose_one_of_the_piles`] reads the piles.
     fn separate_into_piles(self, among: ObjectFilter, how_many_piles: u32) -> Effect {
-        choose_step(self, ValueChoice::PileSeparation { among: ObjectOrPlayerFilter::Permanent(among), how_many_piles })
+        choose_step(self, Choice::PileSeparation { among: ObjectOrPlayerFilter::Permanent(among), how_many_piles })
     }
 
     /// "The pile of that player's choice", "for each opponent, you choose one
@@ -595,13 +595,13 @@ pub trait Chooser: Into<Choosers> + Sized {
     /// made. Where it made a set of piles per player, the pile comes from the
     /// set of the player the answer is for.
     fn choose_one_of_the_piles(self) -> Effect {
-        choose_step(self, ValueChoice::Pile { how_many: 1 })
+        choose_step(self, Choice::Pile { how_many: 1 })
     }
 
     /// "That player chooses two of the piles": [`Self::choose_one_of_the_piles`],
     /// for `how_many` piles, asked a pile at a time.
     fn choose_several_of_the_piles(self, how_many: u32) -> Effect {
-        choose_step(self, ValueChoice::Pile { how_many })
+        choose_step(self, Choice::Pile { how_many })
     }
 }
 
@@ -612,7 +612,7 @@ impl PlayersInTurnOrder {
     /// 701.38a): each of these players in turn votes for one of `words`, the
     /// card's own, as [`Chooser::choose_a_word`] offers them.
     pub fn vote_for_a_word(self, words: &'static [&'static str]) -> Effect {
-        vote_step(self, ValueChoice::Word(words))
+        vote_step(self, Choice::Word(words))
     }
 
     /// "Starting with you, each player votes for a nonland permanent you
@@ -620,7 +620,7 @@ impl PlayersInTurnOrder {
     /// permanents `among` describes, none of them a target, with "you" the
     /// controller and not the voter.
     pub fn vote_for_an_object(self, among: ObjectFilter) -> Effect {
-        vote_step(self, ValueChoice::Objects { among: ObjectOrPlayerFilter::Permanent(among), count: TargetCount::Exactly(1), total: None })
+        vote_step(self, Choice::Objects { among: ObjectOrPlayerFilter::Permanent(among), count: TargetCount::Exactly(1), total: None })
     }
 }
 
@@ -628,8 +628,8 @@ impl PlayersInTurnOrder {
 /// `voters` answers for themselves, and each answer is a vote. Taking
 /// players in turn order, never a chooser, is what keeps one player from
 /// casting every vote.
-fn vote_step(voters: PlayersInTurnOrder, value: ValueChoice) -> Effect {
-    choose_step(PlayersInTurnOrder { is_a_vote: true, ..voters }, value)
+fn vote_step(voters: PlayersInTurnOrder, choice: Choice) -> Effect {
+    choose_step(PlayersInTurnOrder { is_a_vote: true, ..voters }, choice)
 }
 
 

@@ -32,7 +32,7 @@ use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{
     AmountExpr, Condition, CostAnswer, CounterKind, Duration, Effect,
     EffectRecipient, ObjectFilter, PlayerFact, Players, PlayerRef, PlayerSet, EffectPrimitive, ObjectOrPlayerFilter,
-    TargetCount, ValueChoice,
+    TargetCount, Choice,
 };
 use mtgsim::types::ids::{new_ability_id, ObjectId, ObjectOrPlayer, ObjectOrPlayerId, ObjectRef, PlayerId};
 use mtgsim::types::keywords::FlagKeyword;
@@ -470,7 +470,7 @@ fn an_exile_edict_chooses_through_the_same_recipient() {
     let exiles = Effect::Instruction(
         EffectPrimitive::Exile,
         EffectRecipient::Choose {
-            choice: Box::new(ValueChoice::Objects {
+            choice: Box::new(Choice::Objects {
                 among: ObjectOrPlayerFilter::Permanent(ObjectFilter::ByType(CardType::Creature).and(they_control())),
                 count: TargetCount::Exactly(1),
                 total: None,
