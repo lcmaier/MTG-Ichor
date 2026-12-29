@@ -635,13 +635,12 @@ fit for v1's AI use case at all (derived in `plans/references/ai-performance-flo
 ## Invariant gates
 
 `check_invariants.py`, in CI and on `CLAUDE.md`'s line, reads three of
-`CLAUDE.md`'s invariants and one rule about engine types:
+`CLAUDE.md`'s invariants and two rules about engine types:
 
-- **printed**: `card_data.` and one of `types`, `subtypes`, `supertypes`,
-  `colors`, `flag_keywords` or `abilities`, or the same through a local bound to
-  a whole card; allowed in `oracle/` and `cards/`.
-- **unordered**: an iteration, `drain` or `retain` over a hash-keyed field of
-  `GameState`, read off its declaration, tests included; an `ObjectTable` is not.
+- **printed**: `card_data.` and one of `types`, `subtypes`, `supertypes`, `colors`, `flag_keywords` or
+  `abilities`, or the same through a local bound to a whole card; allowed in `oracle/` and `cards/`.
+- **unordered**: an iteration, `drain` or `retain` over a hash-keyed field of `GameState`, read off its declaration, tests included; an `ObjectTable` is not.
+- **unwritten**: an arm of an enum in `types/effects.rs` that no card, fixture, token, authoring word or test names or builds; its list `UNWRITTEN` only shrinks (the owner, #350).
 - **write**: a write to a field whose change is an event, or a call to the
   store's writer of one, outside the file `PERFORMERS` names for it.
 - **compared**: a hand-written `impl` of `PartialEq`, `Eq`, `Hash`, `PartialOrd` or `Ord` under
@@ -665,6 +664,7 @@ or trailing on its line.
 | `CAST-ROLLBACK:` | write | CR 601.2a's move onto the stack and its rewind, silent both ways and announced at 601.2i |
 | `NOT REPLACEABLE:` | write | a write no replacement effect can watch for (CR 614.1): damage wearing off, removal from combat, the deathtouch flag |
 | `COMPARED BY RULE:` | compared | the rule by which two values are equal, or ordered, where their fields are not: subtypes are a set (CR 205.3) |
+| `NO CARD WRITES:` | unwritten | an arm only the engine builds, an answer and no card's text: what a choose step chose |
 
 - **`AUXILIARY-MOVE:` is not read by the gate**: it marks a batch, which is proposed.
 - **A count is not order-free if its closure walks the layers**, since a walk

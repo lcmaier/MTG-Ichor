@@ -174,6 +174,9 @@ QUESTIONS = "mtgsim/src/decision/question.rs"
 #: citation planted from here is assembled at run time, or it would fail there.
 HASH = "#"
 
+EFFECTS = "mtgsim/src/types/effects.rs"
+#: An enum of card text, where a planted arm goes.
+CARD_TEXT_OPENER = "pub enum NamedPlayers {\n"
 GAME_STATE_OPENER = "pub struct GameState {\n"
 GAME_STATE_LITERAL = "\n        GameState {\n"
 PLAYER_OPENER = "pub struct PlayerState {\n"
@@ -544,6 +547,20 @@ PLANTS = [
           add(LIB, ALWAYS_EQUAL)),
     plant(INVARIANTS, "one-sided: a named side the body never reads, tagged", "ZzBite's `eq` never reads `other`",
           add(LIB, ALWAYS_EQUAL.replace("_: &ZzBite) -> bool { true }", "other: &ZzBite) -> bool { self.0 == self.0 }"))),
+    # check_invariants.py: unwritten
+    plant(INVARIANTS, "unwritten: an arm of card text nothing names", "NamedPlayers::ZzBite",
+          after(EFFECTS, CARD_TEXT_OPENER, "    ZzBite,\n")),
+    plant(INVARIANTS, "unwritten: the engine naming the arm writes no card", "NamedPlayers::ZzBite",
+          after(EFFECTS, CARD_TEXT_OPENER, "    ZzBite,\n"),
+          add(LIB, "fn zz_bite() -> crate::types::effects::NamedPlayers { crate::types::effects::NamedPlayers::ZzBite }\n")),
+    plant(INVARIANTS, "unwritten: a constructor no card calls writes no card", "NamedPlayers::ZzBite",
+          after(EFFECTS, CARD_TEXT_OPENER, "    ZzBite,\n"),
+          add(EFFECTS, "impl NamedPlayers {\n    pub fn zz_bite() -> Self { Self::ZzBite }\n}\n")),
+    plant(INVARIANTS, "unwritten: another check's word is no tag for it", "NamedPlayers::ZzBite",
+          after(EFFECTS, CARD_TEXT_OPENER, "    // AS PRINTED: planted.\n    ZzBite,\n")),
+    plant(INVARIANTS, "unwritten: a listed arm that is no longer unwritten", "UNWRITTEN lists ZzBite::Gone",
+          swap("plans/check_invariants.py", "UNWRITTEN = {", 'UNWRITTEN = {"ZzBite::Gone", ')),
+    plant(INVARIANTS, "the card-text file no longer parses into arms", "did not parse into enum arms", delete(EFFECTS)),
     # check_invariants.py: its other two failures
     plant(INVARIANTS, "a known violation that matches nothing", "take the entry off",
           swap("plans/check_invariants.py", "KNOWN = {", 'KNOWN = {("printed", "zz_bite.rs", "card_data.types"): (1, "planted"), ')),
