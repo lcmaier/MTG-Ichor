@@ -4058,7 +4058,7 @@ it. Then each change of shape is a commit of its own:
    page did not have, found on the first run: an arm built by a `pub fn`
    of the declaring file that a writer calls by name is written
    (`NamedPlayers::ReplacedEventsPlayer`, through
-   `Players::you_and_that_player()`). The tag is `// NO CARD WRITES:`, a
+   `Players::you_and_that_player()`). The tag was built as `// NO CARD WRITES:`, a
    name the owner has not seen, on `ChosenValue` whole: six of its arms
    are answers only the resolver builds. `UNWRITTEN` holds the eleven arms
    of the first day: `AmountExpr::TargetPower` and `TargetToughness`,
@@ -4072,7 +4072,16 @@ it. Then each change of shape is a commit of its own:
    behind; a listed arm leaves the list when a card or a test writes it.
    **The tag's word is not settled**: the owner on `NO CARD WRITES`,
    "doesn't tell a reader that it's a tag to skip a check, just seems like
-   an aggressive comment". Candidates are read blind and asked in chat.
+   an aggressive comment". **Settled the same day: `// ALLOW(unwritten):`**
+   (the owner: "tag word let's do c"). Three candidates were read blind on
+   `ChosenValue`'s line, one a run. `ENGINE-BUILT:` and `NOT CARD TEXT:`
+   each read as a marker with the right meaning, and neither as an
+   exemption from a check. `ALLOW(unwritten):` was the one its reader
+   called an exemption unprompted, by its likeness to `#[allow(..)]`; its
+   caveat is that "unwritten" first read as "not written yet". All three
+   readers tripped on the reason after the colon, which was rewritten.
+   **Still to ask, as a rule of its own:** the other seven tags (60 lines
+   in 32 files) state a fact and do not say they skip a check either.
    Six plants in
    `check_gates_bite.py`. The practices page's section took a bullet and
    a tag row inside its line budget, by rewrapping two bullets.
