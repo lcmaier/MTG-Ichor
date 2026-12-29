@@ -4168,7 +4168,19 @@ Two things the sweep found that are more than a name:
   second (a card chosen from a hand) stands. The entry says so now; its
   size and what it blocks were not re-counted.
 
-Then the owner's closing read (the seed is `jesse69`), the gates, the
+**The closing sample is drawn, 2026-12-28, at `39854af8`.** The owner's
+seed is `jesse69`:
+
+    python plans/name_sweep_sample.py "types/effects.rs" --seed jesse69 --html > plans/handoffs/name-sweep-sample-effects.html
+
+60 of the unit's 537 names: 14 fields, 32 variants, 8 functions, 6 types
+and constants, every one at a use (four of them in a test). The drawn
+names are `plans/handoffs/name-sweep-read-effects.txt`. With none marked,
+as likely as not 5 or fewer poor names are left and 24 or fewer at 19 in
+20; a 5% bar asks for none marked in 56. **From the draw on, no drawn
+name changes and only the script may.** The owner has not read it yet.
+
+Then the owner's read of that page, the gates, the
 close-out, the lessons and `/pr-handover`. The file's split is the unit's
 last PR. The design note for one way to point at a player or an object
 (group 4, change 4) follows the unit.
