@@ -3960,7 +3960,24 @@ it. Then each change of shape is a commit of its own:
    two candidates: (a) both fields hold the `Target` and the engine reads
    them as one instance; (b) `sacrificed_by` holds it, and the recipient's
    `choosers` say each sacrificer chooses for themselves. The fold waits
-   for the answer. The word page no longer builds from the tree, its rows
+   for the answer.
+   **The owner on (b), the same day:** `EachPlayerForThemselves` for one
+   target player "is very confusing though, implies more than one player
+   is doing it, needs a better name, a different arm, or a different
+   approach". Four shapes were read blind on the edict's line and on "each
+   player sacrifices a creature". Three keep (b)'s structure under another
+   arm name (`ThePlayerItIsFor`, `Themselves`, `WhoeverSacrifices`), and
+   each read at medium with one doubt: the choosers take their meaning
+   from `sacrificed_by`, a field on another part of the line. The fourth
+   flips it, the recipient naming who chooses as a choose step does
+   (`choosers: target_player().into()`) and the verb saying the chooser
+   sacrifices (`sacrificed_by: SacrificedBy::ItsChooser`), and read at
+   high on every line. Its other arm, for a card that says who sacrifices,
+   read as `Named(..)` (taken first as "a creature named X"), `Players(..)`
+   (medium, "slightly odd but not wrong" around one player) and
+   `EachOf(..)` (worse: "each" read as ranging over the objects). Put to
+   the owner in chat as candidates c, d and e of the same change, with e
+   and `Players` recommended; not answered. The word page no longer builds from the tree, its rows
    naming words the renames took away, so it is the record it was on
    2026-12-28 and a new change is asked in chat and added to its file once
    answered.
