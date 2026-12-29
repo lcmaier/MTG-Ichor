@@ -4065,7 +4065,15 @@ it. Then each change of shape is a commit of its own:
    `Duration::WhileEnchanted` and `WhileEquipped`, the verbs `Fight`,
    `Surveil`, `PutOnTopOfLibrary` and `PutOnBottomOfLibrary`,
    `ExtraPhasesAfter::ThisPhase`, `ObjectFilter::OneOf` and `ThisCombat`.
-   Each is owed a test or goes, and which is not read. Six plants in
+   **They stay** (the owner, 2026-12-28, when the session wrote that each
+   "gets a test or is removed": "if they're valid arms there's no reason
+   to remove them, this is a different situation than the code that became
+   dead due to a refactor"). The check is for the arm a refactor leaves
+   behind; a listed arm leaves the list when a card or a test writes it.
+   **The tag's word is not settled**: the owner on `NO CARD WRITES`,
+   "doesn't tell a reader that it's a tag to skip a check, just seems like
+   an aggressive comment". Candidates are read blind and asked in chat.
+   Six plants in
    `check_gates_bite.py`. The practices page's section took a bullet and
    a tag row inside its line budget, by rewrapping two bullets.
 7. This unit's ids say `_id` (group 12, change 2).

@@ -48,11 +48,12 @@ test names as `Enum::Arm`, or builds by calling a `pub fn` of that file that
 names it (`Players::you_and_that_player()`). Nothing can write it, so nothing has shown the
 engine doing what it says, and the engine still carries an arm for it in every
 match. A lint cannot see it: the enum is public, and the engine names the arm
-in its own matches. An arm only the engine builds, an answer and no card's
-text, carries the tag. The arms found the day the check began are in
-`UNWRITTEN`, which only shrinks: an arm leaves it when a card or a test
-writes it, or when the arm goes, and an entry that is no longer unwritten
-fails.
+in its own matches. What it is for is the arm a refactor left behind, which
+goes. An arm only the engine builds, an answer and no card's text, carries
+the tag. The arms found the day the check began are in `UNWRITTEN`. They are
+valid arms and they stay: each says something a card prints and nothing
+writes it yet. The list only shrinks, an arm leaving it when a card or a
+test writes it, and an entry that is no longer unwritten fails.
 
 **Tags.** A site the rule does not mean carries a tag, in the comment block
 directly above its statement or trailing on its own line. Above, the tag
@@ -227,7 +228,8 @@ ARM_NAMED = re.compile(r"\b([A-Z][A-Za-z0-9_]*)\s*::\s*([A-Z][A-Za-z0-9_]*)\b")
 #: The name of a function or method a writer calls.
 CALLED_BY_NAME = re.compile(r"(?:::|\.)\s*([a-z_][a-z0-9_]*)\s*\(")
 
-#: The arms nothing wrote on 2026-12-28, when the check began. It only
+#: The arms nothing wrote on 2026-12-28, when the check began: valid arms,
+#: which stay, each leaving the list when a card or a test writes it. It only
 #: shrinks: a new arm is written by a card or a test the day it is added.
 UNWRITTEN = {
     "AmountExpr::TargetPower",
@@ -564,8 +566,8 @@ def main() -> int:
         "values equal that do not look it, tag the `impl` `// COMPARED BY RULE:` with that rule.",
         "one-sided": "A comparison that leaves a side unread answers the same for any two values. Derive it, or read\n"
         "both sides. If a test cannot fill a field, the test writes the real value or the engine builds it.",
-        "unwritten": "No card, fixture, token, authoring word or test names the arm, so nothing can write it. Write the\n"
-        "authoring word and a test that plays it, or take the arm out. If only the engine builds it, as an answer and\n"
+        "unwritten": "No card, fixture, token, authoring word or test names the arm, so nothing can write it. If a refactor\n"
+        "left it behind, take it out; if it is a new arm, write its authoring word and a test that plays it. If only the engine builds it, as an answer and\n"
         "no card's text, tag the arm `// NO CARD WRITES:` with what builds it. UNWRITTEN takes no new entry.",
     }
     for check, lines in failures.items():
