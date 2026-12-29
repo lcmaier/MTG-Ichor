@@ -3935,6 +3935,35 @@ it. Then each change of shape is a commit of its own:
    `sacrificed_by`. Before it is called pure, the places the two paths
    differ are listed, and one that changes what a card does goes back to
    the owner.
+   **Read 2026-12-28, not built.** The two paths were read side by side
+   (`choose_as_it_applies` and `pick_objects`, both in `engine/resolve.rs`).
+   No difference changes one of the thirteen cards and fixtures that
+   sacrifice, given four things the build keeps: the recipient's arm drops
+   a candidate the verb's "can't" forbids, as the edict does and
+   `pick_objects` does not; it keeps nothing; a target instance that holds
+   several players has each of them choose, where a choose step's one
+   named chooser refuses several; and "sacrifices all" keeps its batch in
+   APNAP order and then id order, which is the order the edict's loop
+   gives and a filter's walk would not. `pick_objects` leaves out only the
+   resolving stack object, never a permanent, so it offers what the edict
+   offers. The ten edicts: `sacrifice(count, filter)` at `tmp.rs:55`,
+   `zen.rs:148`, `c17.rs:153`, `vow.rs:35` and `mkm.rs:67`, and
+   `sacrifice_all(filter)` at `sok.rs:43`, `bng.rs:48`, `rix.rs:105`,
+   `ncc.rs:46` and `fixtures/choices.rs:796`; the three plain ones are
+   `usg.rs:141`, `uds.rs:97` and `5dn.rs:182`.
+   **One question the page's sketch got wrong, asked in chat the same day
+   as group 7, change 8, and not answered:** the sketch wrote
+   `target_player()` twice in one instruction, as `sacrificed_by` and as
+   `choosers`, and a `Target` written twice announces two targets
+   (`Effect::for_each_target_instance`). A card word cannot write the
+   second as `that_target(ix)`: it does not know the instance's index. The
+   two candidates: (a) both fields hold the `Target` and the engine reads
+   them as one instance; (b) `sacrificed_by` holds it, and the recipient's
+   `choosers` say each sacrificer chooses for themselves. The fold waits
+   for the answer. The word page no longer builds from the tree, its rows
+   naming words the renames took away, so it is the record it was on
+   2026-12-28 and a new change is asked in chat and added to its file once
+   answered.
 5. `Effect::Remember` goes and `create_delayed_trigger(..).referring_to(..)`
    says what the trigger refers to (group 2, changes 4 and 7). The
    recipient `the_card_exiled_this_way()` goes back to the owner once, with
