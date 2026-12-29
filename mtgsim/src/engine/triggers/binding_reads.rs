@@ -351,7 +351,7 @@ fn player_ref_reads(p: &PlayerRef) -> TriggerBindingReads {
         | PlayerRef::Named(PlayerAntecedent::ChoosingFor) => TriggerBindingReads::NONE,
         PlayerRef::Owner => TriggerBindingReads::SOURCE,
         PlayerRef::DefendingPlayer(creature) => creature_reads(*creature),
-        PlayerRef::NamedBy(recipient) => recipient_reads(recipient),
+        PlayerRef::NamedBy(recipient) | PlayerRef::ControllerOf(recipient) => recipient_reads(recipient),
     }
 }
 

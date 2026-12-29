@@ -451,6 +451,6 @@ pub(crate) fn player_ref_names(
         // A resolving instruction's payer, never a predicate's; and a player
         // the text points back at, which a resolution writes in before it
         // asks, so one that reaches the table was never read.
-        PlayerRef::NamedBy(_) | PlayerRef::AnyPlayer | PlayerRef::Named(_) => return None,
+        PlayerRef::NamedBy(_) | PlayerRef::ControllerOf(_) | PlayerRef::AnyPlayer | PlayerRef::Named(_) => return None,
     })
 }

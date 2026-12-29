@@ -1461,6 +1461,13 @@ impl GameState {
             // "Creatures target player controls": that player, as it applies.
             ObjectFilter::ByController(PlayerRef::NamedBy(named)) => ObjectFilter::ByController(PlayerRef::Player(self.player_named_by(named, ctx)?)),
             ObjectFilter::ByOwner(PlayerRef::NamedBy(named)) => ObjectFilter::ByOwner(PlayerRef::Player(self.player_named_by(named, ctx)?)),
+            // "Creatures its controller controls": that object's controller.
+            ObjectFilter::ByController(PlayerRef::ControllerOf(it)) => {
+                ObjectFilter::ByController(PlayerRef::Player(self.controller_of_the_object_named_by(it, ctx)?))
+            }
+            ObjectFilter::ByOwner(PlayerRef::ControllerOf(it)) => {
+                ObjectFilter::ByOwner(PlayerRef::Player(self.controller_of_the_object_named_by(it, ctx)?))
+            }
             ObjectFilter::WithValue { value, is } => {
                 if let AmountExpr::TheChosen(kind) = is.amount()
                     && self.answers_for(*kind, AnswerScope::LatestChoice, ctx).is_none()
@@ -3882,8 +3889,9 @@ impl GameState {
     /// with several, an instruction asks
     /// ([`Self::player_the_instruction_names`]), and a read, which cannot
     /// ask, is loud. `NamedBy` is the player a recipient names: a trigger's
-    /// "that player" (Bold Plagiarist's "*they* put", ward's payer), or an
-    /// instance's object's controller (Mana Leak's "its controller").
+    /// "that player" (Bold Plagiarist's "*they* put", ward's payer).
+    /// `ControllerOf` is the controller of the object one names (Mana Leak's
+    /// "its controller").
     fn resolve_player_ref(
         &self,
         by: &PlayerRef,
@@ -3935,6 +3943,7 @@ impl GameState {
                 }
             }
             PlayerRef::NamedBy(recipient) => self.player_named_by(recipient, ctx)?,
+            PlayerRef::ControllerOf(recipient) => self.controller_of_the_object_named_by(recipient, ctx)?,
             PlayerRef::AnyPlayer => {
                 return Err(format!(
                     "\"any player\" on {:?} names no one player: an `Effect::Optional`'s chooser asks each in turn (CR 101.4), and nothing else reads it",
@@ -3951,11 +3960,41 @@ impl GameState {
     }
 
     /// `PlayerRef::NamedBy`'s player: the one `recipient` names as the
-    /// instruction applies, an object naming its controller now (CR 108.4).
-    /// "Its controller" reads an announced instance, "that player" a trigger's
-    /// binding; a recipient naming no one is loud, since a payer who cannot be
-    /// found is a card written against a recipient that cannot name one.
+    /// instruction applies, "that player" a trigger's binding or "target
+    /// player" an announced instance. A recipient naming no one is loud, since
+    /// a payer who cannot be found is a card written against a recipient that
+    /// cannot name one; so is one naming an object, whose controller is
+    /// `PlayerRef::ControllerOf`'s to name.
     fn player_named_by(&self, recipient: &EffectRecipient, ctx: &ResolutionContext) -> Result<PlayerId, String> {
+        match self.first_named_by(recipient, ctx)? {
+            Some(ObjectOrPlayerId::Player(player)) => Ok(player),
+            Some(ObjectOrPlayerId::Object(id)) => Err(format!(
+                "{recipient:?} names the object {id:?} where {:?}'s instruction names a player; \"its controller\" is `PlayerRef::ControllerOf`",
+                ctx.source
+            )),
+            None => Err(format!("{recipient:?} names no one as {:?}'s instruction applies", ctx.source)),
+        }
+    }
+
+    /// `PlayerRef::ControllerOf`'s player: the controller, now, of the object
+    /// `recipient` names as the instruction applies (CR 108.4), Mana Leak's
+    /// target spell's. Loud where it names no object, a player included.
+    fn controller_of_the_object_named_by(&self, recipient: &EffectRecipient, ctx: &ResolutionContext) -> Result<PlayerId, String> {
+        match self.first_named_by(recipient, ctx)? {
+            Some(ObjectOrPlayerId::Object(id)) => crate::oracle::characteristics::get_effective_controller(self, id)
+                .ok_or_else(|| format!("{recipient:?} names {id:?}, which no player controls as {:?}'s instruction applies", ctx.source)),
+            Some(ObjectOrPlayerId::Player(player)) => Err(format!(
+                "{recipient:?} names player {player} where {:?}'s instruction names an object's controller; that player is `PlayerRef::NamedBy`",
+                ctx.source
+            )),
+            None => Err(format!("{recipient:?} names no object as {:?}'s instruction applies", ctx.source)),
+        }
+    }
+
+    /// The first object or player `recipient` names for a player word that
+    /// holds it, `PlayerRef::NamedBy` or `ControllerOf`: an announced
+    /// instance, a trigger's binding, or a player a choose step kept.
+    fn first_named_by(&self, recipient: &EffectRecipient, ctx: &ResolutionContext) -> Result<Option<ObjectOrPlayerId>, String> {
         let named = match recipient {
             EffectRecipient::SameTargetInstanceAs(ix) => ctx.targets.instance(*ix).to_vec(),
             // "That player", where a choose step kept one. A chosen object's
@@ -3975,12 +4014,7 @@ impl GameState {
                 return Err(format!("{other:?} names no player for {:?}'s instruction; an instance or a trigger's fact does", ctx.source))
             }
         };
-        let player = match named.first() {
-            Some(ObjectOrPlayerId::Player(player)) => Some(*player),
-            Some(ObjectOrPlayerId::Object(id)) => crate::oracle::characteristics::get_effective_controller(self, *id),
-            None => None,
-        };
-        player.ok_or_else(|| format!("{recipient:?} names no one as {:?}'s instruction applies", ctx.source))
+        Ok(named.first().copied())
     }
 
     /// CR 118.12 — `payer` may pay `mana` and `others` as the effect resolves;

@@ -159,6 +159,7 @@ impl GameState {
                     | PlayerRef::DefendingPlayer(_)
                     | PlayerRef::AnyDefendingPlayer
                     | PlayerRef::NamedBy(_)
+                    | PlayerRef::ControllerOf(_)
                     | PlayerRef::AnyPlayer
                     | PlayerRef::Named(_) => None,
                 };

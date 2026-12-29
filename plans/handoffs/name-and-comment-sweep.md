@@ -3897,6 +3897,20 @@ it. Then each change of shape is a commit of its own:
    and one page in `plans/traces/` still write the four arms, for the docs
    commit.
 2. `PlayerRef::ControllerOf`, split off `NamedBy` (group 4, change 1).
+   **Done 2026-12-28.** `its_controller(..)` builds `ControllerOf`, and
+   `controlled_by(..)` and the conversion behind `.unless(that_player(), ..)`
+   still build `NamedBy`. Every card site was read: `ControllerOf` is Mana
+   Leak, Clash of Wills and one test fixture, each over a target spell;
+   `NamedBy` is Do or Die and two fixtures over a target player, Rhystic
+   Study and one test over "that player", and a fixture and a test over the
+   chosen player. So no card resolves differently. What changed is the two
+   crossings, each loud now where it was quiet: a recipient that names an
+   object under `NamedBy` (it meant the object's controller) and one that
+   names a player under `ControllerOf` (it meant that player). Two tests
+   state them, and `fails_before_fix.py` showed both failing on the tree
+   before. A filter takes `ControllerOf` as it takes `NamedBy`, written in
+   by the resolution, though no card writes "creatures its controller
+   controls" through it yet.
 3. `TurnOrderStart` goes and `starting_with` holds a `PlayerRef`, with
    `PlayerRef::ActivePlayer` (group 4, change 2).
 4. The fold of the two ways a player chooses objects (group 7, changes 1,

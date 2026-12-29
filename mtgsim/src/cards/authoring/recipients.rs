@@ -416,7 +416,7 @@ pub fn the_chosen_number() -> AmountExpr {
 /// A payer only until a
 /// recipient can name an object's controller, and then a verb's subject too.
 pub fn its_controller(it: EffectRecipient) -> PlayerRef {
-    PlayerRef::NamedBy(Box::new(it))
+    PlayerRef::ControllerOf(Box::new(it))
 }
 
 /// "That player" on a triggered ability: the player of its triggering

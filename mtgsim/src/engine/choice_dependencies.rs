@@ -249,7 +249,7 @@ pub(crate) fn amount_reads(amount: &AmountExpr) -> ChoiceDependencies {
 
 pub fn player_ref_reads(player: &PlayerRef) -> ChoiceDependencies {
     match player {
-        PlayerRef::NamedBy(recipient) => recipient_reads(recipient).made_to_need_exactly_one_answer(),
+        PlayerRef::NamedBy(recipient) | PlayerRef::ControllerOf(recipient) => recipient_reads(recipient).made_to_need_exactly_one_answer(),
         PlayerRef::You
         | PlayerRef::Opponent
         | PlayerRef::Owner

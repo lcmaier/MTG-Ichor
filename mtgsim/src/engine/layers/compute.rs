@@ -790,6 +790,7 @@ fn resolve_set_controller(
         PlayerRef::DefendingPlayer(ObjectAntecedent::TriggerEventObject(_) | ObjectAntecedent::PaidWith(_))
         | PlayerRef::AnyDefendingPlayer
         | PlayerRef::NamedBy(_)
+        | PlayerRef::ControllerOf(_)
         | PlayerRef::AnyPlayer
         | PlayerRef::Named(_) => None,
         PlayerRef::Opponent => {

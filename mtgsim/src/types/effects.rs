@@ -553,14 +553,19 @@ pub enum PlayerRef {
     /// 506.2, 802.2), for one target's filter or an activation's restriction,
     /// where what the controller picks is the choice. Nobody outside combat.
     AnyDefendingPlayer,
-    /// The player a resolving instruction's recipient names, an object naming
-    /// its controller now (CR 108.4, a spell's included): Mana Leak's "its
-    /// controller" is the target spell's (`SameTargetInstanceAs`), ward's "that
-    /// player" a trigger's player (`TriggerEventPlayer`, CR 702.21a). Read as the
+    /// The player a resolving instruction's recipient names: ward's "that
+    /// player" is a trigger's player (`TriggerEventPlayer`, CR 702.21a), Do or
+    /// Die's "creatures target player controls" its target's. Read as the
     /// instruction applies, and only by a resolution, which writes the player
-    /// into a filter before it reads one: Do or Die's "creatures target player
-    /// controls".
+    /// into a filter before it reads one. A recipient that names an object is
+    /// an error here: its controller is `ControllerOf`.
     NamedBy(Box<EffectRecipient>),
+    /// "Its controller" (CR 108.4, a spell's included): the player who
+    /// controls the object a resolving instruction's recipient names, now, as
+    /// the instruction applies. Mana Leak's is the target spell's
+    /// (`SameTargetInstanceAs`). Read only by a resolution, as `NamedBy` is; a
+    /// recipient that names a player is an error.
+    ControllerOf(Box<EffectRecipient>),
     /// "Any player may", "unless any player pays" (CR 118.12a): each player in
     /// the game, asked in APNAP order (CR 101.4) until one does. Read only as
     /// the chooser of an `Effect::Optional` whose effect is a payment; every
@@ -762,7 +767,7 @@ impl ObjectFilter {
         match self {
             ObjectFilter::TheChosen(_) | ObjectFilter::ChosenThisWay(_) | ObjectFilter::AnsweredObject(_) => true,
             ObjectFilter::WithValue { is, .. } => !matches!(is.amount(), AmountExpr::Fixed(_)),
-            ObjectFilter::ByController(who) | ObjectFilter::ByOwner(who) => matches!(who, PlayerRef::Named(_) | PlayerRef::NamedBy(_)),
+            ObjectFilter::ByController(who) | ObjectFilter::ByOwner(who) => matches!(who, PlayerRef::Named(_) | PlayerRef::NamedBy(_) | PlayerRef::ControllerOf(_)),
             ObjectFilter::And(a, b) | ObjectFilter::Or(a, b) => a.holds_a_resolutions_word() || b.holds_a_resolutions_word(),
             ObjectFilter::Not(inner) => inner.holds_a_resolutions_word(),
             ObjectFilter::All

@@ -18,7 +18,7 @@
 use std::sync::Arc;
 
 use mtgsim::cards::authoring::{
-    any_player, counter_spell, its_controller, spell_ability, target_spell, the_target,
+    any_player, counter_spell, deal_damage, its_controller, spell_ability, target_player, target_spell, the_target,
     triggered_ability, whenever, you,
 };
 use mtgsim::cards::printings::{
@@ -335,6 +335,44 @@ fn mana_leak_counters_a_tapped_out_players_spell_unasked() {
     let dp = resolve_with(&mut game, dp);
     assert!(paid_asked(&dp).is_empty(), "two mana cannot pay {{3}}");
     assert_eq!(game.objects[&bears].zone, Zone::Graveyard);
+}
+
+/// A payer written as the target itself, where the target is a spell: a
+/// spell is no player, and the card meant `its_controller(the_target())`.
+/// Invented, as the refused shape has no card.
+#[test]
+fn a_payer_named_by_an_object_is_refused() {
+    let three = vec![Cost::Mana(ManaCost::build(&[], 3))];
+    let miswritten = CardDataBuilder::new("Fixture Leak Without Its Controller")
+        .mana_cost(ManaCost::build(&[ManaType::Blue], 0))
+        .card_type(CardType::Instant)
+        .ability(spell_ability("", counter_spell(target_spell()).unless(the_target(), three)))
+        .build();
+    let mut game = game_with_stocked_libraries(2);
+    set_active_player(&mut game, 1);
+    cast(grizzly_bears()).by(1).paying_with(&[(ManaType::Green, 2)]).on(&mut game);
+    cast(miswritten).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
+    game.players[1].mana_pool.add(ManaType::Colorless, 3);
+    let refused = game.resolve_top_of_stack(&ManaWindowStop::new(ScriptedDecisionProvider::new())).unwrap_err();
+    assert!(refused.contains("ControllerOf"), "{refused}");
+}
+
+/// "Its controller" of a target player: a player has no controller.
+/// Invented, as the refused shape has no card.
+#[test]
+fn the_controller_of_a_player_is_refused() {
+    let three = vec![Cost::Mana(ManaCost::build(&[], 3))];
+    let miswritten = CardDataBuilder::new("Fixture Shock Unless A Player's Controller Pays")
+        .mana_cost(ManaCost::build(&[ManaType::Red], 0))
+        .card_type(CardType::Instant)
+        .ability(spell_ability("", deal_damage(target_player(), 2).unless(its_controller(the_target()), three)))
+        .build();
+    let mut game = game_with_stocked_libraries(2);
+    cast(miswritten).paying_with(&[(ManaType::Red, 1)]).targeting(&[DecisionOption::Player(1)]).on(&mut game);
+    game.players[1].mana_pool.add(ManaType::Colorless, 3);
+    let refused = game.resolve_top_of_stack(&ManaWindowStop::new(ScriptedDecisionProvider::new())).unwrap_err();
+    assert!(refused.contains("NamedBy"), "{refused}");
+    assert_eq!(game.players[1].life_total, 20, "nothing resolved");
 }
 
 /// Player 0 casts Clash of Wills for `x` at the one spell on the stack.
