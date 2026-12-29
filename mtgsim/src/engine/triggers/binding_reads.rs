@@ -15,7 +15,7 @@ use crate::types::costs::Cost;
 use crate::types::history::{HistoryCount, ObjectFact};
 use crate::types::effects::{
     ObjectSet, AmountExpr, AnsweredBy, ObjectAntecedent, Condition, Duration, Effect, EffectRecipient, ObjectFilter, PickCount, PlayerFact,
-    PlayerAntecedent, PlayerRef, EffectPrimitive, TargetCount, TurnOrderStart, ValueChoice, };
+    PlayerAntecedent, PlayerRef, EffectPrimitive, TargetCount, ValueChoice, };
 use crate::types::triggers::{
     BlockOccurrence, DamageRecipient, EventRole, Multiplicity, TargetedBy, TriggerDef, TriggerEvent, TriggerLimit, TriggerSubject,
 };
@@ -346,6 +346,7 @@ fn player_ref_reads(p: &PlayerRef) -> TriggerBindingReads {
         PlayerRef::You
         | PlayerRef::Opponent
         | PlayerRef::Player(_)
+        | PlayerRef::ActivePlayer
         | PlayerRef::AnyDefendingPlayer
         | PlayerRef::AnyPlayer
         | PlayerRef::Named(PlayerAntecedent::ChoosingFor) => TriggerBindingReads::NONE,
@@ -489,10 +490,10 @@ fn primitive_reads(p: &EffectPrimitive) -> TriggerBindingReads {
                 AnsweredBy::Player(chooser) => recipient_reads(chooser),
                 AnsweredBy::EachPlayerForThemselves | AnsweredBy::AtRandom => TriggerBindingReads::NONE,
             };
-            let start = match choosers.in_turn_order.as_ref().map(|in_turn_order| &in_turn_order.starting_with) {
-                Some(TurnOrderStart::Named(named)) => recipient_reads(named),
-                Some(TurnOrderStart::ActivePlayer) | None => TriggerBindingReads::NONE,
-            };
+            let start = choosers
+                .in_turn_order
+                .as_ref()
+                .map_or(TriggerBindingReads::NONE, |in_turn_order| player_ref_reads(&in_turn_order.starting_with));
             let chooser = answering | start;
             match value {
                 ValueChoice::Objects { count, total, .. } => {

@@ -778,6 +778,11 @@ fn resolve_set_controller(
     match player_ref {
         PlayerRef::You => Some(players.you()).filter(|&p| still_playing(p)),
         PlayerRef::Player(pid) => Some(*pid).filter(|&p| still_playing(p)),
+        // CR 102.1. It changes only as a turn begins, with the turn number.
+        PlayerRef::ActivePlayer => {
+            board.note_gated_read(GatedWalkInput::TurnNumber);
+            Some(game.active_player).filter(|&p| still_playing(p))
+        }
         PlayerRef::Owner => game.owner_of(object_id).filter(|&p| still_playing(p)),
         // CR 508.5: an attacking source's defending player. A static has no
         // triggering event, and "defending player" with no creature names no

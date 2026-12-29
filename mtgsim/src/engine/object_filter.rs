@@ -446,6 +446,11 @@ pub(crate) fn player_ref_names(
         PlayerRef::Opponent => player != referents.you(),
         PlayerRef::Owner => player == referents.source_owner()?,
         PlayerRef::Player(pid) => player == *pid,
+        // CR 102.1. It changes only as a turn begins, with the turn number.
+        PlayerRef::ActivePlayer => {
+            referents.note_gated_read(GatedWalkInput::TurnNumber);
+            player == game.active_player
+        }
         PlayerRef::DefendingPlayer(creature) => referents.defending_player(game, *creature) == Some(player),
         PlayerRef::AnyDefendingPlayer => game.is_defending_player(player),
         // A resolving instruction's payer, never a predicate's; and a player

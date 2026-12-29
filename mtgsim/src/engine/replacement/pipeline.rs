@@ -3442,6 +3442,7 @@ fn named_for_an_entry(
     Ok(match player_ref {
         PlayerRef::You => you,
         PlayerRef::Player(pid) => *pid,
+        PlayerRef::ActivePlayer => game.active_player,
         PlayerRef::Owner => game
             .objects
             .get(&entering)

@@ -2216,7 +2216,7 @@ mod instance_references {
         };
         use crate::types::effects::{
             AmountExpr, AnsweredBy, ChoiceKind, Choosers, ManaOutput, ObjectValue, ChoiceTotalBound, Players, PlayerRef, PlayerSet,
-            PlayersInTurnOrder, EffectPrimitive, ObjectOrPlayerFilter, TargetCount, TokenDefinition, TurnOrderStart, ValueChoice, ValueIs,
+            PlayersInTurnOrder, EffectPrimitive, ObjectOrPlayerFilter, TargetCount, TokenDefinition, ValueChoice, ValueIs,
         };
         use crate::types::mana::ManaType;
 
@@ -2260,7 +2260,7 @@ mod instance_references {
             Effect::Instruction(step, EffectRecipient::NoneNamed)
         };
         let players_in_turn_order = |players: PlayerSet| {
-            Some(PlayersInTurnOrder { players: Players::set(players), starting_with: TurnOrderStart::ActivePlayer, is_a_vote: false })
+            Some(PlayersInTurnOrder { players: Players::set(players), starting_with: PlayerRef::ActivePlayer, is_a_vote: false })
         };
         assert!(problems(each_player().choose_a_color()).is_empty(), "each player chooses");
         let no_players = Choosers { in_turn_order: None, answered_by: AnsweredBy::EachPlayerForThemselves };

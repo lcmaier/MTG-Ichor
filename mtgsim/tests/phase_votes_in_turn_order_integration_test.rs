@@ -36,7 +36,7 @@ use mtgsim::types::keywords::FlagKeyword;
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{
-    AnsweredBy, Choosers, CounterKind, Effect, Players, PlayerSet, PlayersInTurnOrder, TargetCount, TurnOrderStart,
+    AnsweredBy, Choosers, CounterKind, Effect, Players, PlayerSet, PlayerRef, PlayersInTurnOrder, TargetCount,
 };
 use mtgsim::types::mana::ManaType;
 use mtgsim::types::ids::{ObjectId, PlayerId};
@@ -102,7 +102,7 @@ fn starting_with_you_asks_you_first_on_another_players_turn() {
 fn starting_from_a_player_outside_its_group_asks_the_next_one_in_it_first() {
     let mut game = game_of_seats_at_the_turn_of(4, 2);
     let in_turn_order =
-        PlayersInTurnOrder { players: Players::set(PlayerSet::Opponents), starting_with: TurnOrderStart::Named(you()), is_a_vote: false };
+        PlayersInTurnOrder { players: Players::set(PlayerSet::Opponents), starting_with: PlayerRef::You, is_a_vote: false };
     let each_opponent_from_you = Choosers { in_turn_order: Some(in_turn_order), answered_by: AnsweredBy::EachPlayerForThemselves };
     let card = blue_instant("Colors After You", "Starting with you, each opponent chooses a color.", each_opponent_from_you.choose_a_color());
     cast(card).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);

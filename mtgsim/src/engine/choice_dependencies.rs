@@ -24,7 +24,7 @@ use crate::state::kept_choices::AnswerScope;
 use crate::types::costs::Cost;
 use crate::types::effects::{
     AmountExpr, AnsweredBy, ChoiceKind, Condition, EffectRecipient, ObjectFilter, ObjectSet, PickCount, PlayerFact, Players, PlayerRef,
-    EffectPrimitive, ObjectOrPlayerFilter, TargetCount, TurnOrderStart, ValueChoice,
+    EffectPrimitive, ObjectOrPlayerFilter, TargetCount, ValueChoice,
 };
 use crate::types::history::{HistoryCount, ObjectFact};
 
@@ -254,6 +254,7 @@ pub fn player_ref_reads(player: &PlayerRef) -> ChoiceDependencies {
         | PlayerRef::Opponent
         | PlayerRef::Owner
         | PlayerRef::Player(_)
+        | PlayerRef::ActivePlayer
         | PlayerRef::DefendingPlayer(_)
         | PlayerRef::AnyDefendingPlayer
         | PlayerRef::AnyPlayer
@@ -355,11 +356,7 @@ fn primitive_reads(primitive: &EffectPrimitive) -> ChoiceDependencies {
                 AnsweredBy::EachPlayerForThemselves | AnsweredBy::AtRandom => ChoiceDependencies::NONE,
             };
             let asked_in_turn_order = choosers.in_turn_order.as_ref().map_or(ChoiceDependencies::NONE, |in_turn_order| {
-                let start = match &in_turn_order.starting_with {
-                    TurnOrderStart::ActivePlayer => ChoiceDependencies::NONE,
-                    TurnOrderStart::Named(named) => recipient_reads(named),
-                };
-                player_group_reads(&in_turn_order.players) | start
+                player_group_reads(&in_turn_order.players) | player_ref_reads(&in_turn_order.starting_with)
             });
             among | chooser | asked_in_turn_order
         }

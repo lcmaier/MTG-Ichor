@@ -35,7 +35,7 @@ use super::recipients::chosen_by;
 use crate::types::effects::{
     AmountExpr, AnsweredBy, Choice, ChoiceKind, ChoiceScope, ChoiceSide, Choosers, Pick, ColorChange, Condition, CopyException, CopyRoles, CostAnswer, CounterKind,
     DiscardChooser, Duration, Effect, EffectRecipient, ExtraPhasesAfter, ManaOutput, ObjectFilter, ObjectSet, ObjectValue, PatternFill,
-    ChoiceTotalBound, Players, PlayerRef, PlayerSet, PlayersInTurnOrder, EffectPrimitive, ReturnUnder, ObjectOrPlayerFilter, TargetCount, TokenDefinition, TurnOrderStart, TypeChange,
+    ChoiceTotalBound, Players, PlayerRef, PlayerSet, PlayersInTurnOrder, EffectPrimitive, ReturnUnder, ObjectOrPlayerFilter, TargetCount, TokenDefinition, TypeChange,
     ValueChoice, ValueIs,
 };
 use crate::types::mana::{ManaCost, ManaSymbol};
@@ -464,14 +464,14 @@ pub fn at_random_once() -> Choosers {
 /// It is no vote until [`PlayersInTurnOrder::vote_for_a_word`] or
 /// [`PlayersInTurnOrder::vote_for_an_object`] marks it one.
 pub fn each_player_starting_with(starting: EffectRecipient) -> PlayersInTurnOrder {
-    PlayersInTurnOrder { players: Players::set(PlayerSet::Everyone), starting_with: TurnOrderStart::Named(starting), is_a_vote: false }
+    PlayersInTurnOrder { players: Players::set(PlayerSet::Everyone), starting_with: PlayerRef::from(starting), is_a_vote: false }
 }
 
 /// "Each player votes", with no player named to start: each player from the
 /// active player in turn order (CR 101.4), as a vote's voters. A choose
 /// step's chooser writes the same as [`super::each_player`].
 pub fn each_player_starting_with_the_active_player() -> PlayersInTurnOrder {
-    PlayersInTurnOrder { players: Players::set(PlayerSet::Everyone), starting_with: TurnOrderStart::ActivePlayer, is_a_vote: false }
+    PlayersInTurnOrder { players: Players::set(PlayerSet::Everyone), starting_with: PlayerRef::ActivePlayer, is_a_vote: false }
 }
 
 /// "For each player, choose friend or foe", where a choose step's chooser
@@ -503,7 +503,7 @@ pub fn at_random_for_each_player() -> Choosers {
 }
 
 fn in_turn_order_from_the_active_player(players: PlayerSet, answered_by: AnsweredBy) -> Choosers {
-    let in_turn_order = PlayersInTurnOrder { players: Players::set(players), starting_with: TurnOrderStart::ActivePlayer, is_a_vote: false };
+    let in_turn_order = PlayersInTurnOrder { players: Players::set(players), starting_with: PlayerRef::ActivePlayer, is_a_vote: false };
     Choosers { in_turn_order: Some(in_turn_order), answered_by }
 }
 

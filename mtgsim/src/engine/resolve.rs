@@ -27,7 +27,7 @@ use crate::types::effects::{
     Condition,
     CopyException, CopyRoles, CostAnswer,
     DiscardChooser, Duration, Effect, EffectRecipient, ModeIndex, NamedPlayers, ObjectFilter, ObjectValue, PatternFill, PickCount,
-    ChoiceTotalBound, PlayerAntecedent, Players, PlayerRef, PlayerSet, EffectPrimitive, ObjectOrPlayerFilter, TargetCount, TurnOrderStart, ValueChoice, ValueIs,
+    ChoiceTotalBound, PlayerAntecedent, Players, PlayerRef, PlayerSet, EffectPrimitive, ObjectOrPlayerFilter, TargetCount, ValueChoice, ValueIs,
 };
 use crate::oracle::characteristics::{controls, defending_player_for, get_effective_controller};
 use crate::state::replacement_effects::{RegisteredReplacementEffect, ReplacementEffectId};
@@ -950,7 +950,7 @@ impl GameState {
                 ctx.source
             ));
         }
-        let start = self.first_player_asked(&in_turn_order.starting_with, ctx)?;
+        let start = self.resolve_player_ref(&in_turn_order.starting_with, &[], ctx)?;
         let players = self.players_in_turn_order_from(&in_turn_order.players, start, ctx)?;
         self.keep_choice(kind, Some(Vec::new()), excludes_previous_choices, ctx)?;
         for player in players {
@@ -982,19 +982,6 @@ impl GameState {
         Ok(())
     }
 
-    /// The player asked first in turn order: the active player, or the one
-    /// player the card names ("starting with you"), read as the step runs. A
-    /// player who has left the game keeps their seat, so asking from them
-    /// starts with the next player after them.
-    fn first_player_asked(&self, starting_with: &TurnOrderStart, ctx: &ResolutionContext) -> Result<PlayerId, String> {
-        match starting_with {
-            TurnOrderStart::ActivePlayer => Ok(self.active_player),
-            TurnOrderStart::Named(named) => match self.players_named_by(named, ctx)?.as_deref() {
-                Some([one]) => Ok(*one),
-                _ => Err(format!("{named:?} names no one player for {:?} to ask first", ctx.source)),
-            },
-        }
-    }
 
     /// The players of `group`, from `start` in turn order (CR 701.38a), as
     /// [`Self::players_in`] reads them.
@@ -3901,6 +3888,7 @@ impl GameState {
         Ok(match by {
             PlayerRef::You => ctx.controller,
             PlayerRef::Player(pid) => *pid,
+            PlayerRef::ActivePlayer => self.active_player,
             PlayerRef::Owner => self.source_owner_of(ctx)?,
             PlayerRef::Opponent => {
                 match Self::opponent_among(recipients, ctx) {

@@ -364,23 +364,15 @@ pub struct Choosers {
 #[derive(Debug, Clone, PartialEq)]
 pub struct PlayersInTurnOrder {
     pub players: Players,
-    pub starting_with: TurnOrderStart,
+    /// The player asked first, the rest following in turn order (CR
+    /// 701.38a): `PlayerRef::ActivePlayer` for "each player chooses" with no
+    /// player named (CR 101.4, 608.2e), or the one player "starting with you"
+    /// names, read as the step runs. Not CR 103.1's starting player, who
+    /// takes the game's first turn.
+    pub starting_with: PlayerRef,
     /// "Each player votes" (CR 701.38): each answer is a vote, asked as
     /// one, and only a vote is "voting" to a card that reads it (701.38c).
     pub is_a_vote: bool,
-}
-
-/// The player [`PlayersInTurnOrder`] asks first, the rest following in turn
-/// order (CR 701.38a): not CR 103.1's starting player, who takes the game's
-/// first turn.
-#[derive(Debug, Clone, PartialEq)]
-pub enum TurnOrderStart {
-    /// "Each player chooses", with no player named: the active player
-    /// (CR 101.4, 608.2e).
-    ActivePlayer,
-    /// "Starting with you": the one player this recipient names, as the
-    /// step runs.
-    Named(EffectRecipient),
 }
 
 /// Who answers a choose step's question.
@@ -411,7 +403,7 @@ impl Choosers {
 impl From<EffectRecipient> for Choosers {
     fn from(chooser: EffectRecipient) -> Self {
         match chooser {
-            EffectRecipient::EachOf(players) => PlayersInTurnOrder { players, starting_with: TurnOrderStart::ActivePlayer, is_a_vote: false }.into(),
+            EffectRecipient::EachOf(players) => PlayersInTurnOrder { players, starting_with: PlayerRef::ActivePlayer, is_a_vote: false }.into(),
             one => Choosers { in_turn_order: None, answered_by: AnsweredBy::Player(one) },
         }
     }
@@ -543,6 +535,9 @@ pub enum PlayerRef {
     Owner,
     /// A specific player
     Player(PlayerId),
+    /// The active player, whose turn it is (CR 102.1): who "each player
+    /// chooses" asks first where the text names no one (CR 101.4, 608.2e).
+    ActivePlayer,
     /// "Defending player" for the attacking creature the text names (CR
     /// 508.5, 802.2a): its source ("an ability of an attacking creature"), or
     /// a trigger's attacker. The player it is attacking, or the controller of

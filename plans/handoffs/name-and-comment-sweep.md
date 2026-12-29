@@ -3912,7 +3912,22 @@ it. Then each change of shape is a commit of its own:
    by the resolution, though no card writes "creatures its controller
    controls" through it yet.
 3. `TurnOrderStart` goes and `starting_with` holds a `PlayerRef`, with
-   `PlayerRef::ActivePlayer` (group 4, change 2).
+   `PlayerRef::ActivePlayer` (group 4, change 2). **Done 2026-12-28.**
+   `PlayerRef` is read where no resolution reaches, so the new arm has an
+   answer at each reader, the real one (CR 102.1) and never a quiet nobody:
+   the resolver, a filter's "controlled by" and "owned by", Layer 2's new
+   controller, and an entering object's. The two inside the layer walk note
+   the memo's `TurnNumber` input, which `begin_turn` bumps as it writes the
+   active player; two tests in `filter_controller_test.rs` read across a
+   turn's start, and with the two notes taken out as a probe both stopped at
+   the memo audit's panic. `end_control_given_to` names no beneficiary for
+   it: control that follows the turn is given to no one player. No card
+   writes the arm outside `starting_with` yet. `each_player_starting_with`
+   keeps `PlayerRef::from(starting)`, as the page settled, until the design
+   note for one way to point at a player. One reading changed where no card
+   reaches: "starting with [a recipient other than you]" is now read by
+   `resolve_player_ref`, so it names a player as `NamedBy` does and its
+   choice dependency asks for exactly one answer.
 4. The fold of the two ways a player chooses objects (group 7, changes 1,
    2.2, 5, 6 and 7, and group 1, change 1): `ValueChoice` becomes `Choice`
    as the edict's `Choice` goes, the edict's recipient is
