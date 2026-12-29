@@ -4100,10 +4100,36 @@ it. Then each change of shape is a commit of its own:
    owner: the answer's half now; both now; both at consolidation
    (recommended). No saved format writes the field's name (grepped).
 
-Then the comment pass, the owner's closing read, the gates, the close-out,
-the lessons and `/pr-handover`. The file's split is the unit's last PR. The
-design note for one way to point at a player or an object (group 4, change
-4) follows the unit.
+**The comment pass is done, 2026-12-28.** The file has 537 public names,
+417 with a doc comment of their own. Three blind reads, each given only a
+name, its kind and its doc's first sentence, flagged 110 of the 417 (25 of
+140, 45 of 140, 40 of 137). Each flagged sentence is rewritten to say what
+the item is, holds or returns, with the detail moved to a second paragraph;
+the sentences the sample script cut short at an "e.g." are rewritten without
+one; every plans pointer is out of the file's comments; and the two doc
+lints (`clippy::too_long_first_doc_paragraph`, `clippy::doc_markdown`,
+neither on in CI) report nothing in the file. The edit files are
+`mtgsim/target/name-sweep/renames/22a` through `22h`, 149 blocks.
+
+Three things the rewrite corrected rather than reworded, each a doc that
+said something the code does not do: `Effect::Conditional` was documented
+as the intervening "if" of CR 603.4, which is `TriggerDef::intervening_if`
+(the arm is a resolving "if", CR 608.2c, and a static "as long as", CR
+604.2); `PlayerRef::Opponent` as "a targeted or otherwise identified
+opponent"; and `EffectPrimitive`'s head as one-shot effects only, though
+its last group starts continuous ones.
+
+Seven names tripped a reader on the doc alone. All seven are on the word
+page the owner answered, so none is renamed and none is reopened by this
+pass: `Players::set` (read as a setter), `EffectPrimitive::GetCounters`
+(read as a query), `ChoiceKind::Pile`, `ChosenBefore`,
+`CopyRoles::FilteredCopyRecipient`, `CharacteristicChange::has_entry_placement`
+and `EffectRecipient::NoneNamed`. They were told to the owner in chat.
+
+Then the wider docs sweep, the owner's closing read, the gates, the
+close-out, the lessons and `/pr-handover`. The file's split is the unit's
+last PR. The design note for one way to point at a player or an object
+(group 4, change 4) follows the unit.
 
 ### `types/effects.rs`'s renames, as applied, 2026-12-28
 
