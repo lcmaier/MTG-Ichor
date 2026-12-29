@@ -4069,6 +4069,19 @@ it. Then each change of shape is a commit of its own:
    `check_gates_bite.py`. The practices page's section took a bullet and
    a tag row inside its line budget, by rewrapping two bullets.
 7. This unit's ids say `_id` (group 12, change 2).
+   **Half built 2026-12-28.** Seven parameters of five functions and two
+   locals took the suffix in one commit, with no call site changed:
+   `ObjectSet::named_objects`, `ObjectSet` and `AffectedSet`'s `refers_to`
+   and `remove_reference_to`, `PlayerSet::contains`. **Asked in chat, not
+   answered:** the file's one field that holds an id,
+   `ChoiceAnswer.choosing_for_player` (about a dozen lines in six files), is the
+   answer's half of a word `decision/`'s `Question` arms hold too (about
+   190 lines, 20 files with it), and `decision/` is a swept unit whose ids
+   wait for the consolidation step. The two rules of group 12 pull apart
+   on it: change 2 says the unit does its own now, change 1 says a name
+   two types share is renamed in both in one commit. Candidates put to the
+   owner: the answer's half now; both now; both at consolidation
+   (recommended). No saved format writes the field's name (grepped).
 
 Then the comment pass, the owner's closing read, the gates, the close-out,
 the lessons and `/pr-handover`. The file's split is the unit's last PR. The
