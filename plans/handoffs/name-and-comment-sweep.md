@@ -4014,8 +4014,10 @@ it. Then each change of shape is a commit of its own:
    says what the trigger refers to (group 2, changes 4 and 7). The
    recipient `the_card_exiled_this_way()` goes back to the owner once, with
    its real lines.
-   **Built 2026-12-28, one commit, under working names; the name is asked
-   in chat and not answered.** `EffectPrimitive::CreateDelayedTrigger`'s
+   **Built 2026-12-28, one commit, under working names. Answered the same
+   day: "a works for the Flickerwisp question", so the working names stand,
+   `objects_moved_or_made_this_way()` and `EffectRecipient::MovedOrMadeThisWay`.**
+   `EffectPrimitive::CreateDelayedTrigger`'s
    recipient is what the trigger refers to, and `Effect::referring_to`
    writes it. The mark did two jobs, split by `EffectPrimitive::moves_into`,
    and they are two recipients now. A thing the effect targeted and did not
@@ -4049,6 +4051,23 @@ it. Then each change of shape is a commit of its own:
    writes it).
 6. The fifth check in `check_invariants.py` and its plant (group 1, change
    1.1).
+   **Built 2026-12-28, one commit.** The check is `unwritten`. It reads
+   the arms of every enum `types/effects.rs` declares (287) and fails one
+   that no file under `cards/sets/`, `cards/fixtures/`, `cards/authoring/`
+   or `cards/tokens.rs`, and no test, names as `Enum::Arm`. One rule the
+   page did not have, found on the first run: an arm built by a `pub fn`
+   of the declaring file that a writer calls by name is written
+   (`NamedPlayers::ReplacedEventsPlayer`, through
+   `Players::you_and_that_player()`). The tag is `// NO CARD WRITES:`, a
+   name the owner has not seen, on `ChosenValue` whole: six of its arms
+   are answers only the resolver builds. `UNWRITTEN` holds the eleven arms
+   of the first day: `AmountExpr::TargetPower` and `TargetToughness`,
+   `Duration::WhileEnchanted` and `WhileEquipped`, the verbs `Fight`,
+   `Surveil`, `PutOnTopOfLibrary` and `PutOnBottomOfLibrary`,
+   `ExtraPhasesAfter::ThisPhase`, `ObjectFilter::OneOf` and `ThisCombat`.
+   Each is owed a test or goes, and which is not read. Six plants in
+   `check_gates_bite.py`. The practices page's section took a bullet and
+   a tag row inside its line budget, by rewrapping two bullets.
 7. This unit's ids say `_id` (group 12, change 2).
 
 Then the comment pass, the owner's closing read, the gates, the close-out,

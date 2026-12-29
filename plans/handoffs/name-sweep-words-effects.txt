@@ -150,6 +150,14 @@ change 7: `Effect::Remember` goes, and the instruction that makes the delayed tr
   line: mtgsim/src/cards/sets/1995/06_03_ice.rs:141
   line: mtgsim/src/cards/sets/1995/06_03_ice.rs:143
   reach: 17 lines outside this file name `Effect::Remember`: four in the resolver, six in the registry's walkers, two trigger readers, two cards and three tests.
+change 7.1: What the instruction before it moved or made is `objects_moved_or_made_this_way()`, the arm `EffectRecipient::MovedOrMadeThisWay`
+  status: settled
+  said: a works for the Flickerwisp question
+  swap: create_delayed_trigger(return_it).referring_to(the_card_exiled_this_way()) -> create_delayed_trigger(return_it).referring_to(objects_moved_or_made_this_way())
+  why: Asked in chat on 2026-12-28, once change 7 was built and showed what the recipient covers: a token is no card, a doubled creation is two, and a destroyed creature Rest in Peace exiled was not exiled by its instruction's word. The mark's other job, a thing the effect targeted and did not move, is `the_target()` and needs no new word.
+  why: Read blind, one spelling a run. This one: what it stands for at high, which instruction "this way" means at medium, a move a replacement redirected still found, which is right. `the_card_exiled_this_way()` with `the_token_created_this_way()` guessed a redirected move is not found, which is wrong, and needs a word for each verb. `what_the_last_instruction_moved_or_made()` had "last" read as "final".
+  why: "This way" is the instruction directly before the one that makes the trigger, the range a reflexive trigger's "when you do" reads. A test pins it: create a Soldier, create a Dragon, "exile it" exiles the Dragon.
+  line: mtgsim/src/cards/sets/2008/07_25_eve.rs:79
 
 # Who or what an instruction acts on
 `EffectRecipient` has 19 arms. They say who or what one instruction's verb acts on, and how the engine finds them.
