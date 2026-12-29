@@ -78,8 +78,8 @@ spell or ability that asks for a choice — "target creature", printed once,
 however many atoms act on what was chosen for it. It is the unit CR 601.2c
 announces, CR 608.2b re-checks, and CR 115.3's "the same object can be chosen
 once for each instance" counts. `TargetInstance` is one with its choice;
-`AbilityDef::instances` and `CardData::spell_instances` are the printed-order
-list `Effect::instances` derives once, at `CardDataBuilder::build`;
+`AbilityDef::target_instances` and `CardData::spell_instances` are the printed-order
+list `Effect::target_instances` derives once, at `CardDataBuilder::build`;
 `EffectRecipient::SameTargetInstanceAs` refers back to one by its position in that
 list; `DeclaredInstances` is where a resolution reads them from. Neither a
 *target* (CR 115.1's word for what was chosen) nor an *atom* (an effect, which

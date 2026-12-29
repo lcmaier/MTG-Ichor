@@ -54,7 +54,7 @@ both ends — CR 701's 67 enumerated keyword actions from the top, and what card
 actually watch from the bottom. `GameAction` projects to ~16 at end of RE and
 ~30 for a Commander-viable pool, against a derived ceiling in the low 40s;
 `Rewrite` stays at 5 (RD and RG have since added `Retarget` and three entry
-arms, each with the CR rule that permits it, §3.2b). For calibration, `Primitive` is already 36 variants and
+arms, each with the CR rule that permits it, §3.2b). For calibration, `EffectPrimitive` is already 36 variants and
 `GameEvent` 28, and neither causes trouble. The single largest structural saving
 is that `ZoneChange { cause }` absorbs eight keyword actions and ~1,500
 trigger-watching cards into one arm.
@@ -434,7 +434,7 @@ pub enum GeneratedBy {
     ActivatedAbility,   // CR 113.3b
     TriggeredAbility,   // CR 113.3c
     StaticAbility,      // CR 113.3d: a static ability's replacement effect
-    Counters(CounterType), // CR 122.1c/d/h: the shield's prevention rider
+    Counters(CounterKind), // CR 122.1c/d/h: the shield's prevention rider
 }
 ```
 
@@ -570,7 +570,7 @@ instance apply to this discard? The set includes what the lineage handed down
 **Not every "this way" reads it.** The act clauses name the act a resolution's
 own instruction took: 201 cards, `(o:"sacrificed this way" or o:"discarded this
 way" or o:"milled this way" or o:"countered this way" or o:"destroyed this
-way") game:paper -is:funny`, re-run 2026-10-10. `Effect::Remember` reads those
+way") game:paper -is:funny`, re-run 2026-10-10. `EffectRecipient::MovedOrMadeThisWay` (then `Effect::Remember`) reads those
 off the resolution's records (`triggers-architecture.md` §3.9, TR-3b), and CR
 608.2c's example ("if that spell is countered this way") is that kind.
 `applied` is for a replacement's "this way".
@@ -645,7 +645,7 @@ with `object_id` as an `ObjectRef`.
   by its own record's new object. 59 cards: `(o:"when " or o:"whenever ")
   o:"one or more" (o:" them " or o:" them." or o:"those cards" or o:"those
   creatures") game:paper -is:funny`, re-run 2026-10-10.
-- **`Effect::Remember` and §3.9's refs** take a moved object's identity from
+- **A delayed trigger's reference (§3.9's refs, then `Effect::Remember`)** takes a moved object's identity from
   its record too.
 - **Only the new existence is added.** The existence that left is `lki.object`
   wherever CR 603.10a frames the move (TR-4c widens that to its three classes).
@@ -882,7 +882,7 @@ moves the stream (decision 5), so it needs the A/B, read game by game.
 
 | Piece | Code | Tests |
 |---|---|---|
-| `new_epoch` at the emitter; the binding's subject (two sites, §2b.5), "them" and `Effect::Remember` read off the record | ~70 | — |
+| `new_epoch` at the emitter; the binding's subject (two sites, §2b.5), "them" and a delayed trigger's reference (then `Effect::Remember`) read off the record | ~70 | — |
 | L2's query (eleven copies, §2b.8), L3's method (three), L4's take, L5's handoff | ~110 | — |
 | `applied`: the ordered applied set (11 sites), the performer writing it from the member, the log | ~120 | — |
 | decision 5: the two-part dispatch | ~40 | — |
@@ -970,7 +970,7 @@ spell or ability did (§2b.4, `codebase-state.md` item 261, built in A6r).
     `generated_by: GeneratedBy`, built now, with five arms.** The sketch's
     `SpellOrAbility` could not say what made CR 122.1c's shield counter's
     prevention rider ("prevent that damage and remove a shield counter"): the
-    counter, and no spell or ability, so `Counters(CounterType)` joins CR
+    counter, and no spell or ability, so `Counters(CounterKind)` joins CR
     113.3's four. "A spell or ability [someone] controls" skips it, and
     Library of Leng's "an effect" sees it. Two printed cards read the kind
     among `o:"causes" game:paper -is:funny`'s 49: The Master, Multiplied
@@ -1069,15 +1069,15 @@ CR 704.3's one board, and nothing printed replaces it.
 | `EnterBattlefield { object, from, controller, mods, act }` | 614.1c/d, 614.12, 110.5b | RC | **not** `ZoneChange{to: Battlefield}` — carries the *how*; `from` is `None` for a token, and `act` is the move's |
 | `DrawCards { player, n }` (outer) / `DrawCard { player }` | 121.2a, 616.1g | RE-2 | the outer event contains N inner draws |
 | `GainLife` / `LoseLife` | 119.10 | exists → RE-3 | |
-| `CreateTokens { defs: Vec<TokenDef>, controller, attacking }` | 614.16 | RE-4 | **`Vec`, not `(def, n)`** — Academy Manufactor's "one of each", Chatterfang's "those tokens plus that many Squirrels", Divine Visitation's substitution (§3.2c); `attacking` is CR 508.4's "enters attacking" |
+| `CreateTokens { defs: Vec<TokenDefinition>, controller, attacking }` | 614.16 | RE-4 | **`Vec`, not `(def, n)`** — Academy Manufactor's "one of each", Chatterfang's "those tokens plus that many Squirrels", Divine Visitation's substitution (§3.2c); `attacking` is CR 508.4's "enters attacking" |
 | `CreateTokenIn { object, zone }` | 111, 704.5d | RE-4 | the substituted form of a token's entry — an *appearance*, not a move — and the second deliberate no-`EventPattern` variant after `Attach` |
 | `TokenCeasesToExist { object }` | 704.5d, 111.7 | TR-4b | no zone change, since it goes to no zone; no `EventPattern` arm |
 | `BeginStep` / `BeginPhase` / `BeginTurn` | 614.10 | RE-1 | skips replace these — proposed by a turn queue `advance_turn` drains, which is also CR 500.7's extra turns (`backlog.md` §2.17) |
-| `Scry { player, n }` | 701.22 | RE-8 | with `Primitive::Scry`; Eligeth replaces it |
+| `Scry { player, n }` | 701.22 | RE-8 | with `EffectPrimitive::Scry`; Eligeth replaces it |
 | `ProduceMana` | 106.6a | RE-9 | one proposal for every mana a source makes; its source's LKI rides on it |
 | `PlayerLoses { player }` / `PlayerWins { player }` | 104.2b, 104.3e, 704.5a–c, 704.7 | RE | added by §8a's audit (2026-08-24); RE-6, where the four SBA loops become batch members; its reason folded into the cause at RH-2 (§2b.11, decision 12) |
 | `GameEndsInADraw` | 104.4a, 104.4b | TR-6 | proposed by the engine's two bounds on a run that does not end, with `GameRule::MandatoryLoop`; no `EventPattern` arm |
-| `ShuffleLibrary { player }` | 701.24a | RF | the third no-`EventPattern` variant — nothing printed says "would shuffle … instead" — and the first in-game writer of a library's order; proposed by `Primitive::ShuffleLibrary`, the rider of Darksteel Colossus's "shuffle it into its owner's library" (CR 701.24c) |
+| `ShuffleLibrary { player }` | 701.24a | RF | the third no-`EventPattern` variant — nothing printed says "would shuffle … instead" — and the first in-game writer of a library's order; proposed by `EffectPrimitive::ShuffleLibrary`, the rider of Darksteel Colossus's "shuffle it into its owner's library" (CR 701.24c) |
 
 `ZoneChangeAct` (§2b.2) is the semantic carrier that makes CR 701.8b
 answerable: `Destroyed`, `Sacrificed`, `Discarded`, `Milled`, `Countered`,
@@ -1087,7 +1087,7 @@ RH-1 that is the cause (§2b.3), and the rule a move obeys is no act.
 
 Three rules for `act`, all learned the hard way elsewhere in this tree:
 
-- **The caller sets it.** `Primitive::Sacrifice` knows it is sacrificing;
+- **The caller sets it.** `EffectPrimitive::Sacrifice` knows it is sacrificing;
   `perform_action` cannot recover that from `(from, to)`.
 - **Only the replacement pipeline, the trigger matcher, the history writer
   (`triggers/history.rs`) and a resolution's own "this way" count
@@ -1105,9 +1105,9 @@ multi-type permanent matches every applicable trigger from one event.
 
 ### 3.2 `ReplacementDef`
 
-A replacement effect is neither a `ContinuousEffect` nor a `Primitive`. It does
+A replacement effect is neither a `ContinuousEffect` nor an `EffectPrimitive`. It does
 not apply in a layer, so it cannot be a registry row; it does not run at
-resolution, so it is not an `Effect::Atom`. It gets its own type, reached
+resolution, so it is not an `Effect::Instruction`. It gets its own type, reached
 through the `Effect` variant that `types/effects.rs` has been reserving:
 
 ```rust
@@ -1126,7 +1126,7 @@ pub struct ReplacementDef {
     pub pattern: EventPattern,
     /// Which objects/players it shields -- CR 614.1's "they act like shields
     /// around whatever they're affecting". Reuses the layer system's
-    /// `ObjectSet`; `SourceOnly` vs `Filter` is exactly CR 614.12's "affects
+    /// `ObjectSet`; `ThisObjectOnly` vs `Filter` is exactly CR 614.12's "affects
     /// only that permanent (as opposed to a general subset of permanents that
     /// includes it)".
     pub affected: ObjectSet,
@@ -1181,7 +1181,7 @@ which is exactly the invisible-to-CR-614 write the chokepoint invariant exists
 to prevent. Existence is asked at gather time instead ("does this permanent have
 at least one such counter"), which is where CR 614.4 wants it asked. The CR's
 "one *or more* counters create **a single** replacement effect" is handled by
-the instance key — `Counter(ObjectId, CounterType, half)` — not by a count.
+the instance key — `Counter(ObjectId, CounterKind, half)` — not by a count.
 
 `Shield(u64)` survives and belongs to RD. RB ships `Uses { Static, Once }`.
 (RD-2 built it as `NextDamage(u64)`, §3.3 item 4.)
@@ -1383,7 +1383,7 @@ looked like they would break it:
   `Amount(Plus(2))`, gated.
 - **Academy Manufactor** ("if you would create a Clue, Food, or Treasure token,
   instead create one of each"). `Instead`, and it forces one data-shape
-  decision: **`CreateTokens` must carry `Vec<TokenDef>`, not `(TokenDef, n)`**,
+  decision: **`CreateTokens` must carry `Vec<TokenDefinition>`, not `(TokenDefinition, n)`**,
   or Manufactor, Chatterfang and Divine Visitation each need a special case.
   Recorded in §3.1.
 
@@ -1718,7 +1718,7 @@ entry. CR 310.4b's battles join it (`backlog.md` §2.23).
   by another member's write, or (d) make applicable an effect that
   multiplies another member's write.
 - **What holds it:** exhaustive destructures at the table's inputs, so a new
-  `EnterModsTemplate` field, `CharacteristicEdit` arm, `ObjectFilter` leaf or
+  `EnterModsTemplate` field, `CharacteristicChange` arm, `ObjectFilter` leaf or
   `Condition` leaf is a compile error where it must be classified;
   `check_order_invariance`, which computes (a) the other way after every
   suppressed prompt in a debug build; and, for (d), two tests that reach
@@ -1758,13 +1758,13 @@ gather, against the entry with every counter-writing member's rows in it, and
 only for a bucket with two such members; a plus is exempt, since it adds its
 amount once whenever it applies.
 
-#### `CharacteristicEdit` — one vocabulary, two placements
+#### `CharacteristicChange` — one vocabulary, two placements
 
 One edit to one characteristic, whose content is a type the engine already
 has (`TypeChange` and `ColorChange` are layers 4 and 5's own). **Where the
 edit is made decides whether it is copiable, never the edit.** An arm lands
 with its first placement's consumer, and a placement is built only with its
-own: `CharacteristicEdit::has_entry_placement` says which arms an entry may
+own: `CharacteristicChange::has_entry_placement` says which arms an entry may
 make, and `evaluate_enter_template` refuses the rest rather than dropping
 them.
 
@@ -1772,12 +1772,12 @@ them.
 |---|---|---|
 | `Types(TypeChange)` | layer 4; **built**, for Master Biomancer | 1a; **built** (CV-2b), for Spark Double's "isn't legendary" and Copy Artifact's "in addition" |
 | `Colors(ColorChange)` | layer 5; not yet an arm of the enum | 1a |
-| `GainsAbility(AbilityDef)`, `GainsKeyword(KeywordFlag)` | layer 6. Registration then files the gained ability, as it files a copy's, because every gate's printed leg must see it (`CLAUDE.md`) | 1a; **built** (CV-2b), on fixtures shaped as Phantasmal Image and Mockingbird. Registration files the gained ability because it reads the captured list |
+| `GainsAbility(AbilityDef)`, `GainsFlagKeyword(FlagKeyword)` | layer 6. Registration then files the gained ability, as it files a copy's, because every gate's printed leg must see it (`CLAUDE.md`) | 1a; **built** (CV-2b), on fixtures shaped as Phantasmal Image and Mockingbird. Registration files the gained ability because it reads the captured list |
 | `PowerToughness(i32, i32)` | 7b for another object's effect. The object's own "as ... enters" that sets P/T is copiable (CR 613.2a), a third placement at 1a | 1a; **built** (CV-2b), on a Quicksilver Gargantuan-shaped fixture |
 | `GainsThisAbility` | none: refused at every entry (`has_entry_placement`), since only an ability's resolution has an ability to name | 1a, for an ability's resolution copy only (CV-1b, Cryptoplasm): `with_this_ability` makes it a `GainsAbility` of the resolving ability at the capture |
 | `Name(String)`; `ManaCost(Option<ManaCost>)` and `Loyalty(i32)`, not yet arms of the enum | none: copiable values only (CR 707.2) | 1a; `Name` **built** (CV-2b), on a Sakashima-shaped fixture |
 
-The entry placement lowers an edit through the function `Primitive::ChangeType`
+The entry placement lowers an edit through the function `EffectPrimitive::ChangeType`
 lowers through (`TypeChange::modifications`), so an edit and a continuous
 effect that say the same thing make the same modifications. The copy
 placement lowers `Types` through the same function (`CopiableValues::except`).
@@ -2120,7 +2120,7 @@ Callers that must batch: `apply_combat_damage` (CR 510.2), the SBA sweep
 simultaneously", which this list originally missed)**, and **a spell's actions
 over several objects (CR 608.2f — "in most cases, each such action is processed
 simultaneously"), which is what a board wipe is**. All four batch as of
-2026-08-26; `Primitive::Destroy` was the last loop and was converted in review,
+2026-08-26; `EffectPrimitive::Destroy` was the last loop and was converted in review,
 since RA-3's ticket named only two of them.
 
 That last one is where the pipeline earns the batch most visibly. Kalitas,
@@ -2227,7 +2227,7 @@ pub fn compute_as_entering(
 
 - **Self does not mean self-affecting.** CR 614.12's own Orb of Dreams example:
   a permanent's *replacement* effect applies to itself only if it "affects only
-  that permanent", i.e. `ObjectSet::SourceOnly` — a filter-based one
+  that permanent", i.e. `ObjectSet::ThisObjectOnly` — a filter-based one
   ("Permanents enter tapped") does not. But clause (2) puts **no such
   restriction on the characteristics computation**: an entering creature with
   "Creatures you control get +1/+1" does get its own anthem in the look-ahead
@@ -2424,7 +2424,7 @@ returns "will lose that ability before it can trigger… before it can apply…
 
 **Why this is not just another RC-4 card.** §5 split RC on the claim that its first half
 handles "ETB replacements whose applicability does not depend on the frame —
-`ObjectSet::SourceOnly`, unconditional… 'this land enters tapped'". That claim
+`ObjectSet::ThisObjectOnly`, unconditional… 'this land enters tapped'". That claim
 is false, and Dress Down is the proof: whether the entering land *has* its
 enters-tapped ability is itself a frame question. The design collapses two
 questions into one:
@@ -2453,7 +2453,7 @@ Downed Clone as a copy. Sizing RC after this finding is what turned two parts
 into four — see §9.
 
 **De-risking split.** RC-2 implements ETB replacements whose applicability does
-not depend on the frame — `ObjectSet::SourceOnly`, unconditional. That is "this
+not depend on the frame — `ObjectSet::ThisObjectOnly`, unconditional. That is "this
 land enters tapped" and "this enters with N +1/+1 counters", which is the
 overwhelming bulk of the 773 + 580. RC-3 adds the membership gate and the frame's
 ability list per §5c. RC-4 builds the rest of the overlay and turns on
@@ -2647,7 +2647,7 @@ and `StackEntry::cast_from` is `Option<Zone>`, `Some` exactly for a spell.
 | `engine/put_on_stack.rs::activate_ability` | emit `AbilityActivated`; resolution emits identity-bearing `AbilityResolved` | RA ✅ |
 | `state/game_state.rs::StackEntry` | add `cast_from: Zone` — §8c, two customers | RA ✅ |
 | `engine/sba.rs` | one CR 704.3 event: gather every condition against one game state, dedupe per object (704.7's same-result collapse), perform as one batch, `cause` on each move | RA ✅ |
-| `engine/resolve.rs::Primitive::Destroy` | lowers to `GameAction::Destroy`, not to `ZoneChange` | RB ✅ |
+| `engine/resolve.rs::EffectPrimitive::Destroy` | lowers to `GameAction::Destroy`, not to `ZoneChange` | RB ✅ |
 | `state/game_state.rs::place_on_battlefield` | becomes the *performer* of an already-replaced `EnterBattlefield` | RC ✅ |
 | `state/game_state.rs::register_static_effects` | skip `Effect::Replacement` bodies without tripping the loud-lowering assert | RB ✅ |
 | `engine/layers/compute.rs` | ✅ RC-3 — the filter membership gate reads the battlefield *zone*, so it admits entering objects (§5c) | RC-3 ✅ |
@@ -2824,10 +2824,10 @@ directions.** The discard row was written before RB and never re-read:
 `EventPattern::ZoneChange { cause: Some(Discarded) }` has watched discards
 since RB, so "the pattern arm does not [exist]" has been false for sixteen
 days of RE being scheduled to add it. What the seventeen cards lack is a
-*producer* — `Primitive::Discard` is `NotImplemented` and the cleanup discard
+*producer* — `EffectPrimitive::Discard` is `NotImplemented` and the cleanup discard
 is the only site — plus a `caused_by` field (sixteen say "a spell or ability
 an opponent controls causes") and a to-battlefield leg on the substitute — and
-all three are RE-8's, on RD-1's precedent (`Primitive::Mill` landed inside a
+all three are RE-8's, on RD-1's precedent (`EffectPrimitive::Mill` landed inside a
 replacement PR because a rider needed it); the first cut of §9's RE section
 sent them to Phase 8 on this section's own sentence, and the review overturned
 that on cost of delay. The scry row is the same shape and the same PR. And the Ali from Cairo sentence just above is
@@ -2853,15 +2853,15 @@ and a lost player keeps taking turns in any game of three or more.
   Class, Pixie Guide, Wyll, Blade of Frontiers, …) of ~84 that roll at all.
   `backlog.md` §2.31 is the entry, sized there.
 - **Searching a library** (CR 701.23; Aven Mindcensor, 1 card) — **deferred
-  with its producer**: `Primitive::Search` is one of `backlog.md` §2.5's
-  unimplemented arms, and on RD-1's precedent (`Primitive::Mill` landed in
+  with its producer**: `EffectPrimitive::Search` is one of `backlog.md` §2.5's
+  unimplemented arms, and on RD-1's precedent (`EffectPrimitive::Mill` landed in
   the PR whose rider needed it) the event kind lands in the PR that lands the
   producer — a `GameAction::SearchLibrary` family, its `EventPattern` arm and
   its performer, ~300 lines by RE's per-kind measure.
 - **Countering a spell** (CR 701.6; Guile, 1 card) — **closed as an event
   kind**, and the row was wrong the way the discard row was: countering is
   performed as a `ZoneChange` out of the stack with `ZoneChangeCause::Countered`
-  (`Primitive::CounterSpell`, `resolve.rs`), which `EventPattern::ZoneChange
+  (`EffectPrimitive::CounterSpell`, `resolve.rs`), which `EventPattern::ZoneChange
   { cause }` has watched since RB, so Guile's "instead exile that spell" is a
   `ZoneChangeTo(Exile)` the pipeline expresses today. (RH-1 renamed both
   since: the move's `act: ZoneChangeAct::Countered`, watched through
@@ -2872,8 +2872,8 @@ and a lost player keeps taking turns in any game of three or more.
 ### Two deliberate non-events, re-checked (2026-08-30, `rb-review.md` E4)
 
 The section above asks what the vocabulary is *missing*. The mirror question is
-what it deliberately leaves out: `Primitive::RemoveFromCombat` and
-`Primitive::RemoveAllDamage` both write `PermanentState` directly, and both
+what it deliberately leaves out: `EffectPrimitive::RemoveFromCombat` and
+`EffectPrimitive::RemoveAllDamage` both write `PermanentState` directly, and both
 justified it as "no card replaces this". An absence of cards is not a reason —
 this design's premise is that any event the engine performs should be
 replaceable — so the two were re-checked against Scryfall on 2026-08-30. **They
@@ -2888,7 +2888,7 @@ a creature, or becomes a battle. **Six of the seven follow from something else
 the engine already models** — a proposed `ZoneChange`, a Layer 2 control
 change, a type change out of the layer walk, CR 701.19's regeneration (phasing
 is CR 702.26 and not built) — and the seventh *is*
-`Primitive::RemoveFromCombat`.
+`EffectPrimitive::RemoveFromCombat`.
 
 **Nothing in the CR forbids "creatures you control can't be removed from
 combat", and this section does not claim otherwise.** What CR 506.4's shape
@@ -2944,7 +2944,7 @@ the replaced event's magnitude. Priced against this tree:
 | 2 | a `perform_action` arm, taking the two-line write out of `resolve.rs` | §8a's one-arm-per-variant test |
 | 3 | an arm in `subject_of` | the compiler — the match is exhaustive |
 | 4 | `EventPattern::RemoveDamage` | §3.2a; `pattern_matches` is exhaustive |
-| 5 | `Primitive::RemoveAllDamage` becomes an `execute_actions` batch over `battlefield_ids_ordered` — routing a sweep makes its order observable | review |
+| 5 | `EffectPrimitive::RemoveAllDamage` becomes an `execute_actions` batch over `battlefield_ids_ordered` — routing a sweep makes its order observable | review |
 | 6 | the CR 514.2 cleanup wipe routes the same way, which is what 514.2's "simultaneously" wanted anyway | review |
 
 Five of the six are mechanical and four are caught by a compiler or a test. The
@@ -2981,7 +2981,7 @@ proliferate (Tekuthal), assemble a Contraption (Steamflogger Boss), planeswalk
 That is a much better-behaved answer than "cards keep inventing things".
 **A keyword action is a replaceable event**, so the `GameAction` vocabulary must
 eventually cover CR 701 — and CR 701 is an enumerated chapter of roughly sixty
-entries, most of which are already `Primitive` variants. The growth axis is a
+entries, most of which are already `EffectPrimitive` variants. The growth axis is a
 CR chapter, readable in an afternoon, not an open-ended card-driven set. When a
 keyword action becomes an event kind, the card that motivated it usually needs
 no `Rewrite` change at all.
@@ -3064,7 +3064,7 @@ test.
    `// ALLOW(write, cast-rollback):`, with a Deferred Migrations line. Decide this in RA-1, not
    by inventing a cause for it.
 
-   Note also that 9 of the 10 object-moving `Primitive`s (`Exile`, `Sacrifice`,
+   Note also that 9 of the 10 object-moving `EffectPrimitive`s (`Exile`, `Sacrifice`,
    `ReturnToHand`, …) are still `NotImplemented` at `resolve.rs:533`, so seven of
    the §3.1 variants have no call site to label today. Define them anyway — the
    enum is documentation of the vocabulary and nothing matches on it in RA — but
@@ -3221,7 +3221,7 @@ replaces `filter_is_mods_invariant`'s leaf list, as the first piece of
 `codebase-state.md` main item 185. Building it found a fourth premise: a
 multiplier that applies only once the entry carries counters makes two
 counter writers an order, which RE-5's cell had suppressed on registered
-cards. `CharacteristicEdit` moved here from `copy-effects-architecture.md`
+cards. `CharacteristicChange` moved here from `copy-effects-architecture.md`
 §7c, placed first as Master Biomancer's Mutant. "Enters untapped" is a status
 the last applied effect sets, with Archelos, Lagoon Mystic as its card
 (pooled, 99 → 100). CR 306.5b is an ability the walk gives a planeswalker, so
@@ -3288,7 +3288,7 @@ The titles, in order, so `§9 RD decision N` still lands; each was read against 
 
 **1. Partial prevention is `Rewrite::Amount(AmountRewrite::PreventUpTo(n))`, and `Instead` gets no "N − k" template.**
 
-**2. Resolution-created prevention lives in `ReplacementEffectRegistry`, through `Primitive::CreateReplacement(Box<ReplacementDef>, Duration)`, and the shield fits a duration registry because a row already has two ends.**
+**2. Resolution-created prevention lives in `ReplacementEffectRegistry`, through `EffectPrimitive::CreateReplacement(Box<ReplacementDef>, Duration)`, and the shield fits a duration registry because a row already has two ends.**
 
 **3. CR 615.7's allocation ships with the first shield, in RD-2, and it is the same change as §11 item 15.**
 
@@ -3306,10 +3306,10 @@ The titles, in order, so `§9 RD decision N` still lands; each was read against 
 
 | PR | Shape | Measured size | Risk |
 |---|---|---|---|
-| **RD-1 — the damage event's two subjects and its results** | `affected_players`; the CR 120.3 decomposition, `LoseLife.cause`, CR 120.3c; `Rewrite::Amount` with `Multiplier`, `Halve` and `PreventHalf`, and `Rounding`; `Rider` carries `EventSubject` and the event's amount, `AmountExpr::ReplacedAmount` and `Multiply`; `Primitive::Mill` (a stub today) for Angel of Suffering's rider | `set_affects` **1**, `chooser_for` **0** (already right), `Rider`/`resolve_rider` **2**; `perform_action`'s arm **1**, `GameAction::LoseLife` constructions **6**; `Rewrite` exhaustive matches **2** (`from_rewrite`, `apply_rewrite`); `ObjectSet` exhaustive matches **3**, all untouched by construction; `evaluate_amount` **2** leaves; `resolve.rs` **1** stub arm made real. Predicted **~560 engine, ~300 cards, ~750 tests ≈ 1,500–1,700** | medium — the decomposition moves a line of every game's log through a nested proposal, and the A/B's middle arm must show it and nothing else |
-| **RD-2 — CR 615.7 prevention shields, and the loop's unit** | `Primitive::CreateReplacement`, `Uses::NextDamage`, `PreventUpTo`/`PreventRemaining`, consume-after-apply (decision 7), per-subject decisions and the per-instance allocation (decision 3), the rider's prevented amount and `AmountExpr::DamagePrevented` | `apply_replacements` **1** (the group form), `execute_batch_inner` **1**, `consume_use` **1**, `apply_rewrite` **1**; `DecisionProvider::allocate` impls **3** + dispatch; `Question` exhaustive matches ≤ **3**; `evaluate_amount` **1**; `resolve.rs` **1** new arm beside `Regenerate`. Predicted **~700 engine, ~250 cards, ~800 tests ≈ 1,800–2,000** | **highest** — the only PR that changes the loop's unit, and the one whose defect shape is a silent wrong choice rather than an error |
-| **RD-3 — damage matched by its source** | `EventPattern::DealDamage { source, combat }`, CR 609.7a's chosen source (`SelectionFilter::DamageSource`, one `Question`), 609.7b's recheck, 615.8 next-instance, 615.10 static partial, 609.7c; `AmountRewrite::Plus` (Torbran) and a resolution-created `PreventHalf` (Dark Sphere) | `pattern_watches` **1**, `EventPattern::DealDamage` constructions **4**; `enumerate_legal_selections` + `has_any_legal_choice` **2** (`cant-be-targeted`'s rule that enumeration agrees with enforcement); `Cost::Tap`/`SacrificeSelf` already paid. Predicted **~370 engine, ~400 cards, ~700 tests ≈ 1,400–1,600** | medium — axis 2 of §8c takes real weight for the first time on a two-sided predicate (Torbran's; Daunting Defender is 615.10's own example and is target-side only), and the "two customers before a leaf" guard is applied live |
-| **RD-4 — redirection and unpreventable damage** | `Rewrite::Retarget(RetargetSpec)` with CR 614.9's re-check at application, `DealDamage.unpreventable` (16 `Primitive::DealDamage` sites, 25 `GameAction::DealDamage` constructions, mechanical), the restriction consult at application, `PlayerSet` on `ApplyReplacement::to` | `apply_rewrite` **1**, `from_rewrite` **1**, the two site counts above; `is_prohibited` callers **+1**. Predicted **~300 engine, ~200 cards, ~500 tests ≈ 1,000–1,200** | low-medium — two independent features that share only the consume-after-apply rule RD-2 lands |
+| **RD-1 — the damage event's two subjects and its results** | `affected_players`; the CR 120.3 decomposition, `LoseLife.cause`, CR 120.3c; `Rewrite::Amount` with `Multiplier`, `Halve` and `PreventHalf`, and `Rounding`; `Rider` carries `EventSubject` and the event's amount, `AmountExpr::ReplacedAmount` and `Multiply`; `EffectPrimitive::Mill` (a stub today) for Angel of Suffering's rider | `set_affects` **1**, `chooser_for` **0** (already right), `Rider`/`resolve_rider` **2**; `perform_action`'s arm **1**, `GameAction::LoseLife` constructions **6**; `Rewrite` exhaustive matches **2** (`from_rewrite`, `apply_rewrite`); `ObjectSet` exhaustive matches **3**, all untouched by construction; `evaluate_amount` **2** leaves; `resolve.rs` **1** stub arm made real. Predicted **~560 engine, ~300 cards, ~750 tests ≈ 1,500–1,700** | medium — the decomposition moves a line of every game's log through a nested proposal, and the A/B's middle arm must show it and nothing else |
+| **RD-2 — CR 615.7 prevention shields, and the loop's unit** | `EffectPrimitive::CreateReplacement`, `Uses::NextDamage`, `PreventUpTo`/`PreventRemaining`, consume-after-apply (decision 7), per-subject decisions and the per-instance allocation (decision 3), the rider's prevented amount and `AmountExpr::DamagePrevented` | `apply_replacements` **1** (the group form), `execute_batch_inner` **1**, `consume_use` **1**, `apply_rewrite` **1**; `DecisionProvider::allocate` impls **3** + dispatch; `Question` exhaustive matches ≤ **3**; `evaluate_amount` **1**; `resolve.rs` **1** new arm beside `Regenerate`. Predicted **~700 engine, ~250 cards, ~800 tests ≈ 1,800–2,000** | **highest** — the only PR that changes the loop's unit, and the one whose defect shape is a silent wrong choice rather than an error |
+| **RD-3 — damage matched by its source** | `EventPattern::DealDamage { source, combat }`, CR 609.7a's chosen source (`ObjectOrPlayerFilter::DamageSource`, one `Question`), 609.7b's recheck, 615.8 next-instance, 615.10 static partial, 609.7c; `AmountRewrite::Plus` (Torbran) and a resolution-created `PreventHalf` (Dark Sphere) | `pattern_watches` **1**, `EventPattern::DealDamage` constructions **4**; `enumerate_legal_selections` + `has_any_legal_choice` **2** (`cant-be-targeted`'s rule that enumeration agrees with enforcement); `Cost::Tap`/`SacrificeSelf` already paid. Predicted **~370 engine, ~400 cards, ~700 tests ≈ 1,400–1,600** | medium — axis 2 of §8c takes real weight for the first time on a two-sided predicate (Torbran's; Daunting Defender is 615.10's own example and is target-side only), and the "two customers before a leaf" guard is applied live |
+| **RD-4 — redirection and unpreventable damage** | `Rewrite::Retarget(RetargetSpec)` with CR 614.9's re-check at application, `DealDamage.unpreventable` (16 `EffectPrimitive::DealDamage` sites, 25 `GameAction::DealDamage` constructions, mechanical), the restriction consult at application, `PlayerSet` on `ApplyReplacement::to` | `apply_rewrite` **1**, `from_rewrite` **1**, the two site counts above; `is_prohibited` callers **+1**. Predicted **~300 engine, ~200 cards, ~500 tests ≈ 1,000–1,200** | low-medium — two independent features that share only the consume-after-apply rule RD-2 lands |
 
 **≈ 5,700–6,500 across four, each at or inside the band, RD-2 at its top —
 plus RD-5's ~300–400 if its gate is met.** RD-3 and RD-4 commute; RD-1 → RD-2
@@ -3323,25 +3323,25 @@ files), CM-3 (+2,498 / 20) and CM-4 (+1,494 / 14).
 
 #### RD-1 — the damage event's two subjects and its results — ✅ landed 2026-09-08
 
-**Shipped.** Player scoping (`ReplacementDef.affected_players`), CR 120.3's results as a `DamageResults` list with the contained `LoseLife { cause }`, CR 120.3c on the Loyalty Probe fixture, `Rewrite::Amount` with `Multiplier`, `Halve`, `PreventHalf` and `Rounding`, the rider's `ReplacedAmount` and `Multiply`, `Primitive::Mill`. Furnace of Rath (pooled), Ghosts of the Innocent, Gisela, Angel of Suffering. +1,950 against a ~1,500–1,700 prediction — the rulings pass in the card file was the difference. The A/B's middle arm moved by exactly the predicted rows.
+**Shipped.** Player scoping (`ReplacementDef.affected_players`), CR 120.3's results as a `DamageResults` list with the contained `LoseLife { cause }`, CR 120.3c on the Loyalty Probe fixture, `Rewrite::Amount` with `Multiplier`, `Halve`, `PreventHalf` and `Rounding`, the rider's `ReplacedAmount` and `Multiply`, `EffectPrimitive::Mill`. Furnace of Rath (pooled), Ghosts of the Innocent, Gisela, Angel of Suffering. +1,950 against a ~1,500–1,700 prediction — the rulings pass in the card file was the difference. The A/B's middle arm moved by exactly the predicted rows.
 
 → The section as sized, what the building changed and the measurement: `plans/archive/replacement-architecture-landed.md`, "RD-1" (evicted 2026-09-11).
 
 #### RD-2 — CR 615.7 prevention shields, and the loop's unit — ✅ landed 2026-09-09
 
-**Shipped.** `Primitive::CreateReplacement`, `Uses::NextDamage`, `PreventUpTo`/`PreventRemaining`, a use spent by what the application did (CR 609.7b), decisions per `(batch, subject)` with CR 615.7's allocation reaching across groups (`next_damage_shares`, `GameState::prevention_allocations`), CR 615.11's per-creature rows. Mending Hands (pooled), Samite Healer, Safe Passage, Samite Censer-Bearer; +2,393 / −237. Trace page `rd-2-a-decision-is-per-subject.html`.
+**Shipped.** `EffectPrimitive::CreateReplacement`, `Uses::NextDamage`, `PreventUpTo`/`PreventRemaining`, a use spent by what the application did (CR 609.7b), decisions per `(batch, subject)` with CR 615.7's allocation reaching across groups (`next_damage_shares`, `GameState::prevention_allocations`), CR 615.11's per-creature rows. Mending Hands (pooled), Samite Healer, Safe Passage, Samite Censer-Bearer; +2,393 / −237. Trace page `rd-2-a-decision-is-per-subject.html`.
 
 → The section as sized, what the building changed and the measurement: `plans/archive/replacement-architecture-landed.md`, "RD-2" (evicted 2026-09-11).
 
 #### RD-3 — damage matched by its source — ✅ landed 2026-09-09
 
-**Shipped.** `EventPattern::DealDamage { source: Option<SourcePattern>, combat }`, CR 609.7a's chosen source (`SelectionFilter::DamageSource`, `PatternFill::ChosenDamageSource`), 615.8/9/10, `AmountRewrite::Plus`. Eight printed cards with Guardian Seraph pooled; +2,035 / −57, over on every axis. Two fixes shown failing first: `Primitive::DealDamage` never read `FilteredPermanents`, and a whole-event `Prevent` reported nothing prevented. Circle of Protection: Red's activation ran ~98 times a game, striking the prediction that it would be rare.
+**Shipped.** `EventPattern::DealDamage { source: Option<SourcePattern>, combat }`, CR 609.7a's chosen source (`ObjectOrPlayerFilter::DamageSource`, `PatternFill::ChosenDamageSource`), 615.8/9/10, `AmountRewrite::Plus`. Eight printed cards with Guardian Seraph pooled; +2,035 / −57, over on every axis. Two fixes shown failing first: `EffectPrimitive::DealDamage` never read `FilteredPermanents`, and a whole-event `Prevent` reported nothing prevented. Circle of Protection: Red's activation ran ~98 times a game, striking the prediction that it would be rare.
 
 → The section as sized, what the building changed and the measurement: `plans/archive/replacement-architecture-landed.md`, "RD-3" (evicted 2026-09-11).
 
 #### RD-4 — redirection and unpreventable damage — ✅ landed 2026-09-09
 
-**Shipped.** `Rewrite::Retarget(RetargetSpec)` with CR 614.9's re-check at application, `DealDamage.unpreventable` and `Restriction::ApplyReplacement { Prevention }` meeting at one predicate where a prevention arm applies; `ToFixed` cut on "an arm the pipeline cannot apply is worse than a missing one". Pariah (pooled), Palisade Giant, Pinpoint Avalanche, Reflect Damage; the `NotSource` fix (`codebase-state.md` item 103); RD-5's gate closed and Harm's Way sent to `backlog.md` §2.25.
+**Shipped.** `Rewrite::Retarget(RetargetSpec)` with CR 614.9's re-check at application, `DealDamage.unpreventable` and `Restriction::ApplyReplacement { Prevention }` meeting at one predicate where a prevention arm applies; `ToFixed` cut on "an arm the pipeline cannot apply is worse than a missing one". Pariah (pooled), Palisade Giant, Pinpoint Avalanche, Reflect Damage; the `NotThisObject` fix (`codebase-state.md` item 103); RD-5's gate closed and Harm's Way sent to `backlog.md` §2.25.
 
 → The section as sized, what the building changed and the measurement: `plans/archive/replacement-architecture-landed.md`, "RD-4" (evicted 2026-09-11).
 
@@ -3455,7 +3455,7 @@ was sized at seven the morning of 2026-09-11, re-cut to nine the same afternoon
 on review, and to ten at RE-1's own review that evening — §11 item 49, which
 found decision 6's "written once" promise true of the turn level and false one
 level down. Every addition is a cost-of-delay argument rather than scope creep: the producers had a
-precedent the first cut missed (RD-1 landed `Primitive::Mill` because a rider
+precedent the first cut missed (RD-1 landed `EffectPrimitive::Mill` because a rider
 needed it), and the leave-the-game rules become *reachable and wrong* the day
 the game's-end PR lands its four-player fuzz mode. Two more things moved on
 the same review — skips go first, because they are item 6's prerequisite, and
@@ -3481,7 +3481,7 @@ per-player consumable `pending_skips` consulted at step/phase/turn begin), token
 and counter doublers (614.16 — `CreateTokens` as a proposal, which is also where
 RC-4b's token residual lands: a creation whose destination the entry's decision
 sets, `codebase-state.md` item 52 and "Before card breadth" item 8 — a Phase 8
-back-stop, not a nicety; and where `Primitive::CreateToken`'s loop over
+back-stop, not a nicety; and where `EffectPrimitive::CreateTokens`'s loop over
 `propose_entry` stops, which is the other half of `codebase-state.md` item 46
 and the first plural entry the engine will produce), life-gain replacement
 (119.10), mana replacement (106.6a), and the three kinds §8a's audit added:
@@ -3504,14 +3504,14 @@ intended state and the trap for everything else. Counted per kind:
 | Kind | The paragraph said | The tree on 2026-09-11 | Printed customers (Scryfall, same day) |
 |---|---|---|---|
 | **Skips** | `pending_skips` counters | nothing — and `pending_skips` is the wrong shape (decision 6); `GameEvent::{TurnBegin, PhaseBegin, StepBegin}` exist and are emitted **nowhere**, which item 6's 2,656 "at the beginning of" triggers (§8b) will read | "skip" **58**: draw step 18, turn 22 ("your next turn" 9), untap step 8, combat 6, upkeep 2; static "Players skip their …" 2; "each player skips" 1; 614.10b's "skip … then" **0**. "doesn't untap during" 249 is `backlog.md` §2.14's, not a skip |
-| **Draw** | a `DrawCard` arm | `DrawCard { player }` exists, no arm, no count field; two producers (`Primitive::DrawCards` loops it, the draw step proposes it), one performer (`draw_card`); `apply_replacements`' `inherited` set handed `{}` at its one call site (item 29) | `o:/would draw a card/` **45**; `o:/if you would draw/` 26; "draw two cards instead" 12; "except the first one you draw" **10**; "next time you would draw a card this turn" 8 (the five *Words of* and three more); Lab Maniac's shape 5; "two or more cards" 2 |
+| **Draw** | a `DrawCard` arm | `DrawCard { player }` exists, no arm, no count field; two producers (`EffectPrimitive::DrawCards` loops it, the draw step proposes it), one performer (`draw_card`); `apply_replacements`' `inherited` set handed `{}` at its one call site (item 29) | `o:/would draw a card/` **45**; `o:/if you would draw/` 26; "draw two cards instead" 12; "except the first one you draw" **10**; "next time you would draw a card this turn" 8 (the five *Words of* and three more); Lab Maniac's shape 5; "two or more cards" 2 |
 | **Life** | `GainLife`/`LoseLife` arms | both exist, no arm; `LoseLife.cause` since RD-1; `never_happens` already drops a 0 gain (119.10) | "would gain life" **21** (six of them "twice"); "would lose life" 2; Ali from Cairo's clamp **7**; "can't gain life" **25** and "can't lose life" 2 — RS's, and `Restriction::Event` has **no `PlayerSet`** to hold them |
-| **Tokens** | `CreateTokens` | no variant; `Primitive::CreateToken` (one producer, Kalitas's rider) loops `propose_entry` one token per batch; a substituted token entry logs `from: Battlefield` (item 52) | "would create one or more tokens" 9; "twice that many … tokens" **10**; "would create … instead" 15; "that many … tokens are created instead" 9; "can't create tokens" 0 |
+| **Tokens** | `CreateTokens` | no variant; `EffectPrimitive::CreateTokens` (one producer, Kalitas's rider) loops `propose_entry` one token per batch; a substituted token entry logs `from: Battlefield` (item 52) | "would create one or more tokens" 9; "twice that many … tokens" **10**; "would create … instead" 15; "that many … tokens are created instead" 9; "can't create tokens" 0 |
 | **Counters** | doublers on `CounterChange` | arm exists since RB; `AddCounters` carries no *putter* and no *player* subject (`PlayerState.poison_counters: u32` hard-codes one kind); entry counters bypass it — `place_on_battlefield` calls `add_counters` directly (`game_state.rs:741`), which CR 122.6 says a doubler must see | "counters would be put on … instead" **21**; "that many plus one" 18; "would put one or more … counters" 7; "would get counters" 1 (a player); "can't have counters" 4 |
 | **Losing / winning** | `PlayerLoses`/`PlayerWins`, 6 cards | nothing: four SBA loops write `player_lost` directly (main item 6), `GameResult` lives on `Game`, `has_drawn_from_empty_library` is set and **never cleared**, and `advance_turn` and the priority loop rotate over lost players; nothing removes a lost player's objects (item 108) | "would lose the game" **4** (three "if", one "next time"); "would win the game" **0**; "can't lose" 11 and "can't win" 9 — RS's; effects that say "you win" 38 and "loses the game" 54, nearly all triggers |
 | **Mana** | `ProduceMana` | nothing — **two silent writers** (`mana.rs:91`, `resolve.rs:337`) and `GameEvent::ManaAdded` emitted at zero sites: RA's census missed it because nothing emitted | "if you tap a permanent for mana" **2**; "produces twice/three times" 3; "would add … mana … instead" 1; "for mana, add an additional" 8 — triggered mana abilities, CR 605.1b, item 6's |
-| **Discard** | "the pattern arm does not [exist]" | **it does**, since RB: `EventPattern::ZoneChange { cause: Some(Discarded) }`. What is missing is a producer — `Primitive::Discard` is `NotImplemented`; the cleanup discard is the only effect site and `Cost::Discard` the only other — and two pieces decision 8 names | "causes you to discard" **17**, sixteen of them "a spell or ability *an opponent controls* causes"; "would discard" 0 |
-| **Scry** (§10's Eligeth test) | "RE at the earliest" | `Primitive::Scry` is `NotImplemented` | "would scry" 2 |
+| **Discard** | "the pattern arm does not [exist]" | **it does**, since RB: `EventPattern::ZoneChange { cause: Some(Discarded) }`. What is missing is a producer — `EffectPrimitive::Discard` is `NotImplemented`; the cleanup discard is the only effect site and `Cost::Discard` the only other — and two pieces decision 8 names | "causes you to discard" **17**, sixteen of them "a spell or ability *an opponent controls* causes"; "would discard" 0 |
+| **Scry** (§10's Eligeth test) | "RE at the earliest" | `EffectPrimitive::Scry` is `NotImplemented` | "would scry" 2 |
 
 Two corrections the census forces, both argued below rather than absorbed:
 **skips go through the pipeline** with the proposal built by the turn machinery,
@@ -3555,16 +3555,16 @@ The titles, in order, so `§9 RE decision N` still lands; each was read against 
 
 | PR | Shape | Measured size | Risk |
 |---|---|---|---|
-| **RE-1 — skips, and the turn queue** — ✅ landed | `BeginTurn`/`BeginPhase`/`BeginStep`, three arms, three small performers emitting the three begin events; `advance_turn` as a queue drainer with proceed-past; `Primitive::ExtraTurn` and CR 500.7's order | Predicted **~1,700–1,900**; shipped **+1,770 / −155** before the docs. The three exhaustive matches and `pattern_watches` were exactly as counted; `Game::setup`'s "first turn" was a *new* site rather than an existing one, and `turn_rotation` was a field nobody predicted (§11 items 47, 48) | medium — and the risk landed where it was named: the fixtures, six of which counted turn positions by hand |
-| **RE-2 — the draw as a replaceable event** | `DrawCards` outer + `DrawCard.cause`; two pattern arms; `GameActionTemplate::DrawCards { n, player }`; the outer performer's decomposition with the inherited applied set (item 29's producer) | exhaustive matches **3** + `pattern_watches` **2**; `DrawCard` producers **2** rewritten to the outer, performer **1**, test constructions **1**; `execute_batch_inner`'s `inherited` **1** call site; `Primitive::DrawCards` **1**. Predicted **~550 engine, ~350 cards, ~800 tests ≈ 1,700–1,900** | **highest** — the first decomposition, whose defect is a hang, and the `cause` stamping rule across nested outers |
+| **RE-1 — skips, and the turn queue** — ✅ landed | `BeginTurn`/`BeginPhase`/`BeginStep`, three arms, three small performers emitting the three begin events; `advance_turn` as a queue drainer with proceed-past; `EffectPrimitive::TakeExtraTurn` and CR 500.7's order | Predicted **~1,700–1,900**; shipped **+1,770 / −155** before the docs. The three exhaustive matches and `pattern_watches` were exactly as counted; `Game::setup`'s "first turn" was a *new* site rather than an existing one, and `turn_rotation` was a field nobody predicted (§11 items 47, 48) | medium — and the risk landed where it was named: the fixtures, six of which counted turn positions by hand |
+| **RE-2 — the draw as a replaceable event** | `DrawCards` outer + `DrawCard.cause`; two pattern arms; `GameActionTemplate::DrawCards { n, player }`; the outer performer's decomposition with the inherited applied set (item 29's producer) | exhaustive matches **3** + `pattern_watches` **2**; `DrawCard` producers **2** rewritten to the outer, performer **1**, test constructions **1**; `execute_batch_inner`'s `inherited` **1** call site; `EffectPrimitive::DrawCards` **1**. Predicted **~550 engine, ~350 cards, ~800 tests ≈ 1,700–1,900** | **highest** — the first decomposition, whose defect is a hang, and the `cause` stamping rule across nested outers |
 | **RE-3 — life gain and loss as replaceable events** | `EventPattern::GainLife`, `LoseLife { cause }`; `AmountRewrite::LifeFloor`; `GameActionTemplate::{GainLife, LoseLife} { amount: TemplateAmount }`; `Restriction::Event.affected_players` | `pattern_watches` **2**; `apply_rewrite`'s `Amount` arm **1** and `Instead` arm **2**; `Restriction::Event` constructions **~6** + `is_prohibited`'s union **1**; `GainLife` producers **2**, `LoseLife` **3**, untouched. Predicted **~350 engine, ~450 cards, ~600 tests ≈ 1,400–1,600** | low-medium — patterns over events that already flow; the clamp is the one new arithmetic |
-| **RE-4 — token creation as one replaceable event** — ✅ landed | `CreateTokens` + its pattern arm; the plural entry batch (item 46); `CreateTokenIn` and `TokenCreated` (item 52); `Amount` over a `Vec` | exhaustive matches **3** ×2 variants; `Primitive::CreateToken` **1** producer + **1** performer restructured; `apply_rewrite`'s `Instead(ZoneChangeTo)` entry arm **1**. Predicted **~600 engine, ~350 cards, ~700 tests ≈ 1,650–1,850**; shipped **+1,867 / −171** — engine 594, cards 322, tests 951 — with the two loop findings' 90 lines in it, and the three exhaustive matches exactly as counted plus `pattern_watches`, `reads_the_amount` and `display.rs` (compiler-forced); `game_state.rs` needed nothing for the variants | medium — the first performer that proposes a batch from inside a performer, and the log line item 52 is about is the test |
+| **RE-4 — token creation as one replaceable event** — ✅ landed | `CreateTokens` + its pattern arm; the plural entry batch (item 46); `CreateTokenIn` and `TokenCreated` (item 52); `Amount` over a `Vec` | exhaustive matches **3** ×2 variants; `EffectPrimitive::CreateTokens` **1** producer + **1** performer restructured; `apply_rewrite`'s `Instead(ZoneChangeTo)` entry arm **1**. Predicted **~600 engine, ~350 cards, ~700 tests ≈ 1,650–1,850**; shipped **+1,867 / −171** — engine 594, cards 322, tests 951 — with the two loop findings' 90 lines in it, and the three exhaustive matches exactly as counted plus `pattern_watches`, `reads_the_amount` and `display.rs` (compiler-forced); `game_state.rs` needed nothing for the variants | medium — the first performer that proposes a batch from inside a performer, and the log line item 52 is about is the test |
 | **RE-5 — counters, on permanents and players** | `CounterChange`'s entry door and `by`; `AddCounters.by` and its `CounterSubject`; item 43's `EnterMods` player half; `Amount` on an entry's mods; `PlayerState`'s counter map (§2.16) | `pattern_watches` **1** more arm; `AddCounters` constructions **2** + performer **1**; `EnterMods`/`EnterModsTemplate` merge **2**; `apply_rewrite`'s `Amount` arm **1**; `poison_counters` readers **4** (one production, `sba.rs:142`) → the map. Predicted **~650 engine, ~550 cards, ~800 tests ≈ 1,900–2,100** | medium-high — top of the band; an `Amount` arm that edits `EnterMods` is new, and the subject enum touches every counter site |
-| **RE-6 — the game's end** | `PlayerLoses`, `PlayerWins`, their arms; four SBA loops → batch members; 704.7's player leg; the flag reset; `GameResult` onto `GameState`; `Primitive::{LoseGame, WinGame, SetLifeTotal}` (CR 119.5); 800.4j/k at two rotation sites; `--players 4` | exhaustive matches **3** ×2; `sba.rs` loops **4**; the dedupe **1**; `check_game_over` **1** + `Game.result` readers **~4**; `advance_turn` **1**, priority loop **1**; `fuzz_games` **~50 lines**. Predicted **~550 engine, ~400 cards, ~80 harness, ~800 tests ≈ 1,800–2,100** | **high** — top of the band; the sweep's shape changes, and the N-player half is measured for the first time |
+| **RE-6 — the game's end** | `PlayerLoses`, `PlayerWins`, their arms; four SBA loops → batch members; 704.7's player leg; the flag reset; `GameResult` onto `GameState`; `EffectPrimitive::{LoseGame, WinGame, SetLifeTotal}` (CR 119.5); 800.4j/k at two rotation sites; `--players 4` | exhaustive matches **3** ×2; `sba.rs` loops **4**; the dedupe **1**; `check_game_over` **1** + `Game.result` readers **~4**; `advance_turn` **1**, priority loop **1**; `fuzz_games` **~50 lines**. Predicted **~550 engine, ~400 cards, ~80 harness, ~800 tests ≈ 1,800–2,100** | **high** — top of the band; the sweep's shape changes, and the N-player half is measured for the first time |
 | **RE-7 — leaving the game (CR 800.4a–e, 800.4m)** | inside `PlayerLoses`' performer, as 800.4a says ("as soon as the player leaves"): owned objects leave the game with one `LeftTheGame` event each, control-changing rows in the departed player's favor end, their stack objects not represented by cards cease, objects they still control are exiled through `change_zone` with a new cause; 800.4b/d refusals at `propose_entry` and the token performer; 800.4e at combat assignment; 800.4m on the three duration registries | the five zone collections + the stack **6** sweeps; `ContinuousEffect` rows keyed by controller **1**; `propose_entry` **1**, `CreateTokens` **1**, `assign_combat_damage` **1**; `remove_expired_at_turn_start` **3**. Predicted **~400 engine, ~450 tests ≈ 800–950**, no cards: Act of Treason is in the pool and is the consumer both ways round | medium — the first sweep that removes objects from every zone at once, and the four-player fuzz is the only board that runs it unforced |
-| **RE-8 — discard and scry as events (CR 701.9, 701.22)** — ✅ landed | `Primitive::Discard` with 701.9b's chooser; **`ReplacementDef::by`** rather than the `caused_by` this row sized onto the zone-change pattern; `GameAction::Scry`, its arm, `Primitive::Scry` and two scry choice kinds. **The to-battlefield leg did not ship** — every printed customer is on a card in hand, which is CR 113.6 and critical-path item 6a (§11 item 87) | `resolve.rs` stubs **2** made real; `pattern_watches` **1** arm and no field, the cause predicate having moved off the pattern; exhaustive matches **3** for `Scry` plus `display.rs`, compiler-forced as in RE-4; `DecisionProvider` impls **0** — the CLI's prompt text only, the others being generic. Predicted at the design check **~200 types, ~430 engine, ~330 cards, ~600 tests, ~15 harness ≈ 1,575**; shipped **+1,737 / −115** — types 195, engine 445, cards 371, tests 710, harness 16 | low-medium, and it landed there; the risk that showed up was neither producer but CR 514.1's cleanup discard, which had been N events where the rule says one |
-| **RE-10 — extra phases, and the turn plan** — ✅ landed | `TurnPlan` + `PlannedPhase`; `drain`'s cursor becomes an index; `next_phase`'s chain deleted; `Primitive::ExtraPhases` splicing at the cursor; `Primitive::Untap` gains the `FilteredPermanents` arm | `next_turn_unit` **1** and `drain` **1** (the cursor), `next_phase` **1** deleted + **~8** readers; `GameState` **1** field, seeded **1** and rebuilt **1**; `Primitive` exhaustive matches **1**; `Primitive::Untap`'s recipient **1**. Predicted **~700 engine and cards, ~400 tests ≈ 1,100–1,300**; shipped **+1,066 / −171** — engine 149, state 136, types 24, cards 147, tests 600, seam 10. **Three of this row's counts were wrong** (see the section's findings): `next_phase` had one production caller and not ~8 readers, its wrap arm was already dead, and "re-counts nobody's fixtures" missed 46 hand-written positions. The split inverted — the engine half came in at 466 against ~700 because the seam's 46 sites are one line each, and the test half at 600 against ~400 | low-medium — the second and last rewrite of `advance_turn`, and the first turn structure that is data rather than a `match`; it changes no turn's *shape*, so nothing else's fixtures move |
-| **RE-9 — mana production as a replaceable event** — ✅ landed | `ProduceMana`, its arm, one performer replacing two writers, `ManaAdded` emitted, `tapped_for_mana` from the activation cost; **and**, added at the design check on §4's eighty-line rule, `GameActionTemplate::ProduceMana` for CR 106.12b's six type-changers, with Deep Water | exhaustive matches **3** + `reads_the_amount` + `display.rs`; writers **2** → **1**; `resolve_mana_effect` **1** (plus a signature the row did not count), `Primitive::ProduceMana` **1**; `pattern_watches` **1**; `substitute` **1** leg and three predicate arms. Predicted **~300 engine, ~200 cards, ~450 tests ≈ 950–1,150**, re-counted at the design check to **1,300–1,450**; shipped **+1,423 / −29** — engine 334, cards 285, tests 734, harness 14 | low on shape, **the one whose A/B could say no** — a proposal on every land tap. **It said yes: +1.2% at two seats, under the 2.5-point gate, and lever 2 stays unbuilt** |
+| **RE-8 — discard and scry as events (CR 701.9, 701.22)** — ✅ landed | `EffectPrimitive::Discard` with 701.9b's chooser; **`ReplacementDef::by`** rather than the `caused_by` this row sized onto the zone-change pattern; `GameAction::Scry`, its arm, `EffectPrimitive::Scry` and two scry choice kinds. **The to-battlefield leg did not ship** — every printed customer is on a card in hand, which is CR 113.6 and critical-path item 6a (§11 item 87) | `resolve.rs` stubs **2** made real; `pattern_watches` **1** arm and no field, the cause predicate having moved off the pattern; exhaustive matches **3** for `Scry` plus `display.rs`, compiler-forced as in RE-4; `DecisionProvider` impls **0** — the CLI's prompt text only, the others being generic. Predicted at the design check **~200 types, ~430 engine, ~330 cards, ~600 tests, ~15 harness ≈ 1,575**; shipped **+1,737 / −115** — types 195, engine 445, cards 371, tests 710, harness 16 | low-medium, and it landed there; the risk that showed up was neither producer but CR 514.1's cleanup discard, which had been N events where the rule says one |
+| **RE-10 — extra phases, and the turn plan** — ✅ landed | `TurnPlan` + `PlannedPhase`; `drain`'s cursor becomes an index; `next_phase`'s chain deleted; `EffectPrimitive::AddPhases` splicing at the cursor; `EffectPrimitive::Untap` gains the `FilteredPermanents` arm | `next_turn_unit` **1** and `drain` **1** (the cursor), `next_phase` **1** deleted + **~8** readers; `GameState` **1** field, seeded **1** and rebuilt **1**; `EffectPrimitive` exhaustive matches **1**; `EffectPrimitive::Untap`'s recipient **1**. Predicted **~700 engine and cards, ~400 tests ≈ 1,100–1,300**; shipped **+1,066 / −171** — engine 149, state 136, types 24, cards 147, tests 600, seam 10. **Three of this row's counts were wrong** (see the section's findings): `next_phase` had one production caller and not ~8 readers, its wrap arm was already dead, and "re-counts nobody's fixtures" missed 46 hand-written positions. The split inverted — the engine half came in at 466 against ~700 because the seam's 46 sites are one line each, and the test half at 600 against ~400 | low-medium — the second and last rewrite of `advance_turn`, and the first turn structure that is data rather than a `match`; it changes no turn's *shape*, so nothing else's fixtures move |
+| **RE-9 — mana production as a replaceable event** — ✅ landed | `ProduceMana`, its arm, one performer replacing two writers, `ManaAdded` emitted, `tapped_for_mana` from the activation cost; **and**, added at the design check on §4's eighty-line rule, `GameActionTemplate::ProduceMana` for CR 106.12b's six type-changers, with Deep Water | exhaustive matches **3** + `reads_the_amount` + `display.rs`; writers **2** → **1**; `resolve_mana_effect` **1** (plus a signature the row did not count), `EffectPrimitive::ProduceMana` **1**; `pattern_watches` **1**; `substitute` **1** leg and three predicate arms. Predicted **~300 engine, ~200 cards, ~450 tests ≈ 950–1,150**, re-counted at the design check to **1,300–1,450**; shipped **+1,423 / −29** — engine 334, cards 285, tests 734, harness 14 | low on shape, **the one whose A/B could say no** — a proposal on every land tap. **It said yes: +1.2% at two seats, under the 2.5-point gate, and lever 2 stays unbuilt** |
 
 **≈ 14,300–16,300 across ten, each inside the band, RE-5 and RE-6 at its top
 and RE-7 and RE-10 below its floor.** Hard orders: RE-2 → RE-3 (Words of Worship needs the draw pattern and
@@ -3591,7 +3591,7 @@ log has carried since it was written and nothing emitted — which is what item
 6's 2,656 "at the beginning of" triggers read. `advance_turn` rewritten as a
 drainer over CR 500.1's sequence with CR 500.11's proceed-past at all three
 levels; `GameState::turn_queue` (CR 500.7's stack) fed by
-`Primitive::ExtraTurn`, and `turn_rotation` beside it so an extra turn does not
+`EffectPrimitive::TakeExtraTurn`, and `turn_rotation` beside it so an extra turn does not
 move the natural rotation. `Rewrite::Prevent` is the skip; no new `Rewrite`
 arm. CR 508.8 and CR 800.4k joined the proposal site as rules ahead of the
 pipeline. Eon Hub (pooled), Yawgmoth's Bargain, Meditate, Time Walk, Moment of
@@ -3657,7 +3657,7 @@ Archive, Skullcrack. `is_prevention` untouched, as the section required.
 **Four things the sizing did not have.** `EventPattern::LoseLife` carries a
 `LifeLossCausePattern` and not a `LifeLossCause`, because the cause's `Damage`
 arm holds the damage's *source* and Ali is about damage from anything
-(`DestructionSourcePattern` is the precedent). `Primitive::Restrict` could only
+(`DestructionSourcePattern` is the precedent). `EffectPrimitive::Restrict` could only
 build an object-scoped row, so Skullcrack — its first printed customer — moved
 the target-filling from a demand to a marker (§11 item 57). `LifeFloor` is the
 first `AmountRewrite` arm `apply` cannot answer for, which is why the damage and
@@ -3684,13 +3684,13 @@ answers the *same* question in the same place. The rule that would catch it is
 
 #### RE-4 — token creation as one replaceable event (CR 614.16's token half, 111.5, 616.1g; items 46 and 52) — ✅ landed 2026-09-13
 
-**Shipped.** `Primitive::CreateToken` resolves as one `GameAction::CreateTokens
+**Shipped.** `EffectPrimitive::CreateTokens` resolves as one `GameAction::CreateTokens
 { defs, controller }`, whose performer creates the objects and proposes every
 entry as one contained batch (item 46's producer; CR 616.1g as the order of
 two loops); `EventPattern::CreateTokens` and `Rewrite::Amount(Multiplier)`
 over the `Vec`, repeating each def in place; a token's substituted entry is
 `GameAction::CreateTokenIn { object, zone }` — an appearance, announced as
-`GameEvent::TokenCreated`, with no `ZoneChange` at all (item 52); `TokenDef`
+`GameEvent::TokenCreated`, with no `ZoneChange` at all (item 52); `TokenDefinition`
 can say an ability, a supertype, rules text and an enchant filter, its name
 is CR 111.4's default when the effect gives none, and its power and toughness
 are `Option`s. Parallel Lives and Raise the Alarm pooled; Hordeling Outburst
@@ -3717,7 +3717,7 @@ the effect named, else CR 122.6a's default, the entry's controller;
 `Rewrite::Amount` rewrites a proposal's count and each matched kind in an
 entry's mods. `PlayerState.counters` is
 the kind → count map (`Poison`, `Energy`), CR 704.5c reads it, and
-`Primitive::GetCounters` is Oracle's "you get". Doubling Season whole,
+`EffectPrimitive::GetCounters` is Oracle's "you get". Doubling Season whole,
 Hardened Scales (pooled), Vorinclex, Monstrous Raider, Winding Constrictor,
 Live Fast, Primal Vigor. Sized ~1,850, shipped **+1,911 / −101** before the
 docs. `PERFORMANCE_POOL` 83 → 84. Item 43 closed and built — at the review,
@@ -3740,8 +3740,8 @@ loss loops as members of the CR 704.3 batch, deduped per player by
 `GameResult` on `GameState`, written by the `PlayerWins` performer and by a
 batch's settlement of CR 104.2a/104.4a; CR 104.1 at the chokepoint, the check
 and the priority loop; CR 800.4j at the rotation and the three turn-based
-actions a departed active player has nobody to perform; `Primitive::{LoseGame,
-WinGame, SetLifeTotal}`, `Primitive::Exile` made real, `AmountExpr::StartingLifeTotal`,
+actions a departed active player has nobody to perform; `EffectPrimitive::{LoseGame,
+WinGame, SetLifeTotal}`, `EffectPrimitive::Exile` made real, `AmountExpr::StartingLifeTotal`,
 `Condition::YourLibraryEmpty` with the gather's "as long as" leg; `fuzz_games
 --players N`. Laboratory Maniac (pooled), Exquisite Archangel, Stunning
 Reversal, Platinum Angel. Items 6 (the loss half), 112, 113 (the priority
@@ -3752,7 +3752,7 @@ half) and 123 close; 108 is re-dated and measured; 122 is re-owned.
 batch that ended the game perform nothing (§11 item 62). CR 704.3's "performed"
 is read off the event log, because a loss Exquisite Archangel replaced performs
 no member but its rider does, and Stunning Reversal's "immediately after" needs
-that to count (item 61). `Primitive::Exile` and CR 608.2m at the stack were
+that to count (item 61). `EffectPrimitive::Exile` and CR 608.2m at the stack were
 nowhere in the row: the Archangel's rider and Stunning Reversal's second
 instruction both exile the effect's own source. And the four-player run's first
 finding was the harness's own board — a departed seat still offered as an
@@ -3783,7 +3783,7 @@ is not a zone and `GameEvent::LeftTheGame` as its emitter. Clause 4's exile and
 CR 800.4c are one predicate — the effective controller is not in the game —
 asked at the departure and again at the two moments a control-changing effect
 can end. CR 800.4b and 800.4d's token half are refusals at `propose_entry`,
-`Primitive::CreateToken` and Layer 2's `SetController`; CR 800.4e is one
+`EffectPrimitive::CreateTokens` and Layer 2's `SetController`; CR 800.4e is one
 `retain` over the finished combat-damage assignments; CR 800.4m expires a
 departed seat's "until your next turn" rows in `next_turn_taker`, at the
 turn boundary that skips them. No cards — Act of Treason is the consumer both
@@ -3815,7 +3815,7 @@ decided at the close.
 same heading: the section as sized, the design check's nine decisions, what was
 built, what it measured, and the trace-page argument.*
 
-**Shipped:** `Primitive::Discard(n, DiscardChooser)` with CR 701.9b's default
+**Shipped:** `EffectPrimitive::Discard(n, DiscardChooser)` with CR 701.9b's default
 and "at random" choosers, N cards as one batch of N members; `GameAction::Scry`
 with `EventPattern::Scry`, `GameEvent::Scried` and a performer that reorders
 the library in the arm and proposes nothing; CR 701.22b as `never_happens`'
@@ -3894,10 +3894,10 @@ drainer indexes, rebuilt in place per turn, so a skipped turn builds no plan
 (CR 614.10a for free); `PlannedPhase`, holding a phase and **not** its steps,
 which is where CR 500.10's `Option<Vec<StepType>>` goes when item 6 makes it
 buildable; `TurnUnit::Phase(usize)`; `state::game_state::next_phase` **deleted**,
-its wrap arm having been dead already. `Primitive::ExtraPhases(Vec<PhaseType>)`
+its wrap arm having been dead already. `EffectPrimitive::AddPhases(Vec<PhaseType>)`
 splices at `cursor + 1`, and CR 500.8's *"most recently created phase will occur
 first"* is that splice's own behaviour with no comparator anywhere.
-`Primitive::Untap` gains the `EffectRecipient::FilteredPermanents` arm and both
+`EffectPrimitive::Untap` gains the `EffectRecipient::FilteredPermanents` arm and both
 its recipient paths join one batch (CR 603.2c). Aggravated Assault, registered
 **unpooled**; `PERFORMANCE_POOL` +0 as predicted, with a `--require` row instead.
 
@@ -4065,7 +4065,7 @@ function::functions_in` asked of every ability the sweeps read; the affected
 side's zone check in `set_affects` in place of the `debug_assert`, with Rest
 in Peace, Leyline of the Void and Nephalia Academy saying what their cards
 say; `GameAction::ShuffleLibrary`, `GameEvent::LibraryShuffled` and
-`Primitive::ShuffleLibrary` for the card's rider; Darksteel Colossus (pooled)
+`EffectPrimitive::ShuffleLibrary` for the card's rider; Darksteel Colossus (pooled)
 and Nexus of Fate (registered) with three fixtures. `Board::seed` and
 `membership` untouched. The engine arm is `IDENTICAL` to `main` at two seats
 and four; the numbers are the archive's "Measure" and `fuzz-record.md`'s
@@ -4118,7 +4118,7 @@ are not gated on this doc beyond RB items 7–8.
 document, `plans/cost-architecture.md` (2026-09-07), and CM-1 is in. The
 paragraph below is kept as written. (Audit 2026-08-25):
 "interleaved" has left it with no home, and it is not small — the
-`apply_cost_modifications` stub, the `SourcePower`-class `AmountExpr` gap, and
+`apply_cost_modifications` stub, the `ThisObjectsPower`-class `AmountExpr` gap, and
 CR 613.11/601.2f sequencing all live there (`codebase-state.md`, Before
 Replacement effects → item 3 of the Layers section). Commander tax runs through
 it, so it blocks the Commander skeleton being *playable*, not just complete.
@@ -4371,7 +4371,7 @@ the bug.
 
 37. **The gate that decides an arm ships fired against `RetargetSpec`, and caught the arm §9 named.** → archive
 
-38. **`ObjectFilter::NotSource` was refused in an affected set, and the instrument that measured it as harmless measured the wrong thing.** → archive
+38. **`ObjectFilter::NotThisObject` was refused in an affected set, and the instrument that measured it as harmless measured the wrong thing.** → archive
 
 ### Found by the RD-4 review (2026-09-09)
 
@@ -4421,7 +4421,7 @@ the bug.
 
 ### Found by building RE-3 (2026-09-12)
 
-57. **`Primitive::Restrict` could only build an object-scoped row, and its first printed customer is the one that needed a player-scoped one.** → archive
+57. **`EffectPrimitive::Restrict` could only build an object-scoped row, and its first printed customer is the one that needed a player-scoped one.** → archive
 
 58. **The CR 616.1 suppression premise was written about damage for the third time in three PRs, and it is now a property of the type.** → archive
 

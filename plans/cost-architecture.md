@@ -162,7 +162,7 @@ Four consequences that shape everything below:
   engine policy, not the CR's (§3.11, §8 item 3, CM-4).
 - `StackEntry.cast_from` is recorded before 601.2f (CR 903.8's fact, §3.8).
 - `Condition` has a static evaluator (`engine/layers/condition.rs`, LI-3)
-  and a test-only settled-board wrapper; `AmountExpr::SourcePower` has one
+  and a test-only settled-board wrapper; `AmountExpr::ThisObjectsPower` has one
   evaluator and two refusals (`codebase-state.md` main item 57).
 - `PermanentFilter` is the engine's only characteristic filter, and every
   matcher of it is written for a permanent (`targeting.rs`, `compute.rs`).
@@ -331,7 +331,7 @@ check and no behaviour to test. The matcher that answers it,
 `targeting::permanent_matches_filter_in_frame`, keeps its body and becomes
 `object_matches_filter_in_frame` (since 2026-10-14 the one leaf table answers
 it, asked through `object_matches_filter_of_source`, §4 and
-`layers-architecture.md` §3.4); `NotSource` and `PowerLE` answer for a spell as for any object;
+`layers-architecture.md` §3.4); `NotThisObject` and `PowerLE` answer for a spell as for any object;
 `Token` and `ByOwner` read the `GameObject`, which a spell also is. The
 **zone leaf** item 9 wants on the same type is not part of CM-0 — a rename
 with a semantic change in it is two PRs wearing one name.
@@ -554,7 +554,7 @@ trigger phase will add ("a reader, not a language"). It is a reader over
 `Board::settled()` at the full layer ceiling, so every leaf answers as the
 live pass would have at its last layer.
 
-`Condition` gains one leaf, **`SourceUntapped`** — Trinisphere's clause, and
+`Condition` gains one leaf, **`ThisObjectUntapped`** — Trinisphere's clause, and
 the same words open Winter Orb and Static Orb (Scryfall, 2026-09-07). It
 reads `PermanentState.tapped`, a status no layer writes (CR 110.5), so
 `board::condition_reads` declares nothing for it and it can never be a
@@ -588,10 +588,10 @@ moves the card; land play and activation have the same pair
 which the why panel words (`setup-architecture.md` §7c). The affordability
 half is `codebase-state.md` item 162's, designed in `mana-architecture.md`.
 
-### 3.7 The dynamic-amount evaluator, and `SourcePower`'s third reader — the argument, made once (built, CM-2)
+### 3.7 The dynamic-amount evaluator, and `ThisObjectsPower`'s third reader — the argument, made once (built, CM-2)
 
 `codebase-state.md` main item 57 warns that a cost-modification evaluator for
-`SourcePower` would be its third, and that "the answer depends on which board
+`ThisObjectsPower` would be its third, and that "the answer depends on which board
 the caller is entitled to". The entry path's asymmetry (§5b of
 `replacement-architecture.md`) exists because the *source* of an entry
 replacement can be the entering object itself, whose frame is hypothetical.
@@ -599,7 +599,7 @@ replacement can be the entering object itself, whose frame is hypothetical.
 either a permanent on the battlefield or the spell on the stack, and in
 neither case is there a hypothetical frame in play — 613.11 says the board is
 finished, and the spell's stack frame is its real one. The evaluator reads
-the source's memoized frame for `SourcePower` and the real battlefield for
+the source's memoized frame for `ThisObjectsPower` and the real battlefield for
 `CountOf`, with "you" the source's controller — the caster, for the spell's
 own ability — and nothing else is defensible. That argument is the whole of
 the design.
@@ -618,12 +618,12 @@ already resolves "you" to the frame's controller.
 depends on which board the caller is entitled to — resolves into a statement
 about which *object* the caller means by "source": the cost pipeline always
 hands the evaluator **the ability's own source** (the permanent for a `Spells`
-subject, the spell for `Itself`), so `object == source`, and `SourcePower`
+subject, the spell for `Itself`), so `object == source`, and `ThisObjectsPower`
 would read `chars.power` with no cross-object read at all. The walk cannot say
 that — there `object_id` is the *affected* object and `origin.source` is
 somewhere else, which is the CR 613.8 dependency it refuses on purpose.
 
-**`SourcePower` is answered in the reader and still refused by the walk**, and
+**`ThisObjectsPower` is answered in the reader and still refused by the walk**, and
 the pair of tests is the argument above stated twice. The first draft of this
 section shipped no arm at all, on the grounds that Golden-Tail Trainer waits for
 item 6 — but that was an argument about the *card*, and
@@ -636,7 +636,7 @@ more, because the amount is read off the source's **effective** frame.
 2026-09-07). "This spell costs {X} less to cast, where X is …" is **33** printed
 cards. Of those, **2** read a creature's power, and one of the two — Maelstrom
 Muse — is a trigger-created effect with a duration, so it is §3.10's
-`Primitive::ModifyCost` and not this arm. `SourcePower` therefore serves
+`EffectPrimitive::ModifyCost` and not this arm. `ThisObjectsPower` therefore serves
 **one** printed static: Golden-Tail Trainer. The population is not the reason to
 build it; the argument is.
 
@@ -652,7 +652,7 @@ cards are the `CountOf` population and they are covered.
 `Itself` + `ReduceGeneric(CountOf(PermanentsMatching(…you control)))`
 (702.41a), Myr Enforcer and Frogmite are vanilla bodies with nothing else on
 them, and 75 + 289 cards is the population. Golden-Tail Trainer's arm
-(`SourcePower` on a battlefield source) is the same evaluator with one more
+(`ThisObjectsPower` on a battlefield source) is the same evaluator with one more
 match arm, and its card still waits: its second ability is an attack trigger
 (critical-path item 6), and registering it with half its text would wear its
 name while behaving differently (`engineering-practices.md#cards-and-pools`).
@@ -713,8 +713,8 @@ that carries it lands with the subject. ~80 lines with its first consumer,
 after CM-3.
 
 "Spells cost {1} more to cast this turn" is a cost effect *created by a
-resolution* and needs a duration (CR 611.2a). It is `Primitive::ModifyCost(def,
-Duration)` into a `DurationRegistry<…>` — RS-1's `Primitive::Restrict` and
+resolution* and needs a duration (CR 611.2a). It is `EffectPrimitive::ModifyCost(def,
+Duration)` into a `DurationRegistry<…>` — RS-1's `EffectPrimitive::Restrict` and
 `state/restrictions.rs`, shape for shape — and `gather` gains a registry
 source beside the sweep. `Effect::CostModification` refuses to resolve
 (`resolve.rs`), as `Replacement` and `Restriction` do, so an author reaching
@@ -1043,8 +1043,8 @@ the same player.
 | `state/continuous_effects.rs::RegistryScopeSummary` | `any_granted_cost_modification`, `any_copied_cost_modification` |
 | `engine/zones.rs::cleanup_zone_state` | removes the source |
 | `engine/resolve.rs` | the refusal arm |
-| `engine/layers/condition.rs`, `board.rs` | `SourceUntapped`; `settled_holds` public |
-| `types/effects.rs` | `Effect::CostModification(Box<_>)`, `Effect::as_cost_modification`, `Condition::SourceUntapped` |
+| `engine/layers/condition.rs`, `board.rs` | `ThisObjectUntapped`; `settled_holds` public |
+| `types/effects.rs` | `Effect::CostModification(Box<_>)`, `Effect::as_cost_modification`, `Condition::ThisObjectUntapped` |
 | `decision/question.rs`, `decision/ask.rs`, `ui/cli.rs` | `OrderCostReductions`, asked through `ask_order_of_objects`, the label |
 
 **CM-2 adds five, and changes one of CM-1's** (2026-09-07):
@@ -1055,7 +1055,7 @@ the same player.
 | `engine/cost_determination/gather.rs` | source 2, its gate leg, and `collect`/`applies_to` shared by both sources |
 | `engine/cost_determination/total.rs` | `is_reduction` and `apply_one_reduction` — `ReduceGeneric` joins the ordering prompt and reads its amount at application |
 | `types/cost_modification.rs` | `CostSubject::Itself`, `CostChange::ReduceGeneric`, `CostModificationDef::itself`, and the two gate predicates |
-| `objects/card_data.rs` | `CardDataBuilder::affinity_for`, and `keyword` → `keyword_flag` (45 sites) so the two can coexist |
+| `objects/card_data.rs` | `CardDataBuilder::affinity_for`, and `keyword` → `flag_keyword` (45 sites) so the two can coexist |
 | `state/game_state.rs` | `register_static_effects` records a source only when its subject can apply from the battlefield |
 
 ---
@@ -1068,8 +1068,8 @@ the same player.
 | PR | Shape | Measured size | Risk |
 |---|---|---|---|
 | **CM-0 — `PermanentFilter → ObjectFilter`** | the rename `roadmap-v2.md` A5 scheduled, pulled forward because CM-1 is its first non-permanent consumer (§3.2). No zone leaf, no behaviour | 275 occurrences / 25 `src/` files, 119 / 18 test files, 56 plan lines; `cargo build --all-targets` and a green suite are the whole check | low — pure rename; the one hazard is a doc line left saying the old name, and grep is the test |
-| **CM-1 — the cost-modification pipeline** | §3.1–3.6: the type, the gate, the sweep over sources, 601.2f's order, the prompt, the preview, `SourceUntapped`; no `Itself`, no `ReduceGeneric`, no `not_below` (their phases'). **Consumers:** Thalia, Guardian of Thraben (increase, **pooled**), Goblin Electromancer (reduction), Trinisphere (direct-total, conditional). Fixtures: a self-tapping sphere for lock-in across 601.2g; a kicked spell; an alternative-cost spell; three small reducers for the floor | §5's 11 sites; ~400 new engine lines in `cost_modification/`, ~250 across the sites, ~350 of cards, ~600 of tests | **medium** — the first cast-time sweep; the preview is the site that can disagree with the engine, and the merge step touches every cast |
-| **CM-2 — the spell's own cost abilities** ✅ | `CostSubject::Itself` (source 2), `CostChange::ReduceGeneric(AmountExpr)`, the evaluator §3.7 argues for (`CountOf` and `SourcePower` over the finished board), affinity lowered to it, the preview reading the hand frame's cost abilities (113.6e). **And the `CardDataBuilder::keyword` → `keyword_flag` rename** (42 sites in 16 `src/` files, 3 in tests; zero behaviour, its own commit), because affinity is the first keyword a builder writes that is not a flag. **Consumers:** Myr Enforcer, Frogmite (affinity for artifacts; one pooled — the pool's first self-reduction and the first `CountOf` at cast time) | 1 source, 1 arm, 1 evaluator (~120), a builder helper, 2 cards, ~250 of tests: ~600 | low-medium — the evaluator is a third reader of `AmountExpr` and item 57's warning is answered in §3.7 |
+| **CM-1 — the cost-modification pipeline** | §3.1–3.6: the type, the gate, the sweep over sources, 601.2f's order, the prompt, the preview, `ThisObjectUntapped`; no `Itself`, no `ReduceGeneric`, no `not_below` (their phases'). **Consumers:** Thalia, Guardian of Thraben (increase, **pooled**), Goblin Electromancer (reduction), Trinisphere (direct-total, conditional). Fixtures: a self-tapping sphere for lock-in across 601.2g; a kicked spell; an alternative-cost spell; three small reducers for the floor | §5's 11 sites; ~400 new engine lines in `cost_modification/`, ~250 across the sites, ~350 of cards, ~600 of tests | **medium** — the first cast-time sweep; the preview is the site that can disagree with the engine, and the merge step touches every cast |
+| **CM-2 — the spell's own cost abilities** ✅ | `CostSubject::Itself` (source 2), `CostChange::ReduceGeneric(AmountExpr)`, the evaluator §3.7 argues for (`CountOf` and `ThisObjectsPower` over the finished board), affinity lowered to it, the preview reading the hand frame's cost abilities (113.6e). **And the `CardDataBuilder::keyword` → `flag_keyword` rename** (42 sites in 16 `src/` files, 3 in tests; zero behaviour, its own commit), because affinity is the first keyword a builder writes that is not a flag. **Consumers:** Myr Enforcer, Frogmite (affinity for artifacts; one pooled — the pool's first self-reduction and the first `CountOf` at cast time) | 1 source, 1 arm, 1 evaluator (~120), a builder helper, 2 cards, ~250 of tests: ~600 | low-medium — the evaluator is a third reader of `AmountExpr` and item 57's warning is answered in §3.7 |
 | **CM-3 — lock-in's payment side** ✅ | `Cost::Sacrifice(filter, n)` paid through the chokepoint with a `Question` for which permanent, as a spell's additional cost and as a mana ability's cost; a mandatory additional cost (`AdditionalCost` today is all optional, CR 118.8b); the mana component is already paid *first* (§3.3), so a split that fails has paid nothing else — and CR 732.1's "any payments already made are canceled" turned out to need nothing added — §3.12 is the answer and the gate. **Consumers:** Altar's Reap + Thunderscape Familiar (CR 601.2h's own example, a named board); Krark-Clan Ironworks + Foundry Inspector (the lock-in through the window, §3.11); Mind Stone (the 732.1 board, its trigger half left for item 6) | 2 payment arms + 1 check arm in `costs.rs`, 1 prompt, 1 `ask_choose_additional_costs` change, 5 cards, ~350 of tests: ~800 | low — payment machinery with the CR's own board and the banned deck's as the tests |
 | **CM-4 — the mana window and the payer** ✅ | `run_mana_ability_window` opens only when the locked mana component is non-empty (601.2g) and then runs until the player declines or no ability is left (605.3a) — it also stopped the moment the pool covered the cost, which was a payer's policy in the engine's loop (§3.11, §8). The policy moved to **two** decorators, not one: `autopilot::ManaWindowStop<D>` takes the stop, `ui::AutoPayer<D>` takes `ChooseManaTypesToPayGeneric` and `OrderCostReductions`, and CM-3's sacrifice choice stays the wrapped provider's (§3.4's criterion). Clients compose; `--no-auto-pay` drops the stack. **Consumers:** the loop's step 3 with CM-3's cards, no new card needed; the fuzz harness | ~35 in the window, ~290 decorators, ~60 wiring, ~330 tests: ~715 | medium — every cast's prompt sequence passes through it; the A/B is the check, and it found the one board where the payer's stop is narrower than the engine's was |
 | **`hybrid-and-phyrexian-payment` — hybrid, Phyrexian and X payment (a sized slot, not a design)** | §2.1's other half. 601.2b's announcement of a nonhybrid equivalent and of Phyrexian halves (a `Question`, before 601.2f); `ManaPool::pay`/`can_pay` branches for `Hybrid`, `MonoHybrid`, `Phyrexian`, `HybridPhyrexian` (`pay_life` for the latter, through the chokepoint), and a `ManaSymbol` arm for CR 107.4e's colorless hybrids `{C/W}`, which no arm can hold (one card, Ulalek, Fused Atrocity; item 212's census); an activated ability's `{X}`, which CR 602.2b's run of 601.2b announces and `activate_ability` never asks for (`x_value: None`; 145 cards); the existence check's arms for them, `mana-architecture.md` §3.2, which switch on with the payment's (the AI cannot cast a hybrid card today); `ask_choose_mana_types_to_pay_generic`'s tally; mana value with X on the stack (202.3e — a characteristic, read off the `StackEntry`); `{Q}` exists as `Cost::UntapSelf` and its atoms want annotations. **A note for the Scryfall parser that `hybrid-and-phyrexian-payment` or Phase 8 writes:** a printed cost's symbol order is not WUBRG — two-color costs follow the color wheel's shorter arc ({G}{U}, {R}{W}), shards and wedges have their own — and `ManaCost` equality is *sequence* equality, so a parser must keep the printed order for display and comparisons must be by multiset. `ATOM-107.4e/f-*` (7 `NEW`), `ATOM-202.3*` (7) | 6 sites; ~1 PR | medium — `ManaPool::pay` is on every cast |
@@ -1296,7 +1296,7 @@ with Trinisphere forced beside it — 158 / 157 in 108 games and 193 / 192 in 13
 - **Golden-Tail Trainer**: the *card*, with item 6 — its second ability is an
   attack trigger (item 6 has landed; the card is still unregistered), and a card wearing its name with half its text is what
   `engineering-practices.md#cards-and-pools` forbids. Its *mechanism* is in:
-  `settled_amount` answers `SourcePower` and `fixtures::power_reducer`
+  `settled_amount` answers `ThisObjectsPower` and `fixtures::power_reducer`
   is the fixture that consumes it (§3.7). Registering the printed card is then
   a card change with no engine change behind it.
 - **Cost abilities in other zones** (emblems, Convergence of Dominion): §3.1,
@@ -1392,7 +1392,7 @@ not on this list and CM-3 confirmed it stays off** (§3.12).
 The sweep §3.2 sized, and nothing else: 275 sites in 25 `src/` files, 119 in
 18 test files, the live plan docs, and the three `permanent_matches_filter*`
 matchers renamed with it. `EffectRecipient::FilteredPermanents` and
-`SelectionFilter::Permanent` keep their names — both still name permanents.
+`ObjectOrPlayerFilter::Permanent` keep their names — both still name permanents.
 Zero warnings, the suite green, and a same-seed `fuzz_games` diff against
 `main` identical outside the timing block. No zone leaf (layers item 9's).
 
@@ -1413,11 +1413,11 @@ computed" is not computed on the common board (§3.1, §4); and the evaluator is
 a **reader over one leaf table**, so `codebase-state.md` item 57 closes with
 "there is no third evaluator" rather than with a third one (§3.7).
 
-`SourcePower` is answered in the reader and refused by the walk, with a test
+`ThisObjectsPower` is answered in the reader and refused by the walk, with a test
 each way and a fixture — `power_reducer` — consuming it, since the objection
 to Golden-Tail Trainer was always about the card's *name* and never about the
 arm. Myr Enforcer is pooled and Frogmite registered; the `keyword` →
-`keyword_flag` rename went first, alone. The A/B's middle arm is `IDENTICAL` to
+`flag_keyword` rename went first, alone. The A/B's middle arm is `IDENTICAL` to
 `main` on `performance` — on the second run: the first found two gates asking
 about a body where the question was about a subject (§8 items 6a and 7).
 

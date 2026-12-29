@@ -551,8 +551,8 @@ is derivable; where each name was read is not, and the gate needs the names.
     the creating ability, X), when it was created (603.7a), the turns it
     may trigger in, and, once its source has left, the frame the source left
     with (CR 113.7a's last known information). Since TR-3b it also names
-    what its creator's instruction acted on (`Referred`, CR 603.7c,
-    `Effect::Remember`); a reflexive trigger's window (603.12) is TR-3c's.
+    what its creator said it refers to (`Referred`, CR 603.7c, the recipient
+    of `EffectPrimitive::CreateDelayedTrigger`); a reflexive trigger's window (603.12) is TR-3c's.
   - `next_extra_turn_id` and `next_delayed_trigger_id`: the counters the
     two ids come from; no fact about the game.
 - **Added by TR-3b (2026-10-08)**:
@@ -1072,9 +1072,9 @@ with `plans/references/vocabulary-census.py` when a design needs it.
   `LifeLossCausePattern`, `ObjectFact`, `PlayerFact`, `ReplacementKindFilter`,
   `TapStatus`, `TargetedBy`, `TriggerCondition`, `TurnFact`
 - **settings** — how many, how often, how long, how rounded, which kind of
-  ability: `AbilityType`, `ActivationRestriction`, `ChoiceSide`,
+  ability: `AbilityType`, `ActivationRestriction`,
   `DelayedDuration`, `DelayedTurn`, `ExtraPhasesAfter`, `InherentAbility`,
-  `ModalCount`, `Multiplicity`, `PatternFill`, `PickCount`, `ReflexiveForm`,
+  `ModalCount`, `Multiplicity`, `PatternFill`, `ReflexiveForm`,
   `ReplacementClass`, `Rounding`, `TriggerLimit`, `TriggerOrigin`,
   `TriggerTier`, `Uses`, `OfferedNumbers`
 - **keys** — a thing named by identity: `AttackTarget`, `ObjectOrPlayer`,
@@ -1114,9 +1114,6 @@ with `plans/references/vocabulary-census.py` when a design needs it.
 #### `ObjectAntecedent`
 - `ThisObject` — **owns** "this object", the ability's source (CR 113.7).
 - `TriggerEventObject` — **owns** "that creature", a trigger's participant (CR 608.2c).
-
-#### `ChoiceScope`
-- `ChoosersPermanents` — **owns** "a permanent of their choice", the chooser's own.
 
 #### `Condition`
 - `Player` — **holds** a `PlayerSet` and the fact asked of each player in it.
@@ -1179,7 +1176,7 @@ with `plans/references/vocabulary-census.py` when a design needs it.
 - `ThisObject` — **kept**: the spellings read alike, so #297's fold into `Object(ObjectAntecedent::ThisObject)` was retired with item 340 (`route-review`, 2026-10-29).
 - `Controller` — **kept**: the spellings read alike, so #297's fold into `Player(PlayerRef::You)` was retired with item 341 (`route-review`, 2026-10-29).
 - `Target` — **owns** "target [something]" (CR 115.1), holding an `ObjectOrPlayerFilter`.
-- `Choose` — **owns** "choose [something]" (CR 608.2d), holding an `ObjectOrPlayerFilter`.
+- `Choose` — **owns** "choose [something]" and an edict's "a [permanent] of their choice", as the effect applies (CR 608.2d), holding a `Choice` of objects and its `Choosers`.
 - `SameTargetInstanceAs` — **owns** "that target", an instance announced earlier (CR 115.3); a recipient refuses `ObjectAntecedent::TargetOfInstance`, its value-reading twin.
 - `TriggerEventObject` — **kept**: the spellings read alike, so #297's fold into `Object(ObjectAntecedent::TriggerEventObject)` was retired with item 340 (`route-review`, 2026-10-29).
 - `TriggerEventPlayer` — **kept**: the spellings read alike, so #297's fold into `Player(PlayerRef::TheEventsPlayer)` was retired with item 341 (`route-review`, 2026-10-29).
@@ -1191,7 +1188,6 @@ with `plans/references/vocabulary-census.py` when a design needs it.
 - `FilteredObjectsIn` — **owns** "every object matching [a filter] in [zones]".
 - `Host` — **kept**: the spellings read alike, so #297's fold into `Object(ObjectAntecedent::ThisObjectsHost)` was retired with item 340 (`route-review`, 2026-10-29).
 - `AllOf` — **not a word**: a union of recipients, acted on at once (CR 608.2f).
-- `ChosenBy` — **owns** "a [permanent] of their choice" as the effect applies (CR 608.2d), holding a `Choice`.
 
 #### `EntersAttacking`
 - `Chosen` — **not a word**: CR 508.4's choice by the controller.

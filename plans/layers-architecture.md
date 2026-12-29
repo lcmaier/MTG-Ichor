@@ -115,7 +115,7 @@ pub struct EffectiveCharacteristics {
 
     // --- Abilities (layer 6), two channels ---
     /// The CR 702 keywords whose whole meaning is their presence.
-    pub keyword_flags: HashSet<KeywordFlag>,
+    pub flag_keywords: HashSet<FlagKeyword>,
     /// Every other ability: a keyword with a parameter or an ability body,
     /// and all non-keyword text. Shared, written through `Arc::make_mut`.
     pub abilities: Arc<Vec<AbilityDef>>,
@@ -236,10 +236,10 @@ The two share `source` and `timestamp` (they are created simultaneously; the tim
 pub enum ObjectSet {
     /// "This permanent" (the source itself). Layer 6 static abilities
     /// like "this creature has flying" use this.
-    SourceOnly,
+    ThisObjectOnly,
     /// "Creatures you control" etc. Data-driven filter — reuse the
-    /// existing `SelectionFilter` infrastructure from targeting.
-    Filter(SelectionFilter),
+    /// existing `ObjectOrPlayerFilter` infrastructure from targeting.
+    Filter(ObjectOrPlayerFilter),
     /// A concrete set captured at effect creation time. Pump spells
     /// ("target creature gets +2/+2 UEOT") use this — the target is
     /// fixed at resolution, not re-queried.
@@ -247,13 +247,13 @@ pub enum ObjectSet {
 }
 ```
 
-**Decision:** reuse `SelectionFilter` (data-driven) rather than function pointers. Rationale: serialization, debugging, and the dependency-algorithm static check can inspect filter fields. Function pointers would force the dependency algorithm into the "hypothetical check" path unnecessarily often.
+**Decision:** reuse `ObjectOrPlayerFilter` (data-driven) rather than function pointers. Rationale: serialization, debugging, and the dependency-algorithm static check can inspect filter fields. Function pointers would force the dependency algorithm into the "hypothetical check" path unnecessarily often.
 
 **Amendment (2026-08-23) — the filter is stored unresolved.** As shipped, the variant is `Filter { filter: ObjectFilter }`, and it briefly also carried a `controller: Option<PlayerId>` resolved from `ObjectFilter::ByController(PlayerRef::You)` at registration. That was wrong: CR 109.5 makes a static ability's "you" the source's **current** controller, so a value snapshotted when the source entered the battlefield is stale the moment control of the source changes.
 
 `compute::object_matches_filter` now resolves the `PlayerRef` during the walk, which puts the whole of "does this object match" in one function instead of splitting it across the filter and a sibling field.
 
-(The variant gained `zones: ZoneSet` at LJ, §13c decision 3, and the enum gained `Host` at LH-1, §13a: as built, `ObjectSet { SourceOnly, Filter { filter, zones }, Fixed(Vec<ObjectId>), Host }`, defined in `types/effects.rs` for its second reader, replacement's `affected_objects`.)
+(The variant gained `zones: ZoneSet` at LJ, §13c decision 3, and the enum gained `Host` at LH-1, §13a: as built, `ObjectSet { ThisObjectOnly, Filter { filter, zones }, Fixed(Vec<ObjectId>), Host }`, defined in `types/effects.rs` for its second reader, replacement's `affected_objects`.)
 
 - `EffectOrigin::StaticAbility` → the source's effective controller, asked at `layer_index` (§5.2's descending ceiling, never the full one — same request `static_ability_still_exists` makes).
 - `EffectOrigin::Resolution` → `ContinuousEffect.controller`, fixed when the effect began (CR 611.2c).
@@ -282,9 +282,9 @@ They part at four leaves, at `Owner`, and under `Not`.
 
 Three implementors: `FilterPlayers` (a source always, earlier targets never); `TextReferents`, built from a `you` and a `FilterIdentity`, for a selection and, through `for_effect`, for a restriction's or replacement instance's source and controller; and `TriggerReferents`. One predicate, `player_ref_names(game, who, player, referents) -> Option<bool>` (`None` when it names the source's owner and there is no source), answers "does this `PlayerRef` name `player`" for both tables' `ByController` and `ByOwner` arms, for `player_ref_is` and for `SourceFilter::matches`. The table's vocabulary (`FilterRefusal`, `EarlierTargets`) moves with it; `FilterIdentity` stays the selection side's.
 
-*No refusal policy on the trait.* Every missing fact refuses, and the table reads every refusal as no at its edge, a malformed one loud in a debug build. **As built (#250's review): no asker sees a refusal.** Every caller outside the table wanted yes or no; the two that kept a refusal misused it — target validation turned it into an error string nothing read, skipping the debug check, and an entry copy's condition into a failed entry — so `GameState`'s entries return `bool`. The walk never lacks a source, so `NotSource` and `Owner` never refuse there. The one fact it lacks, earlier targets, is a question a continuous effect's affected set cannot be asked (`compute`'s own comment on the arm says so), so refusing it keeps the walk's no in release and makes it loud in a debug build.
+*No refusal policy on the trait.* Every missing fact refuses, and the table reads every refusal as no at its edge, a malformed one loud in a debug build. **As built (#250's review): no asker sees a refusal.** Every caller outside the table wanted yes or no; the two that kept a refusal misused it — target validation turned it into an error string nothing read, skipping the debug check, and an entry copy's condition into a failed entry — so `GameState`'s entries return `bool`. The walk never lacks a source, so `NotThisObject` and `Owner` never refuse there. The one fact it lacks, earlier targets, is a question a continuous effect's affected set cannot be asked (`compute`'s own comment on the arm says so), so refusing it keeps the walk's no in release and makes it loud in a debug build.
 
-*Every asker passes the referents it holds.* Some hold a source and pass none today: a replacement pattern's object and damage-source filters (`replacement/gather.rs`), an auxiliary move's filter (`pipeline.rs`'s `not_auxiliary`) and a cost modification's spell filter (`cost_determination/gather.rs`). Their `NotSource` and `Owner` would refuse; they pass the source instead, which also makes `cost-architecture.md` §3.2's "`NotSource` and `PowerLE` answer for a spell as for any object" true.
+*Every asker passes the referents it holds.* Some hold a source and pass none today: a replacement pattern's object and damage-source filters (`replacement/gather.rs`), an auxiliary move's filter (`pipeline.rs`'s `not_auxiliary`) and a cost modification's spell filter (`cost_determination/gather.rs`). Their `NotThisObject` and `Owner` would refuse; they pass the source instead, which also makes `cost-architecture.md` §3.2's "`NotThisObject` and `PowerLE` answer for a spell as for any object" true.
 
 *Case by case.*
 
@@ -294,17 +294,17 @@ Three implementors: `FilterPlayers` (a source always, earlier targets never); `T
 | `ByController(Owner)` | the source's owner | the *tested object's* owner | the source's owner; refused (`NoSource`) with no source |
 | `ByOwner(Owner)` | the source's owner | always true | the source's owner; refused with no source |
 | `Token`, `ByOwner` of a gone object | false | refused (`ObjectGone`) | refused, not malformed; the walk cannot reach it, since it asks only objects it holds frames for |
-| `NotSource` | `id != source` | refused with no source | refused with no source; the walk always has one |
-| `OtherThanInstance` (since item 154, `SelectionFilter::Another`, out of this table) | false | refused outside an announcement | refused, malformed |
+| `NotThisObject` | `id != source` | refused with no source | refused with no source; the walk always has one |
+| `OtherThanInstance` (since item 154, `ObjectOrPlayerFilter::Another`, out of this table) | false | refused outside an announcement | refused, malformed |
 | `PowerLE` with no power | false | refused (`NoPower`), malformed | refused, **not** malformed |
 | `And`, `Or` | short-circuit | a refusal in the left arm ends the walk | Kleene's: an arm that decides (`false` for `And`, `true` for `Or`) decides whichever side it is on; otherwise the left arm's refusal |
 | `Not` | `!` | the refusal passes through | the refusal passes through |
 
 *Why `PowerLE` refuses and is not malformed.* CR 208.3: "A noncreature permanent has no power or toughness". A land is neither "power 2 or less" nor, through `Not(PowerLE(3))`, "power 4 or greater", so neither `false` nor its negation is the answer: a refusal, passing through `Not`, read as no. The walk's `false` gets the negation wrong, the one place the two tables disagree on an answer rather than on a refusal. Asking it of a land is a filter meeting a board, not a card asking what its site cannot answer, so it joins `ObjectGone` as the rules' no and stops panicking. The Kleene connectives follow from that: once a refusal is an ordinary missing truth value, `Or(PowerLE(2), Token)` asked of a noncreature token is still true, where today's left-to-right `?` answers no.
 
-*`Owner` gets one meaning in a predicate.* Predicates read it three ways today: the tested object's owner (the selection table, so every trigger subject filter and replacement `ObjectSet`), the source's owner (the walk and `player_ref_is`), and "you" (`SourceFilter`). They become one, the source's owner, which is `PlayerRef::Owner`'s own doc and the printed reading: `o:"its owner controls"` finds 2 cards (Scryfall, 2026-10-14), and Xantcha, Sleeper Agent's "can't attack its owner or planeswalkers its owner controls" names its own owner (the other, Become the Pilot, names its host's owner, which no `PlayerRef` spells). The tested object's own owner has no printed customer and is not a player the text names; if one comes, it is a relation leaf, as `NotSource` is. An *action*'s `Owner` keeps its own meaning, the owner of the object acted on (§3.5's `resolve_set_controller`, the pipeline's `entering_controller` and `putter_of`): `o:"under its owner's control"` finds 223.
+*`Owner` gets one meaning in a predicate.* Predicates read it three ways today: the tested object's owner (the selection table, so every trigger subject filter and replacement `ObjectSet`), the source's owner (the walk and `player_ref_is`), and "you" (`SourceFilter`). They become one, the source's owner, which is `PlayerRef::Owner`'s own doc and the printed reading: `o:"its owner controls"` finds 2 cards (Scryfall, 2026-10-14), and Xantcha, Sleeper Agent's "can't attack its owner or planeswalkers its owner controls" names its own owner (the other, Become the Pilot, names its host's owner, which no `PlayerRef` spells). The tested object's own owner has no printed customer and is not a player the text names; if one comes, it is a relation leaf, as `NotThisObject` is. An *action*'s `Owner` keeps its own meaning, the owner of the object acted on (§3.5's `resolve_set_controller`, the pipeline's `entering_controller` and `putter_of`): `o:"under its owner's control"` finds 223.
 
-*Answers that move.* None is reachable by a registered card: none writes `PowerLE`, `Owner` in a filter or a `SourceFilter`, or `OtherThanInstance` outside an announcement. Each is a fixture shown failing on the old tree first: `Not(PowerLE(3))` in a static ability's set no longer reaches a land; `PowerLE` asked of a land by a `matched` asker stops panicking in a debug build; an `Or` with a refusing arm beside a true one is true; `ByController(Owner)` and `ByOwner(Owner)` read the source's owner on the selection side; `SourceFilter::ControlledBy(Owner)` reads the source's owner, not its controller; and `NotSource` answers in the filters that now pass their source. The close-out predicts every row IDENTICAL.
+*Answers that move.* None is reachable by a registered card: none writes `PowerLE`, `Owner` in a filter or a `SourceFilter`, or `OtherThanInstance` outside an announcement. Each is a fixture shown failing on the old tree first: `Not(PowerLE(3))` in a static ability's set no longer reaches a land; `PowerLE` asked of a land by a `matched` asker stops panicking in a debug build; an `Or` with a refusing arm beside a true one is true; `ByController(Owner)` and `ByOwner(Owner)` read the source's owner on the selection side; `SourceFilter::ControlledBy(Owner)` reads the source's owner, not its controller; and `NotThisObject` answers in the filters that now pass their source. The close-out predicts every row IDENTICAL.
 
 ### 3.5 `EffectModification` + `CharacteristicCategory`
 
@@ -355,11 +355,11 @@ pub enum EffectModification {
 
     // --- Layer 6 --- (as built, 2026-08-23)
     // Two channels, because `EffectiveCharacteristics` has two fields.
-    // `KeywordFlag` is the CR 702 keywords whose whole meaning is their
+    // `FlagKeyword` is the CR 702 keywords whose whole meaning is their
     // presence; anything parameterized or with an ability body is an
     // `AbilityDef`. See `types::keywords` for the four-quadrant map.
-    GrantKeywordFlag(KeywordFlag),
-    RemoveKeywordFlag(KeywordFlag),
+    GrantFlagKeyword(FlagKeyword),
+    LoseFlagKeyword(FlagKeyword),
     /// Behind an `Arc` — `AbilityDef` contains an `Effect`, so the recursion
     /// is real, and the row is cloned with every fork.
     /// Clears `is_characteristic_defining` on application (CR 604.3a(2)).
@@ -397,7 +397,7 @@ pub enum EffectModification {
 
 **Amendment (2026-08-23, Layer 2 phase) — `SetController` carries a `PlayerRef`, not a `PlayerId`.** Same correction §3.4 records for `ObjectSet::Filter`, and for the same rule. CR 109.5 makes a static ability's "you" the *current* controller of the object it is on, so a resolved id stored at registration is a snapshot — Mind Control's "You control enchanted creature" has to follow the Aura when the Aura itself changes hands. `compute::resolve_set_controller` resolves it during the walk through the same `FilterPlayers` a filter's `ByController` uses, so `EffectOrigin::StaticAbility` asks the source and `EffectOrigin::Resolution` reads `ContinuousEffect.controller`, which CR 611.2c locked when the spell resolved.
 
-It also keeps `GameState::static_primitive_rows` a pure map from primitive to rows. That table has no game, no source and no controller, so a `PlayerId` here would have forced `Primitive::GainControl` to stay in the catch-all arm the loud-lowering work exists to empty.
+It also keeps `GameState::static_primitive_rows` a pure map from primitive to rows. That table has no game, no source and no controller, so a `PlayerId` here would have forced `EffectPrimitive::GainControl` to stay in the catch-all arm the loud-lowering work exists to empty.
 
 Two per-variant decisions, both deliberate:
 
@@ -486,7 +486,7 @@ pub enum Duration {
     /// CR 611.2b's "for as long as" durations tied to the object that made
     /// the effect: it ends as that object leaves the battlefield, or stops
     /// enchanting or equipping (`Duration::ends_with_its_source`).
-    WhileSourceOnBattlefield,
+    WhileThisObjectOnBattlefield,
     WhileEnchanted,
     WhileEquipped,
 
@@ -888,7 +888,7 @@ This is the single read-side chokepoint. All wrappers route through `compute_cha
 
 ### 11.2 Cast pipeline
 
-Cost modification (CR 601.2f) isn't part of the layer system, but some cost-modifying effects are continuous effects (e.g., "spells cost 1 more to cast"). ~~Phase 6 (replacement effects) covers this; `CostRestriction` registry exists already.~~ `plans/cost-architecture.md` owns it (2026-09-07): a cost effect is discovered off its source's *effective* ability list at CR 601.2f — the frame it reads is this system's finished output (CR 613.11) — and is never a registry row. Layers don't touch it — but they now *serve* it twice: `condition::settled_holds` (CM-1) and `compute::settled_amount` (CM-2) are read-side views of this system at the full ceiling, one line each, for a post-layer consumer that has no pass of its own. Critical-path item 6's intervening "if" is the third caller of the first; a `SourcePower` arm, when a card wants one, goes in the second and not in `evaluate_amount` (`cost-architecture.md` §3.7).
+Cost modification (CR 601.2f) isn't part of the layer system, but some cost-modifying effects are continuous effects (e.g., "spells cost 1 more to cast"). ~~Phase 6 (replacement effects) covers this; `CostRestriction` registry exists already.~~ `plans/cost-architecture.md` owns it (2026-09-07): a cost effect is discovered off its source's *effective* ability list at CR 601.2f — the frame it reads is this system's finished output (CR 613.11) — and is never a registry row. Layers don't touch it — but they now *serve* it twice: `condition::settled_holds` (CM-1) and `compute::settled_amount` (CM-2) are read-side views of this system at the full ceiling, one line each, for a post-layer consumer that has no pass of its own. Critical-path item 6's intervening "if" is the third caller of the first; a `ThisObjectsPower` arm, when a card wants one, goes in the second and not in `evaluate_amount` (`cost-architecture.md` §3.7).
 
 **Exception:** effects that change whether something is a creature (Layer 4) affect what can be targeted by a cast spell. The cast pipeline already calls `is_creature` → wrappers → layers. Works transparently after Phase LA.
 
@@ -1184,7 +1184,7 @@ reproduces them.
 | SipHash of `Uuid` keys | ~25% | every memo, object and battlefield lookup hashes a 16-byte id with SipHash-1-3; `hash_one::<&Uuid>` is 22.1% inclusive |
 | `malloc` and `free` | ~24% | almost all of it the clones below |
 | `memcpy` | 7.4% | moving `AbilityDef`s and frames |
-| clone and drop glue of the ability tree | ~6% | `Effect::clone` is 10.5% inclusive; `ManaOutput`, `Vec<Cost>`, `AmountExpr`, `drop_glue::<Primitive>` |
+| clone and drop glue of the ability tree | ~6% | `Effect::clone` is 10.5% inclusive; `ManaOutput`, `Vec<Cost>`, `AmountExpr`, `drop_glue::<EffectPrimitive>` |
 | sorting | ~3.3% | `battlefield_ordered` and `battlefield_ids_ordered` sort by timestamp on every call, 5.1% inclusive |
 | the engine's own logic | the rest | `compute_characteristics`' own body is 0.5% |
 
@@ -1377,8 +1377,8 @@ Each phase is a single bounded deliverable. Tests green at the end of each phase
    - Synthesize counter-derived 7c effects from `PermanentState.counters`.
    - Zone-scope fast-path for hidden zones (§5.1).
 5. Rewire existing `oracle/characteristics.rs` wrappers to call `compute_characteristics`.
-6. **Direct-`card_data` read audit** (deferred-migration item): grep for `obj.card_data.{keyword_flags,colors,types,subtypes,power,toughness,name}` outside `oracle/characteristics.rs` and `engine/put_on_stack.rs` (cast-zone legality is pre-stack). Migrate each direct read to a wrapper call OR document why the direct read is correct. Expected output: a list commit + migration edits.
-7. Modify `AbilityDef` to carry a `Keyword(KeywordAbility)` variant; `CardData.keyword_flags` is retained as a write-time convenience but readers go through `EffectiveCharacteristics.abilities`. Add `is_characteristic_defining: bool` and `origin: AbilityOrigin` fields to `AbilityDef` (defaults: false, `PrintedRulesText`). No non-default producers yet.
+6. **Direct-`card_data` read audit** (deferred-migration item): grep for `obj.card_data.{flag_keywords,colors,types,subtypes,power,toughness,name}` outside `oracle/characteristics.rs` and `engine/put_on_stack.rs` (cast-zone legality is pre-stack). Migrate each direct read to a wrapper call OR document why the direct read is correct. Expected output: a list commit + migration edits.
+7. Modify `AbilityDef` to carry a `Keyword(KeywordAbility)` variant; `CardData.flag_keywords` is retained as a write-time convenience but readers go through `EffectiveCharacteristics.abilities`. Add `is_characteristic_defining: bool` and `origin: AbilityOrigin` fields to `AbilityDef` (defaults: false, `PrintedRulesText`). No non-default producers yet.
 8. Stub `ExpirationPredicate` AST (§15.1) with a minimal leaf set. No evaluator yet — just the types so `Duration::WhileCondition` compiles.
 
 **Exit criteria:**
@@ -1553,7 +1553,7 @@ carry the numbers, `fuzz-record.md` the re-recorded tables.
 
 - **Animate Dead** — triggered abilities (item 6), text-changing effects, and
   enchanting a card in a graveyard.
-- **Aura Finesse** — `Primitive::Attach` plus the pool's first multi-target spell.
+- **Aura Finesse** — `EffectPrimitive::Attach` plus the pool's first multi-target spell.
 - **Pacifism** — `combat-restrictions`, which wants item 7 first.
 - **CR 613.7m** APNAP timestamp ordering — same rule family, already ledgered
   under "Before card breadth" item 4, and driven by `CreateTokens` (RE) and
@@ -1650,7 +1650,7 @@ filter over *permanents*; a filter over cards in a graveyard, Deeproot
 Historian's "Merfolk and Druid cards in your graveyard have retrace", is
 layers item 9's zone-reaching variant, and main item 64's `ObjectFilter`
 rename is its precursor), a `Host` row's host is a permanent,
-a `SourceOnly` row's source is a permanent (a `StaticAbility` row's source is
+a `ThisObjectOnly` row's source is a permanent (a `StaticAbility` row's source is
 on the battlefield, or is the entering object), and a `Fixed` row names what
 it names — anywhere, which is why `Fixed` is the one variant that adds
 members beyond the battlefield (a pump spell's target that has since died).
@@ -1957,10 +1957,10 @@ the set is right:
   on the set, where its reach is a value, not in the tree, where it is a
   search.
 - **`targeting.rs`'s four matchers must not see it.** A selection filter's
-  zone is already carried by `SelectionFilter`'s own variant —
+  zone is already carried by `ObjectOrPlayerFilter`'s own variant —
   `Creature` is the battlefield, `SpellOnStack` the stack. A leaf would oblige
   all five matchers to answer a question four of them have already answered,
-  and `ObjectFilter::NotSource`'s precedent is that a matcher which cannot
+  and `ObjectFilter::NotThisObject`'s precedent is that a matcher which cannot
   answer a leaf must *refuse* it rather than guess.
 
 And the objection worth stating out loud, because the tree records it:
@@ -2070,7 +2070,7 @@ a working-set change. Inside §4's 1,500–2,500 band with room, so one PR.
 graveyards lose all abilities." (Scryfall, verified 2026-09-14.) Item 9's
 correction 1 names it the right first card: its source is on the battlefield,
 so it needs nothing from CR 113.6, only the zone-scoped filter and a
-`LoseAllAbilities` row reaching a graveyard. `Primitive::LoseAllAbilities`
+`LoseAllAbilities` row reaching a graveyard. `EffectPrimitive::LoseAllAbilities`
 already exists and already maps to `Channels::ABILITIES | Channels::KEYWORDS`
 (`board.rs:430`), so no new primitive.
 
@@ -2323,7 +2323,7 @@ review, 2026-10-25):* a statement is a fact about the ability and a predicate
 one about the game, and the leaf held both. Every ability's statement is
 `Effect::FunctionsIn(ZoneSet, effect)` at its effect's root, static or
 triggered, found by the peels every reader already takes
-(`with_its_condition`, `as_trigger`), loud anywhere else (the static
+(`condition_and_body`, `as_trigger`), loud anywhere else (the static
 lowering, the resolver, and a registry test). A trigger's binding takes it as
 the ability triggers, as it takes the def (CR 113.7a), and the dispatch and
 the resolution ask it beside the intervening "if" (CR 603.4). Option B's two
@@ -2405,8 +2405,8 @@ paid for.
   zone and has no producer outside two unit tests. One leaf, CR 113.6b's own
   vocabulary; the battlefield is `SourceInZone(ZoneSet::BATTLEFIELD)`. Its
   `condition_reads` arm declares nothing, because no layer writes an object's
-  zone — the `SourceUntapped` precedent exactly.
-- `Condition::All(Vec<Condition>)` — Wonder's "and". §15.1 already plans it
+  zone — the `ThisObjectUntapped` precedent exactly.
+- `Condition::AllOf(Vec<Condition>)` — Wonder's "and". §15.1 already plans it
   (`And(Vec<Condition>)` in the sketch) and §13b decision 5's rule is that the
   enum grows a leaf when a registered card needs one. No card uses a
   conjunction today, so this is its first.
@@ -2418,7 +2418,7 @@ decision:
 // Wonder — "As long as this card is in your graveyard and you control an
 // Island, creatures you control have flying."
 Effect::Conditional(
-    Condition::All(vec![
+    Condition::AllOf(vec![
         // CR 113.6b — the clause that says where this ability functions.
         Condition::SourceInZone(ZoneSet::GRAVEYARD),
         Condition::Player { players: PlayerSet::You, fact: PlayerFact::ControlsPermanent(ObjectFilter::BySubtype(Subtype::Land(LandType::Island))) },
@@ -2587,7 +2587,7 @@ deferrals are §2.3's, not this row's**.
 |---|---|---|
 | **113.6** (default) | **ships** — the base arm | Abilities of an instant or sorcery on the stack, everything else on the battlefield. Every registered card is its consumer; ATOM-113.6-001 is its atom, and it is Wonder's negative half |
 | **113.6a** CDAs everywhere | **ships as an assertion** | Already true, and not through this predicate: `engine/layers/cda.rs` applies CDAs off the object's own effective list and `compute_non_member` walks them in any zone (CR 604.3a(3) — "CDAs are never registry effects"). The predicate returns `ZoneSet::ALL` for `is_characteristic_defining`, which is a *statement of agreement* with a path that does not consult it. ATOM-113.6a-001, Tarmogoyf in a graveyard |
-| **113.6 for a `KeywordFlag`** | **not reached, and the gap is new** | Quadrant ① keywords are frame *characteristics*, not `AbilityDef`s (`plans/glossary.md`, “quadrant”), and `seed_frame` seeds them from the card in every zone — so this predicate never sees one. A Wonder in a graveyard still reports flying, which CR 113.6 says it should not. Found by writing Wonder and **recorded rather than fixed**: nothing reads a non-battlefield object's keyword flags for a rules decision, so there is no arm to apply. `codebase-state.md`'s A5 finding owns it |
+| **113.6 for a `FlagKeyword`** | **not reached, and the gap is new** | Quadrant ① keywords are frame *characteristics*, not `AbilityDef`s (`plans/glossary.md`, “quadrant”), and `seed_frame` seeds them from the card in every zone — so this predicate never sees one. A Wonder in a graveyard still reports flying, which CR 113.6 says it should not. Found by writing Wonder and **recorded rather than fixed**: nothing reads a non-battlefield object's keyword flags for a rules decision, so there is no arm to apply. `codebase-state.md`'s A5 finding owns it |
 | **113.6b** states its zones | **ships — the new facility** | **Wonder**. Decision 5's field, the registration leg, the existence leg |
 | **113.6c** states where it doesn't | **ships, as a spelling of 113.6b** | `ZoneSet::ALL.without(z)`, and `EVERYWHERE_BUT_BATTLEFIELD` is already a constant LJ wrote for Grist and Mycosynth Lattice. **No second arm and no card claimed** — a fixture asserts the complement round-trips through the same field |
 | **113.6d** cost abilities on the stack | **ships as a move** | Was answered by `CostSubject::applies_from_battlefield`; it became `functioning_zones`' arm, which takes the ability through `as_cost_modification` and returns `ZoneSet::STACK` when `applies_to_its_own_object` holds, else CR 113.6's default. The method was deleted (0146cc75), not left delegating. Registered and pooled consumers: `phase_cm_cards`' two affinity cards. Its twin `applies_to_its_own_object` **stays** — it is a subject-identity question, not a zone question, and its doc comment already forbids collapsing the pair |
@@ -2640,7 +2640,7 @@ row's half; its affected set is on the battlefield, which LJ already does.
 keeping.** It said Wonder "has two abilities and they function in different
 zones" — Flying on the battlefield through CR 113.6's default arm, the grant in
 the graveyard through 113.6b — so one card would exercise both arms. Half of
-that is wrong: **Wonder's flying is a `KeywordFlag`, not an `AbilityDef`**
+that is wrong: **Wonder's flying is a `FlagKeyword`, not an `AbilityDef`**
 (`plans/glossary.md`'s quadrant ①), so the predicate never sees it and `seed_frame`
 gives it to the card in every zone. Decision 4's last row is the gap that
 falls out.
@@ -2679,7 +2679,7 @@ rather than left delegating (0146cc75).
 | | Site | Size |
 |---|---|---:|
 | `engine/zone_function.rs` — `functioning_zones`, `functions_in`, `stated_zones`, the fourteen-subrule walk-through, unit tests | new module | ~210 |
-| `Condition::SourceInZone(ZoneSet)` replacing `SourceOnBattlefield`, and `Condition::All(Vec<Condition>)` — the variants, the `holds` arms, the `condition_reads` arms | `types/effects.rs`, `engine/layers/condition.rs`, `engine/layers/board.rs` | ~90 |
+| `Condition::SourceInZone(ZoneSet)` replacing `SourceOnBattlefield`, and `Condition::AllOf(Vec<Condition>)` — the variants, the `holds` arms, the `condition_reads` arms | `types/effects.rs`, `engine/layers/condition.rs`, `engine/layers/board.rs` | ~90 |
 | `GameObject.timestamp` (CR 613.7d) — the field, `move_object`'s stamp, token and setup creation, `PermanentState.timestamp` deleted, ~16 reads rerouted | `objects/object.rs`, `engine/zones.rs`, `state/{game_state,battlefield}.rs`, `engine/layers/board.rs` | ~130 |
 | `register_static_effects(id, controller, zone)` + `arrive_in_zone`, the shared door `move_object` and `put_token_into` both needed | `state/game_state.rs`, `engine/zones.rs` | ~70 |
 | `cleanup_zone_state`'s narrow zone-general leg + `remove_static_by_source` | `engine/zones.rs`, `state/continuous_effects.rs` | ~50 |
@@ -2745,7 +2745,7 @@ them (`RowNote`: whether it existed, who "you" was, whether CR 613.6 had
 locked it). A card there is walked alone with the notes when something asks
 — `compute_non_member`, `PassMembership::LeftOut` — and its frame is
 memoized, the notes beside the memo's frames at their epoch. A static row's
-source joins the pass when a row can write it (its own `SourceOnly` row,
+source joins the pass when a row can write it (its own `ThisObjectOnly` row,
 anywhere, or a row reaching its left-out zone), which fixed Grist, the
 Hunger Tide in every zone. A zone stays in the pass when a row reaching it
 is dynamic, or when two effects of one layer reach it and `Channels` cannot
@@ -2804,12 +2804,12 @@ pub enum Condition {
     ObjectIsTapped(ObjectRef),
     ObjectIsAttacking(ObjectRef),
     ObjectIsBlocking(ObjectRef),
-    ObjectHasCounterCount { object: ObjectRef, counter: CounterType, cmp: Ordering, n: u32 },
+    ObjectHasCounterCount { object: ObjectRef, counter: CounterKind, cmp: Ordering, n: u32 },
     // Player predicates.
-    PlayerControls { player: PlayerRef, filter: SelectionFilter },
+    PlayerControls { player: PlayerRef, filter: ObjectOrPlayerFilter },
     PlayerLifeCompare { player: PlayerRef, cmp: Ordering, n: i32 },
     // Zone predicates.
-    ZoneContainsCard { owner: PlayerRef, zone: Zone, filter: SelectionFilter },
+    ZoneContainsCard { owner: PlayerRef, zone: Zone, filter: ObjectOrPlayerFilter },
     // Combinators.
     And(Vec<Condition>),
     Or(Vec<Condition>),
@@ -2944,7 +2944,7 @@ Essential reading before Phase LA starts:
 - CR 613 full text.
 - `mtgsim/src/oracle/characteristics.rs` (current single-point wrapper module; receive rewiring).
 - `mtgsim/src/state/battlefield.rs:12-100` (existing `PermanentState` with `timestamp`, `power_modifier`, `toughness_modifier`, `counters`).
-- `mtgsim/src/types/effects.rs:290-322` (layer-annotated `Primitive` variants already defined).
+- `mtgsim/src/types/effects.rs:290-322` (layer-annotated `EffectPrimitive` variants already defined).
 - `design_doc.md:636-664` (hybrid dependency algorithm — adopted verbatim in §9).
 - `atomic-tests/phase-index-phase-5-layers.md` (test scope grounding).
 - `atomic-tests/pass0-dependency-map.md §8` (cross-cutting architecture decisions).

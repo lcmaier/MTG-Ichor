@@ -104,7 +104,7 @@ Re-counted against the tree: item 361's `picking(` uses are 176 in 36 files
 (175 when measured), of which the 33 that depend on order move; `EffectRecipient::`
 occurs 272 times in `mtgsim/src` (item 154's sizing said 146 construction
 sites in September), which is why decision 3 moves item 154's exclusion into
-`SelectionFilter` and leaves `EffectRecipient`'s arms alone;
+`ObjectOrPlayerFilter` and leaves `EffectRecipient`'s arms alone;
 `ObjectFilter::OtherThanInstance` has 25 uses to re-point. Item 154 counted 8
 cards printing "each mode must target a different player"; Scryfall and the
 census both read 7 today, Chaos Balor's text no longer saying it.
@@ -504,7 +504,7 @@ how it looks.
 
 **The problem.** CR 601.2b chooses modes before 601.2c announces targets, and
 an unchosen mode announces nothing (700.2c). The stored instance lists
-(`AbilityDef::instances`, `CardData::spell_instances`, built once per card so
+(`AbilityDef::target_instances`, `CardData::spell_instances`, built once per card so
 castability never walks the tree) see a `Modal` node as declaring nothing
 (item 153). `StackEntry.chosen_modes` is `Vec<usize>` with no writer (item
 31), the resolution's `Modal` arm is an error (`engine/resolve.rs:521`), and a
@@ -515,7 +515,7 @@ copy keeps the original's modes (700.2g, `spell-copies`).
   adjacent, 700.2d); the resolution's `Modal` arm walks those modes and no
   others. **The per-mode instance lists live in the modal node**, one on each
   `Mode`, filled by `CardDataBuilder::build` in the pass that fills
-  `AbilityDef::instances`. The tree holds instance lists in six places (the
+  `AbilityDef::target_instances`. The tree holds instance lists in six places (the
   card, `objects/card_data.rs:57` and `:182`; the delayed trigger's template,
   `types/triggers.rs:1937`; the pending trigger, `:2190`; the dispatch,
   `engine/triggers/dispatch.rs:604`; the trigger's state,
@@ -524,7 +524,7 @@ copy keeps the original's modes (700.2g, `spell-copies`).
   activation and placement all read a chosen mode's list through the node and
   none gains a field. The announcement concatenates the chosen modes' lists
   after the node's own and never walks the tree. **A mode is its own instance scope**: a back-reference
-  inside a mode (`EffectRecipient::SameInstanceAs`) counts from the mode's
+  inside a mode (`EffectRecipient::SameTargetInstanceAs`) counts from the mode's
   first instance, since no printed mode refers to another mode's target, and
   a repeated mode's second copy announces its own targets.
   *Clone cost*: none: `chosen_modes` is already on `StackEntry` (24 bytes,
@@ -543,7 +543,7 @@ copy keeps the original's modes (700.2g, `spell-copies`).
   another target", CR 115.4) cannot exclude a player today, because the
   exclusion is an `ObjectFilter` leaf (`OtherThanInstance`) and a player or
   "any target" filter carries none. The leaf is deleted and its 25 uses
-  re-pointed to one wrapper any filter takes, `SelectionFilter::Another`,
+  re-pointed to one wrapper any filter takes, `ObjectOrPlayerFilter::Another`,
   other than every earlier instance in its scope (the review dropped the
   instance number: every printed "another" excludes all the targets its
   sentence named before it); the two enumeration arms that push players without
@@ -643,7 +643,7 @@ casting has the payment (`plan_payment`, the 601.2g window, `pay_costs`). What
 is missing is a payment inside a resolution, and where "unless" is spelled.
 
 - **A. CR 118.12a's own reading: a `Pay` instruction inside `Optional`.** A
-  new `Primitive::Pay { costs }` pays as the resolving instruction's player,
+  new `EffectPrimitive::Pay { costs }` pays as the resolving instruction's player,
   through the casting path's `plan_payment` and `pay_costs`, with CR 605.3a's
   mana window opened first (ATOM-605.3a-002), and answers `Does` when paid.
   "Unless P pays C, do E" is written
@@ -914,7 +914,7 @@ applies, each its own mechanic's. Two remember what they chose
 before (Garth One-Eye's card name, The Toymaker's Trap's number), through
 decision 2's record of what an ability has chosen. Today `Question::ChooseOpponent`
 is the one such kind (Akroan Horse's opponent), and `DecisionOption` has `Color`,
-`Player`, `Number` and `CounterType`.
+`Player`, `Number` and `CounterKind`.
 
 **The problem.** Each value is one rule's question, CR 608.2d's, with a
 different set of answers; a client, the AI harness and the log each need to
@@ -932,10 +932,10 @@ know what is being chosen and among what.
   its `source` as subject and its options a typed arm:
   `DecisionOption::CreatureType(CreatureType)`, `LandType(LandType)`,
   `CardType(CardType)` (the three enums `types/card_types.rs` already has),
-  `Keyword(KeywordFlag)` (`types/keywords.rs`), `CardName`, `Word`.
+  `Keyword(FlagKeyword)` (`types/keywords.rs`), `CardName`, `Word`.
   *Upkeep*: `Question`'s exhaustive matches gain ten arms and rename one; a
   client words each.
-- **B. One kind, `ChooseValue { source, value: ValueKind }`**, with the same
+- **B. One kind, `Choose { source, value: ValueKind }`**, with the same
   option arms. *Upkeep*: one arm in each exhaustive match, and a heuristic
   that keys on the kind matches the inner enum too.
 
@@ -976,7 +976,7 @@ target: it is made as the effect applies (CR 608.2d), hexproof and shroud do
 not stop it (they stop targeting, 702.11b, 702.18a), and a spell with no
 creature to choose can still be cast. The engine has the three backwards.
 `EffectRecipient::Choose` is collected with the instances of "target"
-(`Effect::instances`), announced at cast in `Target`'s arm
+(`Effect::target_instances`), announced at cast in `Target`'s arm
 (`engine/put_on_stack.rs:336`), and must have a legal choice before the
 spell is offered (`oracle/mana_helpers.rs:443`). No registered card
 constructs one, so no game plays wrong today; the first card that writes one
@@ -1092,7 +1092,7 @@ The step's words on a choose question (item 437) are in neither, moved to
 `information-model` with the owner's two conditions.
 
 **`mana-provenance`'s design comes before `costs-and-choices-at-resolution`**
-(the owner, 2026-11-06, #314): `Primitive::Pay` goes through the cast's
+(the owner, 2026-11-06, #314): `EffectPrimitive::Pay` goes through the cast's
 `plan_payment`, whose generic split that design's source axis reshapes.
 
 **Fuzz A/B, predicted per PR.** `options-named-by-what-they-are` changes no
@@ -1173,7 +1173,7 @@ Three places it differs from decision 5's words:
 - **The survivors stay ids.** `ChosenTargets` gains nothing: the walk finds each
   survivor's share in the announcement by identity, since one instance never
   holds a target twice (CR 601.2c). No second list is kept in step.
-- **The atom's copy of the total is read by nothing.** `Effect::instances` hands
+- **The atom's copy of the total is read by nothing.** `Effect::target_instances` hands
   the announcement recipients and no atom, so the clause carries the total and
   the atom prints it, both from one argument of `deal_damage_divided` and
   `distribute_counters`; a registry test keeps them equal. A shield prints none.
@@ -1216,14 +1216,14 @@ Where it differs from decision 6's words:
 - **Asked after the batch performs**, so a row an object registered is the effect it
   generates, and no record or zone moves. Rows reaching only their object are not asked.
 - **Roles have no arm**: each generates a continuous effect, so the row check asks (item
-  409 owns CR 303.7a). **No test over every entry batch**: `CreateToken` is one definition,
+  409 owns CR 303.7a). **No test over every entry batch**: `CreateTokens` is one definition,
   so distinct arrivals come only from until-returns, and `--census` read none asked.
 
 ### `modes-chosen-and-resolved` — a mode chosen, targeted and resolved — ✅ landed 2026-11-07
 
 PR #318, the first of `modal-spells-and-abilities`' two: 2,035 lines of code and tests
 touched (1,882 added) against ~1,500–2,300.
-- **The node** (decision 2): `Effect::Modal(Box<ModalNode>)`, its count `Exactly`,
+- **The node** (decision 2): `Effect::Modal(Box<ModeList>)`, its count `Exactly`,
   `Range`, `X` or `RaisedIf`, its chooser `ModeChooser::Controller`, and each `Mode`
   with its own instance list. A mode is named by `ModeIndex`, its printed place, on
   `StackEntry.chosen_modes` and `Condition::ModeChosen` (item 31).
@@ -1266,9 +1266,9 @@ measurements are `archive/choices-architecture-landed.md`'s.
 - **Each chosen mode holds its own targets** (item 413): `StackEntry.announced` is an
   `Announcement`, the effect's instances or each `ChosenMode`'s; a reader asking no mode reads
   `Announcement::targets`, and the re-check and the resolution go scope by scope.
-- **"Another target" is `SelectionFilter::Another`**, over any filter, a player too, other than
+- **"Another target" is `ObjectOrPlayerFilter::Another`**, over any filter, a player too, other than
   every earlier instance in its scope (item 154's first half); "target opponent" is
-  `SelectionFilter::Player(PlayerSet::Opponents)` (item 345).
+  `ObjectOrPlayerFilter::Player(PlayerSet::Opponents)` (item 345).
 - **The node's rules** (decision 2): `ModalCount::NoneOr` and `Pawprints`; `ModeRules`, a mode
   may repeat (700.2d), each mode a different player (item 154's second half), a mode not chosen
   before; `ModeChooser::AnOpponent` (700.2e). The enumerator lists multisets, spends a pawprint
@@ -1333,7 +1333,7 @@ Where it differs from decision 2's words:
 ### `pay-as-an-effect-resolves` — a cost paid as an effect resolves — ✅ landed 2026-11-13
 
 PR #324, the first of `costs-and-choices-at-resolution`'s two, decision 4 whole.
-- **The payment** (option A): `Primitive::Pay { mana, others }`, its mana paid first and "any amount
+- **The payment** (option A): `EffectPrimitive::Pay { mana, others }`, its mana paid first and "any amount
   of {R}" a `Cost::AnyAmountOfMana` in `others` (#346), is the whole of an `Effect::Optional`, whose chooser pays; `Effect::unless`
   writes CR 118.12a's sentence in the card's order, `may_pay` the "may". The `Optional` arm offers it only
   when the payer can pay (`can_pay_as_it_resolves`: the pool and what their mana abilities could
@@ -1377,8 +1377,8 @@ untargeted half.
 - **The family, counted** (`choice-kinds-census.py`, 2026-11-14, the 2026-10-05 cache): 300 cards
   choose an object as an effect applies. 75 have the controller choose a permanent, `Choose`'s
   family (23 beside a target, 16 acting on the rest, 4 at random); 83 have another player choose,
-  an edict's `ChosenBy`; 149 choose a card in a zone.
-- **A choice leaves the instances**: `Effect::instances`, the announcement, castability and CR
+  an edict, `EffectRecipient::Choose` with another player among its `Choosers`; 149 choose a card in a zone.
+- **A choice leaves the instances**: `Effect::target_instances`, the announcement, castability and CR
   608.2b's re-check no longer see a `Choose`, and `TargetInstance::is_targeted` went with them.
 - **One route** (item 28): `recipients_for` turns an atom's recipient into what its verb acts on,
   nothing, or each with its share, and indexes the atom's own instance; a payer or an edict's
@@ -1411,12 +1411,12 @@ Where it differs from the design's words:
 PR #330, the first of `values-chosen-at-resolution`'s three: every kind of decision 7 a printed
 card can use as the effect resolves, items 425, 426 and 292, most of item 394. The design note is
 `handoffs/values-chosen-at-resolution.md`; the full as-built is `archive/choices-architecture-landed.md`.
-- **The model**: choose, keep, use. `Primitive::ChooseValue { name, what, how }` chooses and does
+- **The model**: choose, keep, use. `EffectPrimitive::Choose { name, what, how }` chooses and does
   nothing else; the answer is kept on `ResolvingObject::choices` under a `ChoiceKind` (a kind, one
   name each) and is gone with the object (CR 608.2n).
-- **What and who**: `ValueChoice` is a color, a creature type (CR 205.3m's 316), a card type or a
+- **What and who**: `Choice` is a color, a creature type (CR 205.3m's 316), a card type or a
   printed few, a number between printed bounds, a player in a `PlayerSet`, or objects by a filter
-  and a count (#326's choice and division, behind the step). `ChosenHow` is a recipient naming one
+  and a count (#326's choice and division, behind the step). `Choosers` is a recipient naming one
   player, or at random for a player or objects.
 - **How a step reads it**: `EffectRecipient::ChosenAs` (objects by existence, CR 400.7, with
   shares for a verb that reads one), `AmountExpr::ChosenAs`, and `ObjectFilter::ChosenAs`, written
@@ -1440,7 +1440,8 @@ card can use as the effect resolves, items 425, 426 and 292, most of item 394. T
 Where it differs from the note's words: a choose word is a method on its chooser
 (`you().choose_a_number(0, 10)`, #342); the note's fixtures modeled on printed cards are those cards,
 registered (the owner, at #330's review); a divided choice is kept as
-pairs and its verb prints the total; "at random" is a player or objects only; `Effect::Remember`
+pairs and its verb prints the total; "at random" is a player or objects only; a delayed trigger's
+reference (then `Effect::Remember`, since 2026-12-28 the creating instruction's recipient)
 does not see a choose step (item 428). Filed: items 428 to 437, and a line on item 396.
 
 ### `several-choosers-at-one-step` — a choice each player makes, and its answers — ✅ landed 2026-11-18
@@ -1453,22 +1454,22 @@ row's section of `handoffs/values-chosen-at-resolution.md`; the full as-built is
   of `ChoiceAnswer { choosing_for_player, value }`. A filter reads any answer; a verb acts on every
   answer's objects, and a draw or a life loss on each player chosen; an amount, a player word and
   a verb that takes one player read exactly one, refused after a walk.
-- **The walk**: `ChosenHow { in_turn_order, answered_by }`. `PlayersInTurnOrder { players }` asks each player of a
+- **The walk**: `Choosers { in_turn_order, answered_by }`. `PlayersInTurnOrder { players }` asks each player of a
   group from the active player in turn order (CR 101.4, 608.2e), each answer kept as it is given
   (CR 101.4b). Built: one player, and each player for themselves; the registry refuses a walk
   answered by one player for each or at random until its PR.
 - **"They"** in a choice's filter is the player the answer is for
   (`PlayerRef::Named(PlayerAntecedent::ChoosingFor)`).
-- **An open number**: `ValueChoice::Number { least, most: None }`, asked as `OfferedNumbers::NoTop`.
+- **An open number**: `Choice::Number { least, most: None }`, asked as `OfferedNumbers::NoTop`.
 - **A second name for a second choice of one kind** (`SecondPlayer`, `ThirdPlayer`,
   `ObjectsTheOthersChose`), and a player other than those an earlier name kept.
 - **Each step's list of what it reads** (`engine/choice_dependencies.rs`, item 435): a step reading a
   choice never made does not happen (CR 608.2b), and a "may" on one is not offered.
-- **A pick limited by a total**: `PickTotal` on a choose step's objects, asked as
+- **A pick limited by a total**: `ChoiceTotalBound` on a choose step's objects, asked as
   `ChooseObjectsWithATotal` with the limit read (`TotalBound`) and each option's number; an answer
   outside it is refused (`RejectionReason::TotalOutsideItsBound`) and asked again, and with no pick
   inside it the choice is never made.
-- **Each player's own, all of them**: `PickCount::All` (`sacrifice_all`), for a sacrifice each
+- **Each player's own, all of them**: `sacrifice_all`, a `Sacrifice` over `FilteredPermanents`, for a sacrifice each
   player performs on their own (CR 701.21a).
 - **"It can't be regenerated"** is a mark on its destroy, that destruction only (item 14).
 - **The cards**: Slaughter the Strong (a deck card, pooled, 129 → 130), Harsh Mercy, Fortunate
@@ -1476,7 +1477,7 @@ row's section of `handoffs/values-chosen-at-resolution.md`; the full as-built is
 
 Where it differs from the note's words: Divine Reckoning and Gluntch are not registered (flashback
 and Treasure tokens are unbuilt, item 438), their rules on invented instants citing their rulings;
-"each player sacrifices all other" was missed by the note and is `PickCount::All`; the total's
+"each player sacrifices all other" was missed by the note and is `sacrifice_all`; the total's
 question shows `TotalBound`'s two arms and "exactly" is refused (item 439). Filed: items 438 to
 441; 429 and 437 to `secret-choices-and-votes`.
 
@@ -1512,7 +1513,7 @@ decision 5, and decision 4's vote readers. Item 429 closed, its at-random half f
 item 437's "whom a question's answer is for" landed, the item open. The design is the third stop
 of `handoffs/values-chosen-at-resolution.md`; the full as-built is
 `archive/choices-architecture-landed.md`.
-- **A walk from a named player**: `PlayersInTurnOrder::starting_with`, `TurnOrderStart`, read as the
+- **A walk from a named player**: `PlayersInTurnOrder::starting_with`, a `PlayerRef`, read as the
   step runs (CR 701.38a); written `each_player_starting_with(you())`.
 - **One player answering for each**, `you_answering_for_each_player()`, and
   `choosing_for_player` on every choose question.
@@ -1533,10 +1534,10 @@ PR #338, the last of `several-choosers-at-one-step`'s three: the second row's de
 decision 2's at random for each player, and decision 3's pile cards. Items 448 and 452 closed.
 The design is the second row's note in `handoffs/values-chosen-at-resolution.md`; the full
 as-built is `archive/choices-architecture-landed.md`.
-- **A separation** (CR 700.3): `ValueChoice::PileSeparation { among, how_many_piles }`, asked as
+- **A separation** (CR 700.3): `Choice::PileSeparation { among, how_many_piles }`, asked as
   `Question::SeparateIntoPiles` a pile at a time, the last pile holding the rest; kept as
   `ChosenValue::PileSeparation`. Written `separator.separate_into_piles(filter, how_many_piles)`.
-- **A pile, or several**: `ValueChoice::Pile { how_many }`, asked as `Question::ChoosePile`
+- **A pile, or several**: `Choice::Pile { how_many }`, asked as `Question::ChoosePile`
   over `DecisionOption::Pile` a pile at a time among those not yet chosen, each pile by its
   objects; kept as one `ChosenValue::Objects` under `ChoiceKind::Pile`, the chosen piles' objects
   together. Written `chooser.choose_one_of_the_piles()` or `chooser.choose_several_of_the_piles(how_many)`, read as `the_chosen_pile()`, `in_a_pile_chosen_this_way()`

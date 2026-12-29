@@ -110,7 +110,7 @@ reads a set, a count or an `any`, so none observes the map's order.
 1. **Membership, 2**: `insert_battlefield_entity`, `remove_from_zone_collection`.
 2. **One permanent, one fact, by its performer, 15**: tap, untap and damage
    marked (`perform_action`); the deathtouch flag (`apply_deathtouch_flag`);
-   `Primitive::RemoveAllDamage`; counters added and removed; `attach` (2) and
+   `EffectPrimitive::RemoveAllDamage`; counters added and removed; `attach` (2) and
    `detach` (2); CR 613.7e's timestamp (`set_object_timestamp`); the entry's
    state (`perform_entry`, 3).
 3. **Combat, 6**: attackers declared (1), blockers declared (2), removal from

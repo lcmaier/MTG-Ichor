@@ -28,8 +28,8 @@ The copy corpus is **1,093 clauses over 752 cards** that print the word, plus
 not. Four commitments, each falsifiable.
 
 **One. A card is data, not code.** Adding a copy card touches `src/cards/*.rs`
-and nothing else. The failure this rules out by name is a `Primitive::Clone`,
-`Primitive::TokenCopy`, `Primitive::CopySpell` family — one primitive per
+and nothing else. The failure this rules out by name is an `EffectPrimitive::Clone`,
+`EffectPrimitive::TokenCopy`, `EffectPrimitive::CopySpell` family — one primitive per
 mechanic, which §3.3 replaces with one capture and four *producers* that all
 carry the same payload.
 
@@ -193,7 +193,7 @@ those clauses are one shared CR 707.10c prompt.
 
 | Tier | Mechanism the engine must build | CR | Cards | Clauses | Built? |
 |---|---|---|---:|---:|---|
-| **A** | Token copy — `CreateToken` carrying copiable values | 707.1, 111.1 | **306** | 318 | ❌ |
+| **A** | Token copy — `CreateTokens` carrying copiable values | 707.1, 111.1 | **306** | 318 | ❌ |
 | **B** | Enters as a copy — a CR 616.1c replacement | 707.5, 616.1c | **69** | 69 | ✅ CV-2a, CV-2b (`Rewrite::EnterAsCopy`), with the facilities §4.1a's "Not in CV-2" table names still owed |
 | **C** | Becomes a copy — a Layer 1a continuous effect | 707.4, 707.2c | **81** | 81 | ✅ CV-1 (turn-bounded: Cytoshape, Mirrorweave) and CV-1b (copies that last: Cryptoplasm), §7a and §7d |
 | **D** | Spell / ability copy — a stack object, **no layer** | 707.10 | **306** | 542 | ❌ |
@@ -288,11 +288,11 @@ was scaffolding, as `ReplacementClass` was before RB.
 
 | Piece | Where | State |
 |---|---|---|
-| `Layer::Layer1Copy` | `engine/layers/types.rs` | 1a has producers: `CopyFrom` rows from `Primitive::Copy` (CV-1b), and the copy a permanent entered as, from `PermanentState::entered_as` (CV-2a); 1b has none until `face-down-and-morph` |
+| `Layer::Layer1Copy` | `engine/layers/types.rs` | 1a has producers: `CopyFrom` rows from `EffectPrimitive::Copy` (CV-1b), and the copy a permanent entered as, from `PermanentState::entered_as` (CV-2a); 1b has none until `face-down-and-morph` |
 | `LAYER_ORDER` slot | `engine/layers/compute.rs` | Present, index 0. Sublayer split 1a/1b missing (`face-down-and-morph`) |
 | `ReplacementClass::CopyAsEnters` / `BackFaceUp` | `types/replacement.rs` | `CopyAsEnters` (renamed from `CopyOnEnter`) comes from `Rewrite::EnterAsCopy` through `ReplacementClass::from_rewrite` (Clone, Spark Double); `BackFaceUp` has none until `double-faced-cards` |
 | `GameObject.is_copy: bool` | `objects/object.rs` | No writer. Read by `engine/leaving.rs`'s CR 707.10 "not a card" leg and by the scenario writer (§3.5) |
-| `Primitive::CreateToken` | `engine/resolve.rs` | Proposes `GameAction::CreateTokens` from a `TokenDef`; no token-copy path yet (`token-copies`) |
+| `EffectPrimitive::CreateTokens` | `engine/resolve.rs` | Proposes `GameAction::CreateTokens` from a `TokenDefinition`; no token-copy path yet (`token-copies`) |
 | Copiable-values capture | `layers::copy::copiable_values` | ✅ CV-1, at `END_OF_LAYER_1` |
 | CR 712 faces on `CardData` | — | ❌ — `CardData` has one face (`double-faced-cards`) |
 | CR 708 face-down state | `PermanentState.face_down` | The flag exists; no layer reads it (`face-down-and-morph`) |
@@ -376,7 +376,7 @@ pub struct CopiableValues {
     pub types: CardTypes,
     pub subtypes: Subtypes,
     pub supertypes: HashSet<Supertype>,
-    pub keyword_flags: HashSet<KeywordFlag>,
+    pub flag_keywords: HashSet<FlagKeyword>,
     /// CR 707.2a — a copy acquires abilities because they derive from rules
     /// text, not by copying "the abilities" separately. Carries each
     /// `AbilityDef.is_characteristic_defining` verbatim: CR 604.3a(2)'s third
@@ -436,8 +436,8 @@ All four build the same `CopiableValues`. They differ in what carries it.
 
 Producer 3 is the exception that proves §1.2's rule: a token has **no printed
 card**, so writing its capture into `Arc<CardData>` is not a swap — it is the
-token's only identity, exactly as `TokenDef::card_data` (`types/effects.rs`)
-already builds one from a `TokenDef`; `engine/actions.rs`'s `create_tokens`
+token's only identity, exactly as `TokenDefinition::card_data` (`types/effects.rs`)
+already builds one from a `TokenDefinition`; `engine/actions.rs`'s `create_tokens`
 calls it as it performs `GameAction::CreateTokens`. A token copy that dies goes nowhere (CR
 111.7 / SBA 704.5d), so §1.2's graveyard objection does not arise.
 
@@ -560,7 +560,7 @@ and `token-copies`'s embalm and eternalize are the same algebra.
 /// arm needs a new rule, and a new card is data.
 pub enum CopyException {
     /// 707.9a–b: one edit to one copiable characteristic.
-    Modifies(CharacteristicEdit),
+    Modifies(CharacteristicChange),
     /// 707.9c: "it doesn't copy that creature's color" (Vesuvan
     /// Doppelganger, the only printed card) — the copy keeps its own.
     DoesNotCopy(Characteristic),
@@ -570,14 +570,14 @@ pub enum CopyException {
     If(ObjectFilter, Vec<CopyException>),
 }
 
-// `CharacteristicEdit`, the edit vocabulary, is defined with its two
+// `CharacteristicChange`, the edit vocabulary, is defined with its two
 // placements in `replacement-architecture.md` §3.5.
 ```
 
 **One edit vocabulary, placed two ways** (the owner, 2026-09-28, at CV-2a's
 review). The entry-state PR (RG, landed 2026-09-28; the vocabulary is
 `replacement-architecture.md` §3.5), before this one on `roadmap-v2.md` A6c,
-built `CharacteristicEdit` with its first placement: Master Biomancer's "as a Mutant
+built `CharacteristicChange` with its first placement: Master Biomancer's "as a Mutant
 in addition to its other types", held as how the permanent entered and applied
 at the edit's own layer, which leaves it out of the copiable values (CR 707.2's
 last sentence). CV-2b's is the second: inside a copy, where CR 707.9b makes the
@@ -740,7 +740,7 @@ not (Essence of the Wild, Infinite Reflection) name a fixed donor. 42 print
 | `CopyDonor::Chosen` over the battlefield | 707.6 | 52 | Clone, Spark Double |
 | `CopyDonor::ThisObject` / `Host` | 707.5 | 1 / 1 | fixtures |
 | `Modifies(Types(..))` | 707.9b | 19 add-only; 3 "isn't legendary"; 2 set types | Spark Double; a Copy Artifact-shaped fixture |
-| `Modifies(GainsAbility \| GainsKeyword)` | 707.9a | 19 print "it has" | fixtures |
+| `Modifies(GainsAbility \| GainsFlagKeyword)` | 707.9a | 19 print "it has" | fixtures |
 | `Modifies(Name)` | 707.9b | 3 | fixture |
 | `Modifies(PowerToughness)` | 707.9b, 9d | 3 at a fixed P/T | a Quicksilver Gargantuan-shaped fixture over Tarmogoyf |
 | `DoesNotCopy(Colors)` | 707.9c, 9d | 1 (Vesuvan Doppelganger) | a Vesuvan-shaped fixture over Culling Drone |
@@ -753,7 +753,7 @@ RE-4's exception), and each lands with its card.
 
 | Facility | Printed | What is missing |
 |---|---|---|
-| a donor off the battlefield | Body Double, Activated Sleeper, Lazotep Convert, Superior Spider-Man, The Fourteenth Doctor, The Master | a `SelectionFilter` over a graveyard or exile. `enumerate_legal_selections` enumerates the battlefield, the stack and players; the capture already reads `game.objects` |
+| a donor off the battlefield | Body Double, Activated Sleeper, Lazotep Convert, Superior Spider-Man, The Fourteenth Doctor, The Master | an `ObjectOrPlayerFilter` over a graveyard or exile. `enumerate_legal_selections` enumerates the battlefield, the stack and players; the capture already reads `game.objects` |
 | an exception that reads the donor, not the result | Dominion Saboteur (its counters; a preview card on 2026-09-28, so no ruling or rules change says how yet), Undercover Operative (its controller), Flesh Duplicate (its vanishing) | a condition axis on the chosen object; 9f reads the result |
 | an exception that reads the entering card | Hulking Metamorph (this creature's P/T), Sakashima of a Thousand Faces (its other abilities) | the entering object's printed values beside the donor's |
 | X | Altered Ego | the resolving spell's X at the choice; `PermanentState.x_value` is written after it |
@@ -770,10 +770,10 @@ RE-4's exception), and each lands with its card.
 **81 cards.** Two sub-shapes with different `Duration`s and one shared row:
 
 - **From a resolution** — Cytoshape, Mirrorweave, Polymorphous Rush.
-  `Duration::UntilEndOfTurn` overwhelmingly. `Primitive::Copy { source, target,
+  `Duration::UntilEndOfTurn` overwhelmingly. `EffectPrimitive::Copy { source, target,
   duration }` registers the row; this is the *only* new primitive the whole
   design asks for, and it is generic across all 81 cards for the same reason
-  `Primitive::Restrict` is generic across the "can't" corpus.
+  `EffectPrimitive::Restrict` is generic across the "can't" corpus.
 - **From an activated or static ability** — Vesuvan Doppelganger, Shapesharer.
   CR 707.2c's "determined only at the time that effect first starts to apply"
   is what makes the static case a capture rather than a live view, and it is the
@@ -781,7 +781,7 @@ RE-4's exception), and each lands with its card.
   ability in the engine. Worth a comment at the capture site; it is not
   recoverable from the code.
 
-**The producer's type surface, decided in CV-1.** `Primitive::Copy` needs one
+**The producer's type surface, decided in CV-1.** `EffectPrimitive::Copy` needs one
 bit the `{ source, target, duration }` sketch above does not have: **the two
 cards CV-1 ships bind the atom's target to opposite roles.** Cytoshape targets
 the permanent that *becomes* a copy and chooses the donor; Mirrorweave targets
@@ -795,7 +795,7 @@ role the atom's own recipients play, and where the other role comes from:
 pub enum CopyRoles {
     /// The recipients become copies of a permanent **chosen** as the effect
     /// resolves (CR 707.4; not targeted). Cytoshape, Polymorphous Rush.
-    RecipientsCopyChosen(SelectionFilter),
+    RecipientsCopyChosen(ObjectOrPlayerFilter),
     /// The recipient supplies the values and every permanent matching the
     /// filter becomes a copy of it. Mirrorweave, Mirrorform.
     FilteredCopyRecipient { filter: ObjectFilter, exclude_donor: bool },
@@ -812,9 +812,9 @@ eventually gets written for one.
 > **A third arm, and exceptions on the primitive (CV-1b).**
 > `CopyRoles::ThisObjectCopiesRecipient` is "this creature becomes a copy of
 > [target]" (Cryptoplasm, Vesuvan Doppelganger's upkeep, Lazav), the family's
-> usual shape. `Primitive::Copy { roles, except, duration }` makes CR
+> usual shape. `EffectPrimitive::Copy { roles, except, duration }` makes CR
 > 707.9a–c's exceptions at the capture, as an entry copy does, and
-> `CharacteristicEdit::GainsThisAbility` is "except it has this ability",
+> `CharacteristicChange::GainsThisAbility` is "except it has this ability",
 > made the resolving ability's def there, since a card cannot write it as
 > data. Each copy row tags the abilities it copies (`AbilityId::copied_by`),
 > so a re-copy of one donor is a second instance and its statics apply once.
@@ -882,7 +882,7 @@ single piece of evidence that the row is the right carrier.
 ### 4.3 Tier A — token copies (CR 707.1, 111.1)
 
 **306 cards, the largest layer-touching bucket and the cheapest.**
-`Primitive::CreateToken` exists and builds an `Arc<CardData>` from a `TokenDef`;
+`EffectPrimitive::CreateTokens` exists and builds an `Arc<CardData>` from a `TokenDefinition`;
 this adds a second constructor that builds one from a `CopiableValues`. No row,
 no layer, no duration.
 
@@ -1358,7 +1358,7 @@ changed zones.
 > sites the table names — `layers-architecture.md` §7's bullets and its
 > `Layer` block, `codebase-state.md`, and `compute.rs`'s `LAYER_ORDER` doc. The
 > order is 1a copy, 1b face-down. 1a has producers (`CopyFrom` rows from
-> `Primitive::Copy`, and entry copies through `PermanentState::entered_as`), and
+> `EffectPrimitive::Copy`, and entry copies through `PermanentState::entered_as`), and
 > 1b has none until `face-down-and-morph`. The one integer is `layers::copy::END_OF_LAYER_1`,
 > pinned by `copiable_values`'s `debug_assert`. The pass 5 docs audit
 > (2026-10-22) corrected the inversion's last echoes in `layers-architecture.md`
@@ -1479,10 +1479,10 @@ and `layers-architecture.md` §13 uses Phase `LC`.
 
 | PR | Shape | Measured size | Risk |
 |---|---|---|---|
-| **CV-1 — the capture, the row, and the two legs** | `CopiableValues`, `EffectModification::CopyFrom`, the ceiling-1 capture, `Primitive::Copy`, `RegistryScopeSummary::any_copied_replacement`, and static re-registration off the captured list. Turn-bounded durations only. **Consumer: Cytoshape** — "Choose a nonlegendary creature on the battlefield. Target creature becomes a copy of that creature until end of turn": a resolution, `ObjectSet::Fixed` by CR 611.2c, `UntilEndOfTurn`, no trigger. Plus a Clone-of-an-Anthem probe for §4.7 leg 2 | **1** new `EffectModification` arm; **1** apply site (`compute.rs` layer index 0, which today applies nothing); **1** new field on `RegistryScopeSummary` + its recompute (`continuous_effects.rs:114`); **1** gate leg (`gather.rs:143`); **1** re-registration path against `register_static_effects` (`game_state.rs:737`). New type sized against `EffectiveCharacteristics` (12 fields) | **medium-high** — one line in the hottest path in the engine, and `layers-architecture.md` §12 measured an ungated existence check at 5.2×–8.0×. The deliverable is as much the `fuzz_games --games 200 --seed 12345` measurement as the behaviour |
+| **CV-1 — the capture, the row, and the two legs** | `CopiableValues`, `EffectModification::CopyFrom`, the ceiling-1 capture, `EffectPrimitive::Copy`, `RegistryScopeSummary::any_copied_replacement`, and static re-registration off the captured list. Turn-bounded durations only. **Consumer: Cytoshape** — "Choose a nonlegendary creature on the battlefield. Target creature becomes a copy of that creature until end of turn": a resolution, `ObjectSet::Fixed` by CR 611.2c, `UntilEndOfTurn`, no trigger. Plus a Clone-of-an-Anthem probe for §4.7 leg 2 | **1** new `EffectModification` arm; **1** apply site (`compute.rs` layer index 0, which today applies nothing); **1** new field on `RegistryScopeSummary` + its recompute (`continuous_effects.rs:114`); **1** gate leg (`gather.rs:143`); **1** re-registration path against `register_static_effects` (`game_state.rs:737`). New type sized against `EffectiveCharacteristics` (12 fields) | **medium-high** — one line in the hottest path in the engine, and `layers-architecture.md` §12 measured an ungated existence check at 5.2×–8.0×. The deliverable is as much the `fuzz_games --games 200 --seed 12345` measurement as the behaviour |
 | **CV-1b — indefinite-duration copies** | ✅ (§7d). `Duration::Indefinite` on a `CopyFrom` row, in one PR with `codebase-state.md` item 10 (CR 400.7). **Consumer: Cryptoplasm**, chosen over Dimir Doppelganger, whose graveyard target is TR-7's facility; and item 189's fixture | **25** clauses (§2.4); sized ~900 with item 10 | §7d |
 | **CV-2a, CV-2b — enters as a copy** | Two PRs: CV-2a ✅ (§7b), CV-2b ✅ (§7c; its vocabulary is §4.1a). **CV-2a:** `PermanentState.entered_as_copy`, `Rewrite::EnterAsCopy`, the CR 707.6 choice and copiable loyalty; **consumer: Clone**. **CV-2b:** CR 707.9's exceptions; **consumer: Spark Double** | §7c | medium — RC-2 and RC-4 have landed |
-| **`token-copies` — token copies** | A second `Arc<CardData>` constructor from `CopiableValues`; CR 707.10f's permanent-spell-copy-becomes-a-token path. **Consumer: "create a token that's a copy of target creature"** | **1** constructor beside `TokenDef::card_data` (`types/effects.rs`, called by `create_tokens` in `engine/actions.rs`); **1** `Primitive::CreateToken` arm (`resolve.rs`, which proposes `GameAction::CreateTokens`; how a copy token reaches it is `token-copies`'s decision) | low — no row, no layer, no duration |
+| **`token-copies` — token copies** | A second `Arc<CardData>` constructor from `CopiableValues`; CR 707.10f's permanent-spell-copy-becomes-a-token path. **Consumer: "create a token that's a copy of target creature"** | **1** constructor beside `TokenDefinition::card_data` (`types/effects.rs`, called by `create_tokens` in `engine/actions.rs`); **1** `EffectPrimitive::CreateTokens` arm (`resolve.rs`, which proposes `GameAction::CreateTokens`; how a copy token reaches it is `token-copies`'s decision) | low — no row, no layer, no duration |
 | **`spell-copies` — spell copies** | `StackEntry` copy, CR 707.10c's retarget prompt, 707.10d/e's per-target copies, 707.10a's cease-to-exist SBA, and `is_copy`'s first writer. **Consumer: Fork, then Zada** | **542** clauses but **1** new object path; **186** clauses are the 707.10c prompt alone; **1** new SBA. CR 707.10b's ability copies (**39** clauses) are `spell-copies`'s too: `triggers-architecture.md` §6.5 and §13 give them here, and no TR phase builds them (corrected 2026-10-12, A6p). Their readers' records ride with them: `codebase-state.md` items 256 ("copy that ability") and 257 (storm's count) | medium — largest population, and the retarget prompt reuses `enumerate_legal_selections` rather than inventing a path |
 | **`double-faced-cards` — double-faced cards (CR 712)** | A back face on `CardData`, a face-up-side bit, CR 712.2 transform as a status change, 712.3 modal cast-time choice, 707.8's capture-the-up-face line, and the `BackFaceUp` producer for 616.1d. Each face keeps its own rules text and abilities, so a client can show both at once (the owner, 2026-10-01: Arena does, and v1's GUI needs it). **Consumers, in two halves (§4.5):** the transform half in v0.5, Ojer Taq, Deepest Foundation; the modal half after it, Sea Gate Restoration | **496** cards; touches `CardData`, the cast path (712.3's face choice), and one line of CV-1's capture | **highest** — it is a second card model, and it is the phase most likely to want its own split once someone counts `CardData`'s readers |
 | **`face-down-and-morph` — face-down permanents and morph (CR 708)** | Layer 1b, `PermanentState.face_down`, 708.2a's synthesized 2/2, the CR 708.4 cast-face-down path and the turn-face-up special action. **Consumer: one morph creature, cast and turned up** | **304** producers; **1** new sublayer in `LAYER_ORDER`; the bulk is the *casting* path, not the layer | medium-high — **unsized here on purpose.** The layer half is small and known; the casting half needs its own count of `put_on_stack.rs`'s alternative-cost sites before anyone commits a number |
@@ -1491,7 +1491,7 @@ and `layers-architecture.md` §13 uses Phase `LC`.
 
 ### 7a. CV-1 — the capture, the row and the two legs — ✅ 2026-09-02
 
-**Shipped.** `CopiableValues` captured at `END_OF_LAYER_1` (`engine/layers/copy.rs`), `EffectModification::CopyFrom` applied at `LAYER_ORDER[0]`, `Primitive::Copy(CopyRoles, Duration)`, `Question::ChooseObjectToCopy`, both gate legs, `register_copied_static_effects`; Cytoshape (pooled, 62 → 63) and Mirrorweave. Trace page `cv-1-a-copy-is-a-snapshot.html`.
+**Shipped.** `CopiableValues` captured at `END_OF_LAYER_1` (`engine/layers/copy.rs`), `EffectModification::CopyFrom` applied at `LAYER_ORDER[0]`, `EffectPrimitive::Copy(CopyRoles, Duration)`, `Question::ChooseObjectToCopy`, both gate legs, `register_copied_static_effects`; Cytoshape (pooled, 62 → 63) and Mirrorweave. Trace page `cv-1-a-copy-is-a-snapshot.html`.
 
 → The section as sized, what the building changed and the measurement: `plans/archive/copy-effects-architecture-landed.md`, "CV-1" (evicted 2026-09-11).
 
@@ -1533,8 +1533,8 @@ snapshot. 707.9e's status and counters go onto the entry, and
 `EntryCopy { values, added }` records them, so a later copy of the same entry
 takes them back. 707.9f checks each condition on a CR 614.12 look-ahead of
 the copy without it, with every other exception that applies there.
-`CharacteristicEdit` gains the copy placement's `GainsAbility`,
-`GainsKeyword`, `PowerToughness` and `Name`, each refused at the entry door
+`CharacteristicChange` gains the copy placement's `GainsAbility`,
+`GainsFlagKeyword`, `PowerToughness` and `Name`, each refused at the entry door
 until an entry card needs it. Spark Double, pooled (100 → 101) and cast from
 hand; 33 tests, five atoms covered and four partially. The Kaito board
 extended the register row `lookahead-entry-counters` and added
@@ -1568,10 +1568,10 @@ that needed it, in one PR (#230). A move ends every reference made before it:
 - the applied set keys an object by `ObjectRef`;
 - a permanent leaving the battlefield is removed from combat (CR 506.4).
 
-`Primitive::Copy { roles, except, duration }` takes `Duration::Indefinite`
+`EffectPrimitive::Copy { roles, except, duration }` takes `Duration::Indefinite`
 and CR 707.9a–c's exceptions, and each copy row tags the abilities it copies
 (item 16b). For Cryptoplasm: `CopyRoles::ThisObjectCopiesRecipient`,
-`CharacteristicEdit::GainsThisAbility`, "another target" in a targeting
+`CharacteristicChange::GainsThisAbility`, "another target" in a targeting
 filter, and a "may" that announces its targets. Mirrorform is spelled as
 printed, Cryptoplasm registered and pooled (103 → 104), and item 189's
 take-back scales with a doubler. ATOM-611.2a-002, 707.4-001 and

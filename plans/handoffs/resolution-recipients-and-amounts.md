@@ -1,5 +1,12 @@
 # Handoff — `resolution-recipients-and-amounts`, the design note
 
+**Names, since the name sweep of `types/effects.rs` (#350, 2026-12-28).**
+The renames are applied below (`AllOf` was `Group`, `TriggerEventObject`
+was `Triggering`). One type this note still names is gone: `ChoiceScope`,
+with the edict's other types. An edict is `EffectRecipient::Choose {
+choice: Choice::Objects { .. }, choosers }`, so "a `ChoiceScope` arm for
+that player's objects" is today a choice whose `among` filter names them.
+
 **Moved to `main` at `route-review` (#298, 2026-10-29)** from #295, which
 closed: row 6 left the item 6 audit and is a route row, step 7 of
 `roadmap-v2.md`'s "From triggers to v0.5", after `modes-plus-choice-kinds`
@@ -65,16 +72,16 @@ the tree on 2026-10-26; item 155 had no size line and is sized here.
 | Item | What it builds | Code | Tests |
 |---|---|---:|---:|
 | 334 | `ChosenTargets` holds the existence chosen; its four readers in the resolver filter or follow, and castability builds existences (decision 1). About 70 test literals stage one by id | 60–90 | 70–100 |
-| 269, 299 | `AmountExpr::ValueOf(Antecedent, ObjectValue)`; seven variants folded at about 40 sites in `src` and 17 in tests; the source's power at resolution (decision 2) | 80–120 | 50–80 |
-| 30 | `CostChoices.paid_with`, its sacrifice recorded and read by decision 2's word (decision 3). **Landed at `orders-the-cr-hands-a-player`** (2026-11-06), as decision 3 settled it, with `ValueOf` reading only `Antecedent::PaidWith`; this row's fold is what is left | 40–60 | 30–50 |
-| 268 | `EffectRecipient::Player(PlayerAntecedent)` and `PlayerRef::Named`; `TriggeringPlayer`'s 13 sites, `NamedPlayers::ReplacedEventsPlayer`'s 6 and `PlayerRef::Owner`'s 20 migrated (decision 4) | 60–90 | 70–100 |
+| 269, 299 | `AmountExpr::ValueOf(ObjectAntecedent, ObjectValue)`; seven variants folded at about 40 sites in `src` and 17 in tests; the source's power at resolution (decision 2) | 80–120 | 50–80 |
+| 30 | `CostChoices.paid_with`, its sacrifice recorded and read by decision 2's word (decision 3). **Landed at `orders-the-cr-hands-a-player`** (2026-11-06), as decision 3 settled it, with `ValueOf` reading only `ObjectAntecedent::PaidWith`; this row's fold is what is left | 40–60 | 30–50 |
+| 268 | `EffectRecipient::Player(PlayerAntecedent)` and `PlayerRef::Named`; `TriggerEventPlayer`'s 13 sites, `NamedPlayers::ReplacedEventsPlayer`'s 6 and `PlayerRef::Owner`'s 20 migrated (decision 4) | 60–90 | 70–100 |
 | 272 | `Effect::ForEach` over players for a token body, decided per player and performed as one event (decision 5) | 50–80 | 60–90 |
 | 292, row 39 | No player is an answer that does nothing: `resolve_player_for_self`'s 13 calls, `named_player`, `EntersAttacking::Player` | 60–80 | 60–80 |
 | row 38 | One `subjects_from_context` | ~40, net −15 | — |
 | 90 | `ResolutionContext.rider`, holding the replaced event and the row's targets, read by one rider-only recipient with the rulings' existence-and-type check; about 70 literals renamed (decision 6) | 90–120 | 140–170 |
 | 106 | A redirect to a target chosen when its effect was made, CR 614.9's check at application | 20–30 | 30–40 |
 | 329 | A rider's ability source, so its "this" names its replacement's source | 10–20 | 30–40 |
-| 94, 281 | `Group` holds `EachOf` and a target member; a row per player; the member's instance in the announcement (decision 7) | 40–70 | 70–100 |
+| 94, 281 | `AllOf` holds `EachOf` and a target member; a row per player; the member's instance in the announcement (decision 7) | 40–70 | 70–100 |
 | 155 | Castability searches for an assignment where a clause reads an earlier instance; greedy stays where none does | 50–70 | 40–60 |
 | 307 | `is_attacking_player` at both sites | ~10 | ~30 |
 | **Total** | | **610–880** | **680–940** |
@@ -91,8 +98,8 @@ of fourteen items reshaping seven types in one review. Three PRs, in order:
 
 1. **`vocabulary-census-and-register`**, docs and a gate. The card-authoring
    types spell the same few words once per type: "this object" four times
-   (`EffectRecipient::ThisObject`, `Antecedent::ThisObject`,
-   `ObjectSet::SourceOnly`, `TriggerSubject::ThisObject`), "you" three times,
+   (`EffectRecipient::ThisObject`, `ObjectAntecedent::ThisObject`,
+   `ObjectSet::ThisObjectOnly`, `TriggerSubject::ThisObject`), "you" three times,
    "defending player" three, the attached permanent three, a rider's "that
    much" twice. The concept census (#287) asked this of the game's fields
    and stopped at these types. This census lists every arm by the word it
@@ -108,7 +115,7 @@ of fourteen items reshaping seven types in one review. Three PRs, in order:
    merges: which player an instruction names, "for each player", and what a
    rider remembers. Decisions 4, 5 and 6, item 292 with row 39, item 307 and
    row 38. Items 90, 106, 268, 272, 292, 307 and 329: about 760–1,020 lines
-   sized, 930–1,490 carried. 6b's player words use 6a's `Antecedent` arms,
+   sized, 930–1,490 carried. 6b's player words use 6a's `ObjectAntecedent` arms,
    which is the order's reason. Its landing deletes this note.
 
 Both builds are under the band's 1,500-line floor, as #294's split was.
@@ -194,9 +201,9 @@ opponent" body is a target per opponent, 57 cards (decision 5).
    mana value, or counters of a kind.
 
    **What the engine has.** One `AmountExpr` variant per pairing of an object
-   and a number, added a phase at a time as cards needed them: `SourcePower`,
-   `SourceCounters`, `TargetPower`, `TargetToughness`, `TriggeringPower`,
-   `TriggeringToughness`, `AffectedManaValue`. Three of them refuse at
+   and a number, added a phase at a time as cards needed them: `ThisObjectsPower`,
+   `ThisObjectsCounters`, `TargetPower`, `TargetToughness`, `TriggerEventPower`,
+   `TriggerEventToughness`, `AffectedManaValue`. Three of them refuse at
    resolution. A sacrificed source's power (item 299) and a target's power
    are two of the refusals, and a new pairing is a new variant.
 
@@ -208,9 +215,9 @@ opponent" body is a target per opponent, 57 cards (decision 5).
 
    | Which object | Power | Toughness | Mana value | Counters |
    |---|---|---|---|---|
-   | This object | needed; `SourcePower`, not at resolution | needed; none | needed; none | needed; `SourceCounters` |
+   | This object | needed; `ThisObjectsPower`, not at resolution | needed; none | needed; none | needed; `ThisObjectsCounters` |
    | A target | needed; `TargetPower`, refuses | needed; `TargetToughness`, refuses | needed; none | needed; none |
-   | The creature a trigger is about | needed; `TriggeringPower` | needed; `TriggeringToughness` | needed; none | not printed |
+   | The creature a trigger is about | needed; `TriggerEventPower` | needed; `TriggerEventToughness` | needed; none | not printed |
    | The object an effect changes (a static's "it") | not printed | not printed | needed; `AffectedManaValue` | not printed |
    | An object a cost used (decision 3) | needed; none | needed; none | needed; none | not printed |
    | A card an earlier instruction found ("that card", "the exiled card") | needed; none | not printed | needed; none | not printed |
@@ -254,42 +261,42 @@ opponent" body is a target per opponent, 57 cards (decision 5).
    Swords to Plowshares' says the same of the creature it exiled.
 
    **The choice is whether the grid is one variant or one per cell.** Under
-   (a), Fling is `ValueOf(Antecedent::PaidWith(PaymentAct::Sacrificed),
-   ObjectValue::Power)` and the tapper is `ValueOf(Antecedent::ThisObject,
+   (a), Fling is `ValueOf(ObjectAntecedent::PaidWith(PaymentAct::Sacrificed),
+   ObjectValue::Power)` and the tapper is `ValueOf(ObjectAntecedent::ThisObject,
    ObjectValue::Power)`.
 
-   - (a) **`AmountExpr::ValueOf(Antecedent, ObjectValue)`.** `Antecedent`,
-     today `ThisObject` and `Triggering(EventRole)`, gains
-     `TargetOfInstance(usize)` (counted as `SameInstanceAs` counts),
+   - (a) **`AmountExpr::ValueOf(ObjectAntecedent, ObjectValue)`.** `ObjectAntecedent`,
+     today `ThisObject` and `TriggerEventObject(EventRole)`, gains
+     `TargetOfInstance(usize)` (counted as `SameTargetInstanceAs` counts),
      `Affected` (the object a continuous effect is applied to, the layer
      walk's only) and `PaidWith(PaymentAct)` (decision 3).
      `ObjectValue` is `Power`, `Toughness`, `ManaValue` or
-     `Counters(CounterType)`. Every word is read as CR 608.2h reads an object:
+     `Counters(CounterKind)`. Every word is read as CR 608.2h reads an object:
      current while it is in the public zone it was expected in, its last
      known information once it has left. The seven variants fold in; decision
      4's controller and owner words, `AttackedBy` and `DefendingPlayer` share
      the word. Built here: every arm above. *Code*: one arm, one evaluator, the
      sweep. *Performance*: the layer walk's mana-value read is one match arm
      deeper; the budget reads it. *Upkeep*: a new pairing is free; a new
-     object word is one `Antecedent` arm, which every value reader takes at
+     object word is one `ObjectAntecedent` arm, which every value reader takes at
      once.
    - (b) **One variant per pairing, adding the two this PR needs** (the
      source's power at resolution, a sacrificed creature's power). *Upkeep*:
      the grid above, a variant at a time.
    - (c) **`ValueOf` with an object word of its own**, separate from
-     `Antecedent`, so a condition never meets a word it can't answer (the
+     `ObjectAntecedent`, so a condition never meets a word it can't answer (the
      affected object, an object a payment used). *Upkeep*: one more
      vocabulary for "which object", and decision 4's controller and owner
-     words choose between two. `Antecedent::Triggering` already answers "no"
+     words choose between two. `ObjectAntecedent::TriggerEventObject` already answers "no"
      on a static ability, so the precedent is there for (a).
 
    **Settled: (a)** (the owner, at #295's second review round, 2026-10-26).
    What it does not fold: `EffectRecipient` names the
    object an instruction *acts on*, and mirrors `ThisObject` and
-   `Triggering(EventRole)` today. An object word an instruction acts on still
+   `TriggerEventObject(EventRole)` today. An object word an instruction acts on still
    needs its recipient arm. This PR's new words are read as values only, and
-   `TargetOfInstance` mirrors `SameInstanceAs`, which exists. One
-   `EffectRecipient::Object(Antecedent)`, folding the two mirrors, was item
+   `TargetOfInstance` mirrors `SameTargetInstanceAs`, which exists. One
+   `EffectRecipient::Object(ObjectAntecedent)`, folding the two mirrors, was item
    340's fold, retired at `route-review` (2026-10-29): the mirrors stay.
 
 3. **Item 30: what a payment used, and how a reader names it.**
@@ -336,7 +343,7 @@ opponent" body is a target per opponent, 57 cards (decision 5).
      is a type of its own. `ValueOf(PaidWith(act), ..)` reads one object, and
      refuses when the act used several (the total row above).
    - (b) **By the cost's place in the ability's cost list**, as
-     `SameInstanceAs` counts instances. It holds two costs of one verb, which
+     `SameTargetInstanceAs` counts instances. It holds two costs of one verb, which
      nothing prints. *Upkeep*: an index the author counts, and a cost list
      reordered silently re-points every reader.
 
@@ -347,7 +354,7 @@ opponent" body is a target per opponent, 57 cards (decision 5).
 
    | What "that player" means | Count | Example | Holds today |
    |---|---:|---|---|
-   | The one player the event names: damaged, casting, drawing, attacked | 194, 76, 33, 65; 630 trigger cards say "that player" | Abyssal Specter | `TriggeringPlayer`, one fixed player per arm (`player_of`) |
+   | The one player the event names: damaged, casting, drawing, attacked | 194, 76, 33, 65; 630 trigger cards say "that player" | Abyssal Specter | `TriggerEventPlayer`, one fixed player per arm (`player_of`) |
    | The controller of a participant as it last existed | dies under an opponent's control 4, "dies … its controller" 13 | Massacre Wurm | no: a zone change's player is its owner |
    | The owner of a participant | into an opponent's graveyard 4 | Bloodchief Ascension | `player_of`'s zone-change arm |
    | The controller or owner of a target | 107 controller, 12 owner | Swords to Plowshares | nothing |
@@ -368,14 +375,14 @@ opponent" body is a target per opponent, 57 cards (decision 5).
    as the Wurm, which is the controller as it left.
 
    Since TR-5a (the phase that gave a trigger's binding its roles), each
-   instruction names the object participant it reads, `Triggering(EventRole)`
+   instruction names the object participant it reads, `TriggerEventObject(EventRole)`
    (CR 608.2c). The player half still reads one player per arm, and a zone
    change's is its owner.
 
    - (a) **One arm, `EffectRecipient::Player(PlayerAntecedent)`**, and
      `PlayerRef::Named(PlayerAntecedent)` for a filter's "that player
-     controls" and a `by`. `PlayerAntecedent` pairs with `Antecedent`:
-     `TheEventsPlayer`, `ControllerOf(Antecedent)`, `OwnerOf(Antecedent)` and
+     controls" and a `by`. `PlayerAntecedent` pairs with `ObjectAntecedent`:
+     `TheEventsPlayer`, `ControllerOf(ObjectAntecedent)`, `OwnerOf(ObjectAntecedent)` and
      `ForEachPlayer`. The controller or owner of an object that has left is
      its last known information's (CR 608.2h). One reader answers every word,
      with "nobody" an answer that does nothing (item 292). Each existing
@@ -383,23 +390,23 @@ opponent" body is a target per opponent, 57 cards (decision 5).
 
      | Spelling | Under (a) |
      |---|---|
-     | `EffectRecipient::TriggeringPlayer` | folds in, as `Player(TheEventsPlayer)` |
-     | `NamedPlayers::ReplacedEventsPlayer` ("you and that player", read off instance 0) | folds in: `PlayerGroup.named` becomes an `Option<PlayerAntecedent>`, and a rider's event's player is its replaced event's player, so nothing picks by position |
+     | `EffectRecipient::TriggerEventPlayer` | folds in, as `Player(TheEventsPlayer)` |
+     | `NamedPlayers::ReplacedEventsPlayer` ("you and that player", read off instance 0) | folds in: `Players.named` becomes an `Option<PlayerAntecedent>`, and a rider's event's player is its replaced event's player, so nothing picks by position |
      | `PlayerRef::Owner` (the source's owner) | folds in, as `Named(OwnerOf(ThisObject))` |
      | `player_of`'s zone-change arm | goes: a zone change has two candidates, the owner and the controller as it left, so the card says `OwnerOf` or `ControllerOf` |
      | `player_of`'s entry, countering, targeting and control-change arms | stay, as the event's player: who it entered under, or the countered spell's controller as it left, can differ from `ControllerOf` read now (a permanent stolen after it entered) |
      | The attack arm | gains its player: each occurrence's attacked player |
-     | `EffectRecipient::Referred` | stays: CR 603.7c's remembered set, objects and players together, one antecedent for "return that card" and "that player" |
-     | `DefendingPlayer(Antecedent)`, on both enums | stays: CR 508.5's player a creature attacks, another relation. Folding it in as `DefendingPlayerOf(Antecedent)` is a sweep, filed at `names-and-hygiene-sweeps` |
+     | `EffectRecipient::Referenced` | stays: CR 603.7c's remembered set, objects and players together, one antecedent for "return that card" and "that player" |
+     | `DefendingPlayer(ObjectAntecedent)`, on both enums | stays: CR 508.5's player a creature attacks, another relation. Folding it in as `DefendingPlayerOf(ObjectAntecedent)` is a sweep, filed at `names-and-hygiene-sweeps` |
 
      *Code*: one arm on each enum and one reader; 39 sites migrated; no card
-     uses `TriggeringPlayer`. Since #342, `that_player()` returns it, ward's
+     uses `TriggerEventPlayer`. Since #342, `that_player()` returns it, ward's
      payer, and `its_controller(…)` is the one player word left a
      `PlayerRef`: it returns `Player(ControllerOf(…))` once that arm lands, so
      "its controller gains life" takes the recipient's verbs. *Performance*: none at priority; the binding's
      reads change what the ordering elision compares, which the audited smoke
      checks. *Upkeep*: a new antecedent is free; one exhaustive match.
-   - (b) **Separate arms**: `TriggeringPlayer` stays; `ControllerOf`,
+   - (b) **Separate arms**: `TriggerEventPlayer` stays; `ControllerOf`,
      `OwnerOf` and a for-each player are three new arms on each enum, and the
      table's three fold-ins stay as they are. *Upkeep*: four arms every reader
      matches, and four places for item 292's "nobody".
@@ -441,20 +448,20 @@ opponent" body is a target per opponent, 57 cards (decision 5).
    one event: a "whenever one or more tokens enter" triggers once, and every
    entering token is decided against the board before any has entered (CR
    614.12). An instruction answers that question only once it is built to;
-   this PR builds `CreateToken`'s, which makes each player's token, its
+   this PR builds `CreateTokens`'s, which makes each player's token, its
    attack candidates read for that player, and hands back one
    `GameAction::CreateTokens`.
 
    - (a) **`Effect::ForEach(Over, body)`**, `Over` being
-     `Players(PlayerGroup)` or `Objects(ObjectSet)`. Players are built for a
-     `CreateToken` body: the 13. Every other body is refused when the card is
+     `Players(Players)` or `Objects(ObjectSet)`. Players are built for a
+     `CreateTokens` body: the 13. Every other body is refused when the card is
      built, and filed: the choices (a `ChoiceScope` arm for that player's
      permanents), "unless that player" (a construct of its own), friend or
      foe, and the 57 per-player targets, at `multiplayer-rules`. `Objects`
      stays refused, filed at `tarkir-dragonstorm-decks`, whose census counts
      seven "for each" cards, with the same decide-then-perform
      answer, which it needs too. *Code*: the enum, the walk's arm, the
-     decision for `CreateToken`, the registration refusal. *Upkeep*: each
+     decision for `CreateTokens`, the registration refusal. *Upkeep*: each
      further body is one instruction taught to decide without performing.
    - (b) **Build the target per player too.** The announcement expands the
      body's instances once per player in the group at cast; castability, CR
@@ -499,7 +506,7 @@ opponent" body is a target per opponent, 57 cards (decision 5).
    redirect happens later.
 
    **Where it sits.** The shield is a row in the replacement registry, made
-   when the spell resolves (`Primitive::CreateReplacement`). When damage is
+   when the spell resolves (`EffectPrimitive::CreateReplacement`). When damage is
    proposed, the replacement pipeline applies the row. "Deals that much
    damage" is a rider: the extra instruction a replacement adds, run after
    the replaced event (CR 615.5) as a small resolution of its own
@@ -570,7 +577,7 @@ opponent" body is a target per opponent, 57 cards (decision 5).
      *Upkeep*: what a rider may read is one value, and a rider's `Target`
      stays the replaced event's subject, as today.
    - (b) **The row's targets as the rider's later instances**, after the
-     subject at instance 0, read by `SameInstanceAs(k)`. No holder and no
+     subject at instance 0, read by `SameTargetInstanceAs(k)`. No holder and no
      sweep. *Upkeep*: a rider's `Target` already means "the event's subject",
      not a target; this widens that overload, and a rider's author counts
      instances across two resolutions.
@@ -592,13 +599,13 @@ opponent" body is a target per opponent, 57 cards (decision 5).
    once. Hunting Kavu: "exile this creature and target creature without
    flying that's attacking you".
 
-   **What a `Group` is.** The recipient for that shape:
-   `EffectRecipient::Group(vec![member, member, …])`. Each member is a
-   recipient on its own (`ThisObject`, `Triggering(..)`,
+   **What an `AllOf` is.** The recipient for that shape:
+   `EffectRecipient::AllOf(vec![member, member, …])`. Each member is a
+   recipient on its own (`ThisObject`, `TriggerEventObject(..)`,
    `FilteredPermanents(..)`), found as it would be alone. The verb then acts
    on everything the members found as one action, so a destroy is one batch
    and a "whenever one or more creatures die" triggers once. Loyal Sentry is
-   `Group(vec![Triggering(Attacker), ThisObject])`.
+   `AllOf(vec![TriggerEventObject(Attacker), ThisObject])`.
 
    **What it can't hold today.** A member that is "each player", so
    Pestilence can't be written. Splitting it into two instructions makes two
@@ -609,9 +616,9 @@ opponent" body is a target per opponent, 57 cards (decision 5).
 
    | What the recipient must hold | Count | Example | Holds today |
    |---|---:|---|---|
-   | Damage to each creature and each player (or each opponent), one event (CR 608.2f) | 65 | Pestilence, Earthquake | nothing: `Group` refuses `EachOf` |
+   | Damage to each creature and each player (or each opponent), one event (CR 608.2f) | 65 | Pestilence, Earthquake | nothing: `AllOf` refuses `EachOf` |
    | A prevention shield on each creature and each player (CR 615.11) | 1 | Kitsune Palliator | nothing |
-   | This object and a target, together | 11 | Hunting Kavu | nothing: `Group` refuses a target member |
+   | This object and a target, together | 11 | Hunting Kavu | nothing: `AllOf` refuses a target member |
 
    Queries: `o:/deals? [^.]*damage to each (other )?creature[^.]* and each (player|opponent|other player)/`,
    `o:prevent o:/each creature[^.]* and each player/`,
@@ -622,16 +629,16 @@ opponent" body is a target per opponent, 57 cards (decision 5).
    gains flying, the ability doesn't resolve, so this creature isn't exiled
    either (CR 608.2b's "all its targets").
 
-   - (a) **`Group` admits `EachOf` and an instance of "target" or
+   - (a) **`AllOf` admits `EachOf` and an instance of "target" or
      "choose".** A group's damage is already one batch; `CreateReplacement`
      makes a row per creature and per player; the instance walk descends
      into a group, so a target member takes its place in the announcement,
      and CR 608.2b's ordinary check drops it alone or ends the ability.
-     *Upkeep*: `Group` keeps meaning "each member found as it would be
+     *Upkeep*: `AllOf` keeps meaning "each member found as it would be
      alone, acted on at once".
    - (b) **A recipient of its own for "each creature and each player"**
-     (a filter and a player set), with `Group` taking only the target
-     member. *Upkeep*: a second way to say a union, which `Group`
+     (a filter and a player set), with `AllOf` taking only the target
+     member. *Upkeep*: a second way to say a union, which `AllOf`
      already says.
 
    **Settled: (a)** (the owner, at #295's second review round, 2026-10-26).
@@ -690,8 +697,8 @@ Each with its reachability and size, at the slot named:
   recorded per player (Tempt with …), at `multiplayer-rules`;
 - the payment acts other than a sacrifice, at `remaining-costs` and
   `convoke-delve-improvise` (decision 3);
-- `DefendingPlayerOf(Antecedent)` and `EffectRecipient::ReplacedSubject`, at
-  `names-and-hygiene-sweeps` (decisions 4 and 6); `EffectRecipient::Object(Antecedent)`,
+- `DefendingPlayerOf(ObjectAntecedent)` and `EffectRecipient::ReplacedSubject`, at
+  `names-and-hygiene-sweeps` (decisions 4 and 6); `EffectRecipient::Object(ObjectAntecedent)`,
   decision 2's, was item 340's fold and is retired;
 - the exiled and chosen object words (decision 2's table), at
   `linked-abilities`, which owns CR 607's "exiled with" and "the chosen".

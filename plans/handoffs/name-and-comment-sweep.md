@@ -4134,7 +4134,41 @@ pass: `Players::set` (read as a setter), `EffectPrimitive::GetCounters`
 `CopyRoles::FilteredCopyRecipient`, `CharacteristicChange::has_entry_placement`
 and `EffectRecipient::NoneNamed`. They were told to the owner in chat.
 
-Then the wider docs sweep, the owner's closing read, the gates, the
+**The wider docs sweep is done, 2026-12-28.** Two mechanical passes over
+every live doc under `plans/`, then the removed names by hand:
+- `24-wide-docs.edits`: the whole type and arm names the gated docs took
+  at the renames, 537 lines in 18 docs (`codebase-state.md` 138, the
+  architecture docs, `backlog.md`, the ledger, two design handoffs). The
+  review caught one line: "Primitive Justice" is a card.
+- `25-wide-docs-methods.edits`: `Effect::target_instances` and its walk,
+  `Choice` for `ValueChoice`, and the bare arms `AllOf`,
+  `TriggerEventObject`, `CreateTokens`, 88 lines in 9 docs.
+- By hand (`26`, `27` and single edits), the names the shapes removed:
+  `Effect::Remember`, `ChoiceScope`, `ChoiceSide`, `PickCount`,
+  `TurnOrderStart`, `EffectRecipient::ChosenBy` and the four
+  `Condition` history arms. A dated as-built line keeps the old name
+  beside what replaced it; the two design handoffs
+  (`values-chosen-at-resolution.md`,
+  `resolution-recipients-and-amounts.md`) carry a note at their head
+  instead, since their passages on the edict's types are history.
+- Not swept, on purpose: `plans/archive/`, `plans/traces/` (each page is
+  its phase as it landed), the spec corpus, the measurements, and this
+  file. The glossary's **edit**, **def** and **antecedent** stay keyed as
+  they are: each is still the prose word (`EnterModsTemplate::edits`, the
+  `Def` types, `ObjectAntecedent`) and its entry names today's types.
+
+Two things the sweep found that are more than a name:
+- `cr-coverage-audit.md`'s vocabulary register still listed three types
+  the edict's fold removed and the arm `ChosenBy`; no gate reads that
+  register (`check_type_surface.py` reads the field list and the concept
+  register). Fixed by hand.
+- `backlog.md` §2.59's verdict said a spell cannot name what it just
+  moved. `EffectRecipient::MovedOrMadeThisWay` is that word in any
+  resolution since shape 5, so the entry's first half is answered and its
+  second (a card chosen from a hand) stands. The entry says so now; its
+  size and what it blocks were not re-counted.
+
+Then the owner's closing read (the seed is `jesse69`), the gates, the
 close-out, the lessons and `/pr-handover`. The file's split is the unit's
 last PR. The design note for one way to point at a player or an object
 (group 4, change 4) follows the unit.

@@ -38,7 +38,7 @@ item 6 audit (2026-10-22). The five stand as the doc's budget:*
    event the engine performs, so `TriggerEvent` grows an arm per `GameEvent`
    variant (§3.3); per-mechanic variety lands in the `Effect` tree.
 3. **The predicates reuse the vocabulary that exists** — `PlayerRef`,
-   `ObjectFilter`, `Zone`, `ZoneChangeAct`, `CounterType`, `StepType`, and
+   `ObjectFilter`, `Zone`, `ZoneChangeAct`, `CounterKind`, `StepType`, and
    `Condition` for the intervening "if" and the state trigger
    (`layers-architecture.md` §13b decision 5). Nothing has a variant per card.
 4. **Detection and placement are two instants, and the split is fixed**
@@ -130,14 +130,14 @@ pub struct TriggerDef {
     pub intervening_if: Option<Condition>,
     /// The two once-per-turn gates and "for the first time each turn" (§3.5).
     pub limit: Option<TriggerLimit>,
-    /// What it does. Its targets are `Effect::instances` of this tree,
+    /// What it does. Its targets are `Effect::target_instances` of this tree,
     /// announced at placement (603.3d); its bound facts read `TriggerBinding`.
     pub effect: Effect,
 }
 ```
 
 `AbilityDef` is untouched: `ability_type: Triggered`, `costs: Vec::new()`,
-`effect: Effect::Triggered(..)`. `Effect::instances` descends into the arm
+`effect: Effect::Triggered(..)`. `Effect::target_instances` descends into the arm
 (item 153's note: "CR 603.3d will want the same walk"), so a trigger's
 target instances are stored on the def the way a spell's are (A4n), and
 `announce_targets` at placement is the same call `activate_ability` makes.
@@ -198,7 +198,7 @@ Within an arm, `subject` is one of three readings of "which object": `ThisObject
 (CR 603.6a's "when [this object] enters", read against the ability's own
 source), `Filter(ObjectFilter)` ("whenever a creature you control ..."), or
 `Any`. "Another" is `Filter(And(filter, Not(Self)))` — the leaf
-`ObjectFilter::NotSource` is the one new filter leaf this phase adds, a
+`ObjectFilter::NotThisObject` is the one new filter leaf this phase adds, a
 sibling of A4i's `OtherThanInstance`. "Whose" is `PlayerRef` (`You`,
 `Opponent`, `Player(_)`, and `Each` for "each player's", "a player") and
 `None` for "any". `Option` on a field means the arm does not ask.
@@ -232,7 +232,7 @@ sibling of A4i's `OtherThanInstance`. "Whose" is `PlayerRef` (`You`,
 | `Attached` | `BecomesAttached { attachment, host }`, each a `TriggerSubject`, read after the event (Siona, Captain of the Pyleas' fourth ruling) — transition-only (701.3b), so re-equipping the same creature announces nothing (603.2e-002), and an Aura entering attached is one (CR 303.4f; item 228). "That creature" is the host | no | TR-4b |
 | `Unattached` (was `EquipmentDetached`) | `BecomesUnattached { attachment, former_host }` — one record for CR 701.3d's four routes (question 5), named by `UnattachRoute`, the cause on the stamp (§3.12a). Both ends are `ObjectRef`s, and "that permanent" is the existence the record names (CR 400.7) | yes (603.10c): each end as it was, off its departure's frame when it left in the window; an attached ability-list source's move snapshots the lists before it (§4.3) | TR-4b |
 | `LeftTheGame` | folded into `ZoneChange`'s leaves-the-battlefield reading: a `LeftTheGame` from the battlefield matches `from: Battlefield, to: None` and nothing narrower, which is CR 603.6c's own sentence, and only for a phased-in permanent: `zone_change_looks_back_at` frames no phased-out one, and the arm reads only a framed departure ("Before Triggered abilities" item 6, `history-and-frame-records`) | yes (the record carries the frame since RE-7) | TR-1 |
-| `TokenCreated` | `CreatesToken { owner, definition: Option<Box<TokenDef>>, multiplicity }` — keyed here and never on `is_token` at entry (item 8; CR 111.13). A reflexive "when you do" on a creation asks whether each token is of the definition the instruction named, which the record carries after any replacement: Ajani, Nacatl Avenger's eighth ruling triggers once per Cat Warrior under Doubling Season and not at all for the Angels Divine Visitation makes instead. *Corrected at TR-5g:* this row named `zone`, which no printed trigger asks, and `kind: Option<TokenKind>`, which the rulings pass (G2, 2026-09-23) said was the definition | no | built in TR-5g (fixture) |
+| `TokenCreated` | `CreatesToken { owner, definition: Option<Box<TokenDefinition>>, multiplicity }` — keyed here and never on `is_token` at entry (item 8; CR 111.13). A reflexive "when you do" on a creation asks whether each token is of the definition the instruction named, which the record carries after any replacement: Ajani, Nacatl Avenger's eighth ruling triggers once per Cat Warrior under Doubling Season and not at all for the Angels Divine Visitation makes instead. *Corrected at TR-5g:* this row named `zone`, which no printed trigger asks, and `kind: Option<TokenKind>`, which the rulings pass (G2, 2026-09-23) said was the definition | no | built in TR-5g (fixture) |
 | `SameZoneMove` | read by the `ZoneChange` arm, and only by one that names an act: a move a replacement sent back into the zone it was leaving is no departure (CR 400.7), but the act it replaced still happened (CR 614.6; §3.12a decision 3) | yes (the record carries the card as it was) | TR-4d (item 131) |
 | `RemovedFromCombat` | **no arm** — CR 506.4 and 511.3 name no trigger event. The record is what CR 508.5's "defending player" reads once its creature has left combat, through the turn history (TR-5f) | — | — |
 | `DelayedTriggerCreated` / `UntilReturnMade` | **no arm** — records for a log and a client, written ahead of anything they could trigger on (CR 603.7a, 610.3) | — | — |
@@ -401,16 +401,16 @@ compile, and must say what an occurrence is (a record for most kinds; a
 counter for the counter arms, per Protean Hydra's ruling; an attacker for
 the attack shapes). Each instruction names the part it reads, an
 `EventRole`, and the readers resolve through the projections at resolution:
-`EffectRecipient::Triggering(role)` is the object that played `role`, an
+`EffectRecipient::TriggerEventObject(role)` is the object that played `role`, an
 `ObjectRef` taken at dispatch and found through `GameState::bound_objects`
 while its epoch still matches — CR 603.6's "unable to be found" and CR 400.7
 in one comparison, and for a zone change's trigger only in a public zone (CR
 400.7e) — and is "that creature" off a trigger on each event
 and "them" off "one or more", over any kind of record;
-`EffectRecipient::TriggeringPlayer` is `player_of` on the records;
-`AmountExpr::TriggeringAmount` is `amount_of` summed over them (one
+`EffectRecipient::TriggerEventPlayer` is `player_of` on the records;
+`AmountExpr::TriggerEventAmount` is `amount_of` summed over them (one
 creature's records for Simic Ascendancy's "that many", §4.4); and
-`AmountExpr::TriggeringPower(role)` and `TriggeringToughness(role)` read the
+`AmountExpr::TriggerEventPower(role)` and `TriggerEventToughness(role)` read the
 live object when it is where the event left it and its last known
 information otherwise (CR 608.2h) — the record's frame when the event was
 the departure, the LKI store's when the object left afterwards (§3.11,
@@ -670,7 +670,7 @@ pub struct DelayedTrigger {
 // on GameState: delayed_triggers: Vec<DelayedTrigger>, next_delayed_id: u64
 ```
 
-`Primitive::CreateDelayedTrigger(Box<DelayedTriggerTemplate>)` is the
+`EffectPrimitive::CreateDelayedTrigger(Box<DelayedTriggerTemplate>)` is the
 producer for 603.7d/e (a resolution) — the template names the condition
 and the effect and the resolver fills provenance from `ResolutionContext`
 (`source` or `ability_source`, `controller`, `x`). A `ReplacementDef.then`
@@ -746,11 +746,16 @@ it. `AbilityId::delayed_trigger` reads back the role above, so a log names the
 trigger by its registry number on its triggered and resolved lines.
 `words::waiting` reads the registry for a client.
 
-**As built (TR-3b, 2026-10-08).** `refs` is `Effect::Remember`, decided at
-#234's review. A card marks the instruction whose objects a later delayed
-trigger names, and once that instruction has performed the resolution reads
-back its own records (`EventWindow::resolution_records`), which the window
-holds until the resolution ends. What it remembers:
+**As built (TR-3b, 2026-10-08; reshaped 2026-12-28).** `refs` was
+`Effect::Remember`, decided at #234's review: a wrapper on the instruction
+whose objects a later delayed trigger names. The name sweep (#350) took the
+wrapper out. The instruction that *makes* the trigger now says what it
+refers to, as its own recipient
+(`EffectPrimitive::CreateDelayedTrigger`'s, written `.referring_to(..)`):
+a target, or `EffectRecipient::MovedOrMadeThisWay`, what the instruction
+before it moved or made, read back off the resolution's own records
+(`EventWindow::resolution_records`), which the window holds until the
+resolution ends. What it refers to:
 - each object the verb moved where the verb puts them, as the move left it
   (a move a replacement sent elsewhere is not "that card");
 - each token it made;
@@ -759,14 +764,14 @@ holds until the resolution ends. What it remembers:
 
 They ride on the entry as `Referred`, each object's departure noted as the
 source's is, and on the trigger's binding to the stack.
-`TriggerSubject::Referred` matches "when that token dies", and
-`EffectRecipient::Referred` finds each object only while it is the same
+`TriggerSubject::Referenced` matches "when that token dies", and
+`EffectRecipient::Referenced` finds each object only while it is the same
 object (CR 603.7c). CR 610.3's return is not `DelayedDuration::UntilEvent`:
 it is no triggered ability, so it lives on `GameState::until_returns`
-(`engine/returns.rs`), made by `Primitive::ExileUntil` and performed at a
+(`engine/returns.rs`), made by `EffectPrimitive::ExileUntil` and performed at a
 dispatch as one batch for one event (610.3d). Its event is any
 `TriggerEvent`, matched as a trigger arm is (`take_returns_due`), and
-`refers_to` names a target the event watches as `TriggerSubject::Referred`
+`refers_to` names a target the event watches as `TriggerSubject::Referenced`
 (Calix, Destiny's Hand). CR 610.3a/b's "already occurred" is answered for a
 leaving, by identity, and refused for any other event until that event's
 history is kept (`codebase-state.md` item 230). A token the exile moved
@@ -850,8 +855,8 @@ store*: Approach of the Second Sun's casts and CR 903.8's commander tax
 (`cost-architecture.md` §3.8, waiting on designation) are counts over
 "this game", each with its first card.
 
-**The readers.** `Condition::ThisTurn`, `LastTurn`, `SinceYourLastTurn` and
-`ThisGame` compare a `HistoryCount`; `AmountExpr::History` reads one as a
+**The readers.** `Condition::History`, over a `HistorySpan` (`ThisTurn`,
+`LastTurn`, `SinceYourLastTurn`, `ThisGame`), compares a `HistoryCount`; `AmountExpr::History` reads one as a
 number ("the life you gained this turn", Betor, item 280);
 `ObjectFilter::ThisTurn` and `ThisCombat` ask what an object did (attacked,
 blocked, was blocked, entered, was dealt damage, dealt damage to a player);
@@ -944,7 +949,7 @@ struct PermanentFacts {
     tapped: bool,                          // CR 110.5
     entered_turn: u32,                     // "entered this turn"
     attacking: Option<AttackTarget>,       // CR 506.3, read by 508.5
-    counters: Vec<(CounterType, u32)>,     // CR 122, by kind in `CounterType`'s order
+    counters: Vec<(CounterKind, u32)>,     // CR 122, by kind in `CounterKind`'s order
     attached_to: Option<ObjectId>,         // CR 301.5, 303.4
     attached_by: Vec<ObjectId>,
 }
@@ -958,8 +963,8 @@ Each fact carries a reader that TR-4a built or one that TR-4b to TR-4d name:
 | `chars()`, `frame()` | leg 2's candidates, `subject_matches`, `bound_characteristics`, a damage source's reads | 603.10a, 608.2h |
 | `owner()` | the filter table's `ByOwner` through `ObjectInformation::LastKnown`; `owner_of_source` | 108.3 |
 | `cost_choices()` | `SpellWasKicked`, for a source that left. CR 118's cost decisions only: kicked, bargained, evoked. A mode (CR 700.2) is the spell's entry's, TR-4d's `entry`, and a choice made as the permanent enters (Citadel Siege's "choose Khans or Dragons", CR 614.12) is a fact nothing records yet | 702.33d, 707.10 |
-| `was_tapped()` | `SourceTapped`, `SourceUntapped` | 110.5 |
-| `counters(kind)` | `AmountExpr::SourceCounters` | 122.8 |
+| `was_tapped()` | `ThisObjectTapped`, `ThisObjectUntapped` | 110.5 |
+| `counters(kind)` | `AmountExpr::ThisObjectsCounters` | 122.8 |
 | `counters_of(kind)`, `None` for every kind | `Condition::CounterCount` (persist, undying), `ObjectFilter::WithCounters` | 122, 702.79a, 702.93a |
 | `attacking()` | `ObjectInformation::attacking`, for `EffectRecipient::AttackedBy` and a departed attacker's defending player | 506.3, 508.5 |
 | `entered_turn()` | `ObjectFact::Entered` | — |
@@ -1775,7 +1780,7 @@ Taken here, for the owner's review:
 2. **`GameAction` is out of scope.** `replacement-architecture.md` §8a owns
    the proposal vocabulary's completeness, and this pass is about what is
    recorded and read. One proposal-side observation is left for §8a:
-   `Primitive::CounterAbility` removes the stack object directly, with no
+   `EffectPrimitive::CounterAbility` removes the stack object directly, with no
    proposal.
 3. **A same-zone substitute gets a record of its own kind** (item 131). CR
    614.6 performs the modified event in place of the mill. A discard redirected
@@ -1828,7 +1833,7 @@ effect: def.effect.clone(), trigger: Some(TriggerBinding) }`, pushed by
 `set_stack_entry`. `StackEntry` gains one field, `trigger:
 Option<TriggerBinding>` (13 literal sites in `src`, 5 in `tests`). A4o's
 constraint holds by construction — `is_spell_on_stack` refuses it to
-"counter target spell" — and `SelectionFilter::Ability`, the complement
+"counter target spell" — and `ObjectOrPlayerFilter::Ability`, the complement
 Stifle's class wants, is a normal arm when its card comes. CR 603.3's "no
 other characteristics": the object's `card_data` is the source's for
 display and nothing reads its types (an ability on the stack has none —
@@ -2175,12 +2180,12 @@ gives. The *occurrence* it counts is one triggering event
   creatures triggers twice (its ruling).
 - **`OncePerEvent`** ("one or more"): one trigger per window in which any
   record matches; the binding holds every triggering event with its record,
-  `TriggeringAmount` is `amount_of` summed over them, and there is no single
+  `TriggerEventAmount` is `amount_of` summed over them, and there is no single
   triggering event (`TriggerBinding::triggering_event()` is `None`).
   CR 603.2c's boundary is the `BatchId`, which the envelope was built to
   carry (`events/event.rs` says so in as many words).
 - **Per subject** ("one or more ... on a creature"): one trigger per
-  subject in the window, `TriggeringAmount` summed over that subject's
+  subject in the window, `TriggerEventAmount` summed over that subject's
   records. Simic Ascendancy's "one or more" collapses the counters on one
   creature, not the creatures: counters put on three creatures at once are
   three occurrences (CR 603.2c). Added 2026-09-24; built in TR-5b as
@@ -2319,7 +2324,7 @@ it; a permanent entering during the end step sees no `StepBegin { End }`
 until the next turn's, and a delayed "at the beginning of the next end
 step" created during the end step likewise — the two 513.2 atoms assert the
 absence. 603.7a's batch half, a rider creating an entry between two members
-of one simultaneous event, is §3.9's `created_in`. 603.7c is the entry's `referred` (`Effect::Remember`, §3.9): "exile it at the
+of one simultaneous event, is §3.9's `created_in`. 603.7c is the entry's `referred` (its creating instruction's recipient, §3.9): "exile it at the
 beginning of the next end step" names a `RememberedObject` (an `ObjectRef` and
 the record of the move that ended it) and finds nothing once that object has
 moved (CR 400.7), which is Sneak Attack's
@@ -2327,7 +2332,7 @@ ruling and Flickerwisp's board.
 
 A **reflexive** trigger (603.12) is a delayed entry created as the
 resolution reaches it and **checked immediately**:
-`Primitive::CreateDelayedTrigger` with `DelayedDuration::Reflexive` (TR-3c).
+`EffectPrimitive::CreateDelayedTrigger` with `DelayedDuration::Reflexive` (TR-3c).
 Its window is every record the resolution has performed so far, CR 603.12's
 "earlier during the resolution of the spell or ability that created them",
 through one reader, `resolution_records(stamp)`. Its trigger event
@@ -2369,7 +2374,7 @@ closed at the review).
 `EventWindow::resolution_records`, from a mark. The window used to flush at
 every outermost batch's close, which emptied it before a later instruction
 could read an earlier one's records, so it now holds a resolution's records
-until the resolution ends. `Effect::Remember` is its first reader; the
+until the resolution ends. A delayed trigger's reference (§3.9) is its first reader; the
 reflexive check is TR-3c's.
 
 **As built (TR-3c, 2026-10-09; "that action" at its review, 2026-10-10).**
@@ -2849,7 +2854,7 @@ left it: persist asks of a creature that has just died. So the caller passes
 what the condition's words refer to, `ConditionReferents`, and a static
 ability passes `ConditionReferents::NONE`:
 - `source_lki`, "this" as it last existed once it has left. The five leaves
-  that read their source — `SourceUntapped`, `SourceTapped`, `CounterCount`
+  that read their source — `ThisObjectUntapped`, `ThisObjectTapped`, `CounterCount`
   of `ThisObject`, `SpellWasKicked` and `HostMatches` — read it when it is
   given and the live board otherwise. They had answered false once the source
   left (TR-2b's review, 2026-09-27, named three; RG added the other two), and
@@ -2859,7 +2864,7 @@ ability passes `ConditionReferents::NONE`:
   its `Lki` when the event was its departure or it has left since, in
   `bound_characteristics`' order, and none for a "one or more" trigger
   (TR-5a gave each its role). `Condition::CounterCount { object:
-  Antecedent::Triggering(role), kind, count: AtMost(0) }` is persist's and
+  ObjectAntecedent::TriggerEventObject(role), kind, count: AtMost(0) }` is persist's and
   undying's "if it had no ... counters on it"; the leaf's two axes, which
   object and how many, replaced a leaf per object at the review.
 
@@ -2876,7 +2881,7 @@ the trigger and at resolution. `HostMatches` reads a gone
 source's host where it is, or as it left when it is the triggering object,
 and a host that left otherwise has no answer, which reads as no; its filter's
 "its owner" is the gone source's, off its `Lki` (CR 108.3).
-`AmountExpr::SourceCounters` is the amount's half: "the number it had" (CR
+`AmountExpr::ThisObjectsCounters` is the amount's half: "the number it had" (CR
 122.8, 122.9), the source's counters as it last existed, put anew.
 
 **Built in TR-4d.** The `IsCountered` look-back (CR 603.10e) reads the
@@ -2920,7 +2925,7 @@ since two conditionals read one answer.
 
 ### 6.3 The bound facts, LKI, and CR 603.6's "unable to be found"
 
-`EffectRecipient::Triggering(role)` resolves through `GameState::bound_objects`:
+`EffectRecipient::TriggerEventObject(role)` resolves through `GameState::bound_objects`:
 each `ObjectRef` the binding took at dispatch, found while its
 `zone_change_epoch` still matches, and for a zone change's trigger only in a
 public zone (CR 400.7e). A
@@ -2928,7 +2933,7 @@ creature that died and was returned before the trigger resolves is a new
 object and the recipient resolves to nothing — the atom "put a +1/+1 counter
 on it" after a bounce (ATOM-603.6-001) and CR 603.6c's "checks for it only
 in the first zone that it went to" (-001/-002), which is the same
-comparison read the other way. `AmountExpr::TriggeringPower` and its
+comparison read the other way. `AmountExpr::TriggerEventPower` and its
 siblings read an `Lki` (§3.11): live if the object is where the event
 left it, the frame otherwise — the record's when the event was the
 departure, the LKI store's when the object left afterwards (§6.1). Nothing the effect reads is copied at
@@ -2978,7 +2983,7 @@ with the count; the resolving identity rides on `ResolvingObject`.
 Decided for item 122's first shape, generalized: **`EffectRecipient::EachPlayer(PlayerSet)`**,
 a recipient any player-subject primitive accepts, resolved by the atom's
 resolver as one proposal per player in `apnap_index` order over in-game
-seats. "Each player draws a card" is `Atom(DrawCards(1), EachPlayer(All))`;
+seats. "Each player draws a card" is `Instruction(DrawCards(1), EachPlayer(All))`;
 Alms Collector's rider is `EachPlayer` over a set naming you and the affected
 player; CR 121.2c's "the active player performs all of their draws first"
 is the loop, and CR 121.2d's shared-team-turns leg is a third arm on the
@@ -2995,10 +3000,10 @@ primitive. `DrawCards` performs one instruction per player. `DealDamage`
 performs one event with a member for each player, first needed by a
 magecraft fixture's "each opponent".
 
-The recipient is `EffectRecipient::EachOf(PlayerGroup)` (#186's review): the
+The recipient is `EffectRecipient::EachOf(Players)` (#186's review): the
 players standing in a `PlayerSet` relation to "you", together with the
 players the effect's context names (`NamedPlayers`). Alms Collector's rider
-is `PlayerGroup::you_and_that_player()`: "that player" is the player its first
+is `Players::you_and_that_player()`: "that player" is the player its first
 instance names, which for a rider is the replaced event's subject, and no
 `PlayerSet` can say it, since a set answers membership from two ids. A new
 printed phrase is a new `NamedPlayers` arm: Zurzoth's "you and those players"
@@ -3020,7 +3025,7 @@ field with one writer:
 
 | Fact | Field | Writer | Readers |
 |---|---|---|---|
-| "this turn" quantities, "last turn", "your last turn", "this game" | the history log's rows (`GameHistory.log`, §3.10), summed over a span; each `PlayerHistory` keeps that player's own turns ("your last turn"), the draw step's count, and a tally of the newest turn's placed facts | `engine::triggers::history` (`advance_history`), record by record as each event ends: at the window's dispatch, or for a drawn card as its draw ends | `Condition::ThisTurn/LastTurn/SinceYourLastTurn/ThisGame`, `FirstTimeEachTurn` |
+| "this turn" quantities, "last turn", "your last turn", "this game" | the history log's rows (`GameHistory.log`, §3.10), summed over a span; each `PlayerHistory` keeps that player's own turns ("your last turn"), the draw step's count, and a tally of the newest turn's placed facts | `engine::triggers::history` (`advance_history`), record by record as each event ends: at the window's dispatch, or for a drawn card as its draw ends | `Condition::History` over a `HistorySpan`, `FirstTimeEachTurn` |
 | the action was taken this turn (603.2h) | `action_taken_this_turn`, a set of `(AbilityRef, PlayerId)` — "its source's controller" (§3.5) | the resolution | the dispatcher, the resolution |
 | the ability triggered this turn ("only once each turn") | `triggered_this_turn: IdSet<AbilityRef>` | the dispatcher | the dispatcher |
 | a state trigger is waiting or on the stack (603.8) | none materialized: read off `pending_triggers` and the stack (§4.5) | none of its own (the queue's and the stack's) | the state check |
@@ -3028,11 +3033,11 @@ field with one writer:
 | the controller the stream last announced (item 13) | `PermanentState.announced_controller` | placement, the state check's sweep | the sweep |
 | who cast this permanent, from which zone, and with what mana (400.7d; main items 9 and 30) | `PermanentState.cast: Option<CastFacts { by, from, mana_spent }>`, `None` for a copy of a spell (CR 707.10) | the entry performer, off `ResolvingObject.cast`, which resolution builds from the stack entry; `mana_spent` is written onto the entry at CR 601.2h | `EntersBattlefield { was_cast }`, "if you cast it", Coal Stoker's "from your hand", Prized Amalgam's "from your graveyard" |
 | its cost decisions — kicked, bargained, evoked (707.10; main item 30) | `PermanentState.cost_choices: CostChoices { additional, alternative }`, kept by a copy of the spell and the token it becomes, and by its `Lki` once it leaves (§3.11) | the entry performer, off `ResolvingObject.cost_choices` | `Condition::SpellWasKicked`, "if it was kicked", "if its evoke cost was paid" |
-| the objects and players a delayed trigger refers to (603.7c) | `DelayedTrigger.referred: Referred { objects: Vec<RememberedObject>, players }`, each object an `ObjectRef` with the record of the move that ended it | `Effect::Remember`, from what its creator's instruction acted on (§3.9) | the delayed check, the resolution |
+| the objects and players a delayed trigger refers to (603.7c) | `DelayedTrigger.referred: Referred { objects: Vec<RememberedObject>, players }`, each object an `ObjectRef` with the record of the move that ended it | the instruction that creates it, from what its recipient names (§3.9) | the delayed check, the resolution |
 | the answer to a cost paid at resolution (118.12: does, doesn't, can't) | `ResolutionWalk.last_cost_answer`, beside the target cursor (§6.2) | the atom that takes the action (`Does`), a declined "may" (`Doesnt`), a sacrifice that could not start (`Cant`) | `Condition::CostAnswer` in the clause after it, and CR 603.2h's gate (§6.2, §6.4) |
 | an object's last known information after it left, for an entry that names it (113.7a, 608.2h) | `GameState.lki_store`, the LKI store, by existence (§3.11) | `depart`, with the frame `capture_lki` took | `bound_characteristics`, for §6.3's readers, through `lki_as_read_by`; the recheck's bound-fact form is TR-4's (§6.1) |
 | when a delayed trigger was created (603.7a, 513.2) | `DelayedTrigger.created_at` (the first record after it) and `created_in` (the batch it was created during) | the producer | the reflexive window; nothing else needs it (§4.6) |
-| which extra turn "that turn" is | `ExtraTurnId` on `turn_queue` entries and `GameState.current_turn_origin` | `Primitive::ExtraTurn`, `begin_turn` | `StepBegins { whose: Turn(id) }` |
+| which extra turn "that turn" is | `ExtraTurnId` on `turn_queue` entries and `GameState.current_turn_origin` | `EffectPrimitive::TakeExtraTurn`, `begin_turn` | `StepBegins { whose: Turn(id) }` |
 | the trigger's events, their objects, amount, frame | `TriggerBinding` (each triggering event: its record, copied whole, and the objects it is about, by role, as `ObjectRef`s taken at dispatch; the matched event) | the dispatcher | the resolution, through the arm's projections |
 
 The pending queue, the delayed registry, the history and the sets above
@@ -3097,7 +3102,7 @@ permanent "the same object that it was before". **One read is a
 component's**: when a merged permanent leaves the battlefield "one
 permanent leaves" and each component is put into its zone (CR 729.3), and
 an effect that can find the new object "finds all of those objects"
-(729.3c) — so a bound object (`EffectRecipient::Triggering(role)`) for
+(729.3c) — so a bound object (`EffectRecipient::TriggerEventObject(role)`) for
 "return it to the battlefield" names *N* new objects, and an `Lki`, one frame, the permanent's, must
 let `merging-and-meld` say which component's card each lookup means. That is `merging-and-meld`'s to
 design; this document names it and keys nothing on it.
@@ -3272,16 +3277,16 @@ gate, the frames' look-back, CR 605.4a's immediate resolution and the
 `apnap_index`, `OrderTriggers` and item 163's elision, CR 603.3d through
 `announce_targets`, the stack object and the `pending` record; `binding.rs`
 reading the bound facts back through the arm. `Effect::Triggered`,
-`EffectRecipient::{TriggeringObject, TriggeringPlayer}`,
-`AmountExpr::TriggeringAmount`, `StackEntry.trigger`,
+`EffectRecipient::{TriggeringObject, TriggerEventPlayer}`,
+`AmountExpr::TriggerEventAmount`, `StackEntry.trigger`,
 `ResolutionContext.trigger`, `AbilityRef`'s two fields,
 `PermanentState.cast`, `EventId`, item 10's three fields, item 18's three
 deletions, `AbilityTriggered`, CR 113.6k derived in `functioning_zones`, the
 `Triggers placed` row. Five cards; Soul Warden, Blood Artist and Wild Growth
 pooled (91 → 94). Fifty tests, §13's TR-1 row clean.
 
-**What moved on the way in** — the sizing's `ObjectFilter::NotSource` is
-`NotSource`; `Attacks` and `GainsLife` shipped narrow because §13 owed their
+**What moved on the way in** — the sizing's `ObjectFilter::NotThisObject` is
+`NotThisObject`; `Attacks` and `GainsLife` shipped narrow because §13 owed their
 atoms here; leg 3 is swept with leg 4 because they are one map; the gate has
 a sixth probe (the departure frames); the binding carries the def. A
 look-back arm on a surviving permanent reads its post-event list — main item
@@ -3341,7 +3346,7 @@ over a `HistoryCount`. The three turn-scoped sets (§3.5, §6.4, §6.5): CR
 turn" by the ability, and CR 603.7h's count by the ability, which
 `Condition::ResolvedThisTurn(n)` reads. The arms `LosesLife` (item 171) and
 `CastsSpell`. `EffectRecipient::ThisObject`, found by identity (CR 400.7);
-`EachOf(PlayerGroup)` in APNAP order (§6.6, item 122); `AmountExpr::TriggeringPower` and `TriggeringToughness` (item 172). A
+`EachOf(Players)` in APNAP order (§6.6, item 122); `AmountExpr::TriggerEventPower` and `TriggerEventToughness` (item 172). A
 one-shot over a filter fixes its affected set (CR 611.2c). Four cards:
 Paladin of Atonement, Vengeful Warchief, Elvish Warmaster and Temple Bell.
 Warchief and Warmaster are pooled (94 → 96), and all four are in `stress`
@@ -3377,7 +3382,7 @@ arms `DrawsCard` and `ShufflesLibrary` (a move to the hand that is not a draw
 fires nothing, CR 121.5). `Effect::Optional` with its chooser, CR 118.12's
 answer in the resolver's walk, `Condition::CostAnswer`, and CR 603.2h's gate
 written on `Does` alone (§6.2, §6.4; main item 24). A player's choice at
-resolution as a recipient, `EffectRecipient::ChosenBy`, with `event_for` under
+resolution as a recipient, `EffectRecipient::ChosenBy` (since 2026-12-28 `EffectRecipient::Choose`), with `event_for` under
 the six object verbs and `Sacrifice` on Destroy's grammar. `AddCounters` over
 a filter, a hand's count in the layer walk, and each opponent's life loss. The
 `departed` frames, one capture and one writer, and CR 109.5's "you" named by
@@ -3415,7 +3420,7 @@ reviewed, what landing and the code review changed, and no trace page).
 **What shipped.** `engine/triggers/delayed.rs`: the registry, its one door
 `register_delayed_trigger`, and its leg of every dispatch through the
 objects' arm matcher, which reads `TriggerReferents` (§4.6).
-`Primitive::CreateDelayedTrigger` with CR 603.7d–f's provenance off the
+`EffectPrimitive::CreateDelayedTrigger` with CR 603.7d–f's provenance off the
 resolution and 107.3n's X; `TriggerOrigin::Delayed` on `AbilityId::delayed`
 (§3.8); CR 603.7b's choice, `ChooseWhichSimultaneousEventTriggersDelayedAbility`, asked only between
 causes that differ; `ThisTurn` ended at cleanup; the extra turn's id on the
@@ -3456,11 +3461,11 @@ Instructions per decision: item 222 −1.21% against `main`, the registry
 resolution's registry row read `ResolutionContext::effect_source`, and the
 battlefield sweep ends only the rows that end with their source (CR 611.3b,
 611.2b), the look-back gate with it; items 223 and 95 closed.
-`Effect::Remember`, §3.9's `refs` as #234's review decided it, read back off
+`Effect::Remember` (gone 2026-12-28, §3.9), §3.9's `refs` as #234's review decided it, read back off
 the resolution's own records, which the window now holds until the
-resolution ends. `Primitive::ReturnToBattlefield` with `ReturnUnder`, and CR
+resolution ends. `EffectPrimitive::ReturnToBattlefield` with `ReturnUnder`, and CR
 303.4f/g through the existing `ChooseWithoutTargeting`. CR 610.3:
-`Primitive::ExileUntil`, its event any `TriggerEvent`, with 610.3a/b's check
+`EffectPrimitive::ExileUntil`, its event any `TriggerEvent`, with 610.3a/b's check
 for a leaving, and `GameState::until_returns`, made at a dispatch as one batch
 (610.3d). CR 111.8. Item 226. Flickerwisp and Banishing Light registered and
 pooled (185 → 187, 104 → 106). Thirty-six tests; §13's six CR 610.3 atoms are
@@ -3533,7 +3538,7 @@ counters and attachments both ways, with the readers on the type (§3.11).
 `ConditionReferents` carries "this" and "it" as they last existed into the
 evaluator at the trigger, the CR 603.4 recheck, an effect's own "if" and a
 delayed trigger's, so the five live-source leaves read the frame (§6.1);
-`CounterCount` over "this" or "it", `AmountExpr::SourceCounters` (CR 122.8,
+`CounterCount` over "this" or "it", `AmountExpr::ThisObjectsCounters` (CR 122.8,
 122.9), `ReturnToBattlefield` with counters, and `persist()` and `undying()`
 as authoring words. `DelayedTrigger.source_lki`; `owner_now_or` retired;
 the filter table's owner off a held `Lki`. Items 14, 168, 251 and 252
@@ -3575,7 +3580,7 @@ after their own record. CR 704.5n, 704.5p and 704.5d are members of the CR
 704.3 batch (`GameAction::Unattach`, `GameAction::TokenCeasesToExist`),
 decided against the board before the check. An Aura carries its host on the
 entry (`EnterMods.attached_to`), and the entry's performer attaches it (item
-228); `Primitive::Attach` finds its Equipment by identity (item 178). The
+228); `EffectPrimitive::Attach` finds its Equipment by identity (item 178). The
 arms: `BecomesAttached`, read after the event, and `BecomesUnattached`,
 looking back, each end as it was. Grafted Wargear and Bramble Elemental
 registered, Bramble Elemental pooled (191 → 193, 107 → 108). Thirty-five tests;
@@ -3697,7 +3702,7 @@ heading above.*
 (`TriggeringEvent`), each its record and its `TriggeringEventObjects`: every
 object the event is about, by the part it played, as the existence the
 dispatch found (§3.4). Each reader names its `EventRole` (then
-`Participant`), as `EffectRecipient::Triggering(EventRole::DamageSource)`,
+`Participant`), as `EffectRecipient::TriggerEventObject(EventRole::DamageSource)`,
 since CR 608.2c leaves the antecedent of "that creature" to the text, and a
 registry test checks each named event role against its condition's arms.
 One `record_frame` reads a departure's frame and a damage source that left
@@ -3854,10 +3859,10 @@ fields, with 509.3e's count and 506.5's `alone`, and "that creature" of
 "blocks or becomes blocked by" is `EventRole::OtherCombatant`.
 `BecomesTarget` reads #231's `Targeted`, an object or a player, one window
 per spell or ability, valiant's first time each turn off the turn's
-targeting rows, and `Primitive::Counter` counters what it is handed.
+targeting rows, and `EffectPrimitive::CounterSpellOrAbility` counters what it is handed.
 `ActivatesAbility` reads `AbilityActivated`, which a mana ability's
 activation writes too (CR 605.3a), and CR 605.1b makes a trigger on one
-that adds mana a mana ability. `EffectRecipient::Group` gives one
+that adds mana a mana ability. `EffectRecipient::AllOf` gives one
 instruction several objects (CR 608.2f). `Attacks`' `per` is `occurrence`.
 Loyal Sentry and Cephalid Aristocrat are registered and pooled (206 → 208,
 116 → 118). Items 11 and 12 closed.
@@ -4219,7 +4224,7 @@ line here, and its text is in the archive.
     `Some`: it was `None` standing for "any" that the review objected to,
     not `Some`.
 15. **The kept LKI serves activated abilities too, and no reader
-    reads theirs yet** (the rulings pass, 2026-09-23). `SourcePower` is
+    reads theirs yet** (the rulings pass, 2026-09-23). `ThisObjectsPower` is
     refused at resolution, so the reader is that arm: `codebase-state.md`
     item 299 since the item 6 audit's close-out.
 
