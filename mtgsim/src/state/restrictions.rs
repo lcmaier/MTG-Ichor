@@ -25,7 +25,7 @@
 //!
 //! What lands here is source 4 alone: a row a resolution created, with the
 //! duration that resolution's text gives it. Which is why
-//! [`Primitive::Restrict`](crate::types::effects::Primitive::Restrict) carries
+//! [`EffectPrimitive::Restrict`](crate::types::effects::EffectPrimitive::Restrict) carries
 //! a `Duration` argument rather than inferring one — CR 608.2c hands scope
 //! determination to a human reader ("apply the rules of English to the text"),
 //! so it has to be authored per card (§9 finding 1).

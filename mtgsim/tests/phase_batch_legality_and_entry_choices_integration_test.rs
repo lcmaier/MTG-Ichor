@@ -20,7 +20,7 @@ use mtgsim::types::costs::Cost;
 use mtgsim::oracle::characteristics::has_subtype;
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::effects::{
-    AmountExpr, CharacteristicEdit, CounterType, Duration, Effect, EffectRecipient, ObjectFilter, ObjectSet, PlayerRef, Primitive, TokenDef,
+    AmountExpr, CharacteristicChange, CounterKind, Duration, Effect, EffectRecipient, ObjectFilter, ObjectSet, PlayerRef, EffectPrimitive, TokenDefinition,
     TypeChange,
 };
 use mtgsim::types::ids::{new_ability_id, ObjectId, ObjectOrPlayer, PlayerId};
@@ -52,7 +52,7 @@ fn record_span(game: &GameState, mark: usize, pred: impl Fn(&GameEvent) -> bool)
 fn devour(per: PerChosen) -> Effect {
     Effect::Replacement(Box::new(ReplacementDef::new(
         EventPattern::EnterBattlefield { cast: None },
-        ObjectSet::SourceOnly,
+        ObjectSet::ThisObjectOnly,
         Rewrite::EnterAfterMoving(AuxiliaryMove {
             from: Zone::Battlefield,
             filter: ObjectFilter::And(
@@ -62,7 +62,7 @@ fn devour(per: PerChosen) -> Effect {
             to: Zone::Graveyard,
             act: ZoneChangeAct::Sacrificed,
             up_to: None,
-            per_chosen: Some((CounterType::PlusOnePlusOne, per)),
+            per_chosen: Some((CounterKind::PlusOnePlusOne, per)),
         }),
     )))
 }
@@ -91,8 +91,8 @@ fn grants_devour_to_creatures(n: u32) -> Arc<CardData> {
     granted.id = new_ability_id();
     CardDataBuilder::new("Fixture Devour Banner")
         .card_type(CardType::Enchantment)
-        .ability(textless_static(Effect::Atom(
-            Primitive::GrantAbility(Arc::new(granted), Duration::WhileSourceOnBattlefield),
+        .ability(textless_static(Effect::Instruction(
+            EffectPrimitive::GrantAbility(Arc::new(granted), Duration::WhileThisObjectOnBattlefield),
             EffectRecipient::FilteredPermanents(ObjectFilter::ByType(CardType::Creature)),
         )))
         .build()
@@ -100,8 +100,8 @@ fn grants_devour_to_creatures(n: u32) -> Arc<CardData> {
 
 /// Dragon Broodmother's token: "a 1/1 red and green Dragon creature token
 /// with flying and devour 2".
-fn devouring_dragon_token() -> TokenDef {
-    let mut token = TokenDef::creature(1, 1, &[Color::White], &[CreatureType::Soldier]);
+fn devouring_dragon_token() -> TokenDefinition {
+    let mut token = TokenDefinition::creature(1, 1, &[Color::White], &[CreatureType::Soldier]);
     token.abilities.push(textless_static(devour(PerChosen::Fixed(2))));
     token.rules_text = "Devour 2".into();
     token
@@ -112,7 +112,7 @@ fn gains_when_creatures_die() -> Arc<CardData> {
     let arm = dies(TriggerSubject::Filter(ObjectFilter::ByType(CardType::Creature))).once_per_event();
     CardDataBuilder::new("Fixture Mourning Bell")
         .card_type(CardType::Enchantment)
-        .ability(triggered_ability("", whenever(arm, Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller))))
+        .ability(triggered_ability("", whenever(arm, Effect::Instruction(EffectPrimitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller))))
         .build()
 }
 
@@ -123,7 +123,7 @@ fn doubles_your_plus_one_counters() -> Arc<CardData> {
     CardDataBuilder::new("Fixture Counter Doubler")
         .card_type(CardType::Enchantment)
         .ability(textless_static(Effect::Replacement(Box::new(ReplacementDef::new(
-            EventPattern::AddCounters { counter: Some(CounterType::PlusOnePlusOne), by: None },
+            EventPattern::AddCounters { counter: Some(CounterKind::PlusOnePlusOne), by: None },
             ObjectSet::battlefield_filter(ObjectFilter::And(
                 Box::new(ObjectFilter::ByType(CardType::Creature)),
                 Box::new(ObjectFilter::ByController(PlayerRef::You)),
@@ -173,7 +173,7 @@ fn two_devour_tokens_entering_together_sacrifice_as_one_event() {
     let dragons = create_two_devouring_dragons(&mut game, bell, &creatures);
 
     assert_eq!(dragons.len(), 2);
-    let mut given: Vec<u32> = dragons.iter().map(|&id| counters(&game, id, CounterType::PlusOnePlusOne)).collect();
+    let mut given: Vec<u32> = dragons.iter().map(|&id| counters(&game, id, CounterKind::PlusOnePlusOne)).collect();
     given.sort();
     assert_eq!(given, vec![2, 4], "devour 2 for one creature and for two");
     assert_eq!(game.players[0].graveyard.len(), 3);
@@ -204,7 +204,7 @@ fn a_counter_doubler_doubles_each_devour_tokens_counters() {
 
     let dragons = create_two_devouring_dragons(&mut game, doubler, &creatures);
 
-    let mut given: Vec<u32> = dragons.iter().map(|&id| counters(&game, id, CounterType::PlusOnePlusOne)).collect();
+    let mut given: Vec<u32> = dragons.iter().map(|&id| counters(&game, id, CounterKind::PlusOnePlusOne)).collect();
     given.sort();
     assert_eq!(given, vec![4, 8]);
 }
@@ -249,7 +249,7 @@ fn a_devoured_permanents_own_entry_effect_still_applies() {
 
     assert!(dp.answer_queue_is_empty(), "devour first, then Biomancer's effect alone: {:?}", dp.questions_asked());
     assert_eq!(game.get_object(biomancer).expect("its card").zone, Zone::Graveyard, "devoured");
-    assert_eq!(counters(&game, elder, CounterType::PlusOnePlusOne), 5);
+    assert_eq!(counters(&game, elder, CounterKind::PlusOnePlusOne), 5);
 }
 
 // ---------------------------------------------------------------------------
@@ -260,7 +260,7 @@ fn a_devoured_permanents_own_entry_effect_still_applies() {
 fn shock_replacement() -> Effect {
     Effect::Replacement(Box::new(ReplacementDef::new(
         EventPattern::EnterBattlefield { cast: None },
-        ObjectSet::SourceOnly,
+        ObjectSet::ThisObjectOnly,
         Rewrite::EnterWith(EnterModsTemplate::tapped_unless_paid(Cost::PayLife(2))),
     )))
 }
@@ -271,8 +271,8 @@ fn shockland() -> Arc<CardData> {
 
 /// A land token with the shockland's replacement, so two can enter at once
 /// (one creation, two entries).
-fn shockland_token() -> TokenDef {
-    let mut token = TokenDef::creature(1, 1, &[Color::White], &[CreatureType::Soldier]);
+fn shockland_token() -> TokenDefinition {
+    let mut token = TokenDefinition::creature(1, 1, &[Color::White], &[CreatureType::Soldier]);
     token.name = Some("Fixture Shock Land".into());
     token.colors = Vec::new();
     token.types = vec![CardType::Land];
@@ -376,11 +376,11 @@ fn two_shocklands_entering_together_cannot_both_be_paid_for_at_three_life() {
 
 /// A shockland token that also says "if this land would enter, exile it
 /// instead", printed after the choice, so the choice applies first.
-fn vanishing_shockland_token() -> TokenDef {
+fn vanishing_shockland_token() -> TokenDefinition {
     let mut token = shockland_token();
     token.abilities.push(textless_static(Effect::Replacement(Box::new(ReplacementDef::new(
         EventPattern::EnterBattlefield { cast: None },
-        ObjectSet::SourceOnly,
+        ObjectSet::ThisObjectOnly,
         Rewrite::Instead(GameActionTemplate::ZoneChangeTo { to: Zone::Exile }),
     )))));
     token
@@ -444,11 +444,11 @@ fn tribute_beast() -> Arc<CardData> {
         .power_toughness(2, 2)
         .ability(textless_static(Effect::Replacement(Box::new(ReplacementDef::new(
             EventPattern::EnterBattlefield { cast: None },
-            ObjectSet::SourceOnly,
+            ObjectSet::ThisObjectOnly,
             Rewrite::EnterWith(EnterModsTemplate {
                 status: None,
                 counters: vec![EntryCountersTemplate {
-                    counter: CounterType::PlusOnePlusOne,
+                    counter: CounterKind::PlusOnePlusOne,
                     amount: AmountExpr::Fixed(2),
                     by: Some(PlayerRef::Opponent),
                     optional: true,
@@ -463,7 +463,7 @@ fn tribute_beast() -> Arc<CardData> {
 /// A creature whose one ability is "you may have this creature enter with
 /// `enters_with`", the whole effect optional (CR 614.1c).
 fn may_enter_with(enters_with: EnterModsTemplate) -> Arc<CardData> {
-    let whole_effect_optional = ReplacementDef::new(EventPattern::EnterBattlefield { cast: None }, ObjectSet::SourceOnly, Rewrite::EnterWith(enters_with)).optional();
+    let whole_effect_optional = ReplacementDef::new(EventPattern::EnterBattlefield { cast: None }, ObjectSet::ThisObjectOnly, Rewrite::EnterWith(enters_with)).optional();
     CardDataBuilder::new("Fixture May Enter With")
         .card_type(CardType::Creature)
         .power_toughness(2, 2)
@@ -472,7 +472,7 @@ fn may_enter_with(enters_with: EnterModsTemplate) -> Arc<CardData> {
 }
 
 fn the_one_counter(object: ObjectId) -> Question {
-    Question::HaveObjectEnterWith { entering_object: object, replacement_effect_source: object, enters_with: EntersWith::Counters { counter_type: CounterType::PlusOnePlusOne, how_many: 1 } }
+    Question::HaveObjectEnterWith { entering_object: object, replacement_effect_source: object, enters_with: EntersWith::Counters { counter_type: CounterKind::PlusOnePlusOne, how_many: 1 } }
 }
 
 fn entering_tapped(object: ObjectId) -> Question {
@@ -484,27 +484,27 @@ fn entering_tapped(object: ObjectId) -> Question {
 #[test]
 fn a_whole_effects_may_asks_by_the_counter_it_offers() {
     let mut game = setup_two_player_game();
-    let creature = put_in_graveyard(&mut game, may_enter_with(EnterModsTemplate::with_counters(CounterType::PlusOnePlusOne, 1)), 0);
+    let creature = put_in_graveyard(&mut game, may_enter_with(EnterModsTemplate::with_counters(CounterKind::PlusOnePlusOne, 1)), 0);
     let dp = test_dp();
     dp.expect_picks(the_one_counter(creature), vec![DecisionOption::Object(creature)]);
 
     game.change_zone(creature, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp)).expect("it enters");
 
     assert_asked(&dp, &[(0, the_one_counter(creature))]);
-    assert_eq!(counters(&game, creature, CounterType::PlusOnePlusOne), 1);
+    assert_eq!(counters(&game, creature, CounterKind::PlusOnePlusOne), 1);
 }
 
 #[test]
 fn a_whole_effects_offered_counter_may_be_declined() {
     let mut game = setup_two_player_game();
-    let creature = put_in_graveyard(&mut game, may_enter_with(EnterModsTemplate::with_counters(CounterType::PlusOnePlusOne, 1)), 0);
+    let creature = put_in_graveyard(&mut game, may_enter_with(EnterModsTemplate::with_counters(CounterKind::PlusOnePlusOne, 1)), 0);
     let dp = test_dp();
     dp.expect_no(the_one_counter(creature));
 
     game.change_zone(creature, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp)).expect("it enters");
 
     assert_asked(&dp, &[(0, the_one_counter(creature))]);
-    assert_eq!(counters(&game, creature, CounterType::PlusOnePlusOne), 0);
+    assert_eq!(counters(&game, creature, CounterKind::PlusOnePlusOne), 0);
 }
 
 /// Mariposa Military Base's "You may have this land enter tapped", on a
@@ -553,7 +553,7 @@ fn what_a_permanent_may_enter_with_is_asked_in_words() {
 #[test]
 fn a_whole_effect_offering_two_things_is_asked_by_the_effect_alone() {
     let mut game = setup_two_player_game();
-    let tapped_with_a_counter = EnterModsTemplate { status: EnterModsTemplate::tapped().status, ..EnterModsTemplate::with_counters(CounterType::PlusOnePlusOne, 1) };
+    let tapped_with_a_counter = EnterModsTemplate { status: EnterModsTemplate::tapped().status, ..EnterModsTemplate::with_counters(CounterKind::PlusOnePlusOne, 1) };
     let creature = put_in_graveyard(&mut game, may_enter_with(tapped_with_a_counter), 0);
     let the_effect = || Question::ApplyOptionalReplacement { affected_object: Some(creature), replacement_effect_source: creature };
     let dp = test_dp();
@@ -563,7 +563,7 @@ fn a_whole_effect_offering_two_things_is_asked_by_the_effect_alone() {
 
     assert_asked(&dp, &[(0, the_effect())]);
     assert!(tapped(&game, creature));
-    assert_eq!(counters(&game, creature, CounterType::PlusOnePlusOne), 1);
+    assert_eq!(counters(&game, creature, CounterKind::PlusOnePlusOne), 1);
 }
 
 /// "You may have this creature enter with a +1/+1 counter on it and as a
@@ -573,8 +573,8 @@ fn a_whole_effect_offering_two_things_is_asked_by_the_effect_alone() {
 #[test]
 fn a_whole_effect_that_also_changes_types_is_asked_by_the_effect_alone() {
     let mut game = setup_two_player_game();
-    let mutant = CharacteristicEdit::Types(TypeChange::adding(&[], &[], &[Subtype::Creature(CreatureType::Mutant)]));
-    let mutant_with_a_counter = EnterModsTemplate { edits: vec![mutant], ..EnterModsTemplate::with_counters(CounterType::PlusOnePlusOne, 1) };
+    let mutant = CharacteristicChange::Types(TypeChange::adding(&[], &[], &[Subtype::Creature(CreatureType::Mutant)]));
+    let mutant_with_a_counter = EnterModsTemplate { edits: vec![mutant], ..EnterModsTemplate::with_counters(CounterKind::PlusOnePlusOne, 1) };
     let creature = put_in_graveyard(&mut game, may_enter_with(mutant_with_a_counter), 0);
     let the_effect = || Question::ApplyOptionalReplacement { affected_object: Some(creature), replacement_effect_source: creature };
     let dp = test_dp();
@@ -583,7 +583,7 @@ fn a_whole_effect_that_also_changes_types_is_asked_by_the_effect_alone() {
     game.change_zone(creature, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp)).expect("it enters");
 
     assert_asked(&dp, &[(0, the_effect())]);
-    assert_eq!(counters(&game, creature, CounterType::PlusOnePlusOne), 1);
+    assert_eq!(counters(&game, creature, CounterKind::PlusOnePlusOne), 1);
     assert!(has_subtype(&game, creature, &Subtype::Creature(CreatureType::Mutant)));
 }
 
@@ -592,7 +592,7 @@ fn the_putter(object: ObjectId) -> Question {
 }
 
 fn the_counters(object: ObjectId) -> Question {
-    Question::HaveObjectEnterWith { entering_object: object, replacement_effect_source: object, enters_with: EntersWith::Counters { counter_type: CounterType::PlusOnePlusOne, how_many: 2 } }
+    Question::HaveObjectEnterWith { entering_object: object, replacement_effect_source: object, enters_with: EntersWith::Counters { counter_type: CounterKind::PlusOnePlusOne, how_many: 2 } }
 }
 
 /// Who put the counters `object` entered with (CR 122.6a), off its record.
@@ -621,7 +621,7 @@ fn tribute_asks_its_controller_for_an_opponent_who_may_put_the_counters() {
     game.change_zone(beast, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp)).expect("it enters");
 
     assert_asked(&dp, &[(0, the_putter(beast)), (2, the_counters(beast))]);
-    assert_eq!(counters(&game, beast, CounterType::PlusOnePlusOne), 2);
+    assert_eq!(counters(&game, beast, CounterKind::PlusOnePlusOne), 2);
     assert_eq!(who_put_counters_on(&game, mark, beast), vec![2]);
 }
 
@@ -638,7 +638,7 @@ fn tributes_chosen_opponent_may_decline() {
     game.change_zone(beast, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp)).expect("it enters");
 
     assert_asked(&dp, &[(0, the_putter(beast)), (1, the_counters(beast))]);
-    assert_eq!(counters(&game, beast, CounterType::PlusOnePlusOne), 0);
+    assert_eq!(counters(&game, beast, CounterKind::PlusOnePlusOne), 0);
 }
 
 /// Two seats: the one opponent is the choice, unasked, and only the "may" is.
@@ -676,7 +676,7 @@ fn a_granted_devour_is_chosen_by_the_entering_creatures_controller() {
 
     assert_eq!(game.get_object(mine).expect("its card").zone, Zone::Graveyard, "player 0 sacrificed their own creature");
     assert!(game.battlefield.contains_key(&theirs), "player 1's creature was never a candidate");
-    assert_eq!(counters(&game, entering, CounterType::PlusOnePlusOne), 1);
+    assert_eq!(counters(&game, entering, CounterKind::PlusOnePlusOne), 1);
 }
 
 // ---------------------------------------------------------------------------
@@ -693,7 +693,7 @@ fn devour_by_the_count_gives_the_count_squared() {
 
     reanimate_devouring(&mut game, gorger, 0, &creatures);
 
-    assert_eq!(counters(&game, gorger, CounterType::PlusOnePlusOne), 9);
+    assert_eq!(counters(&game, gorger, CounterKind::PlusOnePlusOne), 9);
     assert_eq!(game.players[0].graveyard.len(), 3, "the three it devoured");
 }
 
@@ -707,7 +707,7 @@ fn devour_by_the_count_reads_this_entrys_count() {
 
     reanimate_devouring(&mut game, gorger, 0, &[creatures[0], creatures[2]]);
 
-    assert_eq!(counters(&game, gorger, CounterType::PlusOnePlusOne), 4);
+    assert_eq!(counters(&game, gorger, CounterKind::PlusOnePlusOne), 4);
 }
 
 // ---------------------------------------------------------------------------
@@ -720,7 +720,7 @@ fn gains_when_counters_leave_your_permanent() -> Arc<CardData> {
     let arm = counters_removed_from(TriggerSubject::Filter(ObjectFilter::ByController(PlayerRef::You)), None).once_per_object();
     CardDataBuilder::new("Fixture Counter Warden")
         .card_type(CardType::Enchantment)
-        .ability(triggered_ability("", whenever(arm, Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller))))
+        .ability(triggered_ability("", whenever(arm, Effect::Instruction(EffectPrimitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller))))
         .build()
 }
 
@@ -736,8 +736,8 @@ fn a_counter_trigger_reads_a_creature_its_check_also_killed_as_the_check_found_i
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, gains_when_counters_leave_your_permanent(), 0);
     let soldier = put_on_battlefield_under(&mut game, vanilla_creature(1, 1, &[]), 1, 0);
-    add_counters(&mut game, soldier, CounterType::PlusOnePlusOne, 1);
-    add_counters(&mut game, soldier, CounterType::MinusOneMinusOne, 2);
+    add_counters(&mut game, soldier, CounterKind::PlusOnePlusOne, 1);
+    add_counters(&mut game, soldier, CounterKind::MinusOneMinusOne, 2);
 
     game.perform_sba_and_triggers(&test_dp()).expect("the check and its triggers");
     assert_eq!(game.get_object(soldier).expect("its card").zone, Zone::Graveyard, "the check killed it");

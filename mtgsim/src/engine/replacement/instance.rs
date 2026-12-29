@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use crate::events::event::AppliedReplacement;
 use crate::state::replacement_effects::ReplacementEffectId;
-use crate::types::effects::CounterType;
+use crate::types::effects::CounterKind;
 use crate::types::ids::{AbilityId, ObjectId, ObjectRef, PlayerId};
 use crate::types::replacement::ReplacementDef;
 
@@ -64,7 +64,7 @@ pub enum ReplacementInstanceId {
     /// counters ... create **a single** replacement effect", so two stun
     /// counters do not give two applications to one event. Keying on the kind
     /// rather than on a counter gives that structurally.
-    Counter(ObjectRef, CounterType, CounterEffectKind),
+    Counter(ObjectRef, CounterKind, CounterEffectKind),
     /// A replacement effect that belongs to no object's text — a *rule* that
     /// behaves as one. CR 903.9b is the only member. The object is the
     /// commander the rule is about, so two commanders leaving at once are two
@@ -149,7 +149,7 @@ pub enum GameRuleReplacement {
 #[derive(Debug, Clone)]
 pub struct ReplacementInstance {
     pub id: ReplacementInstanceId,
-    /// The object generating it. Resolves `ObjectSet::SourceOnly` and is what
+    /// The object generating it. Resolves `ObjectSet::ThisObjectOnly` and is what
     /// a CR 616.1 prompt names.
     pub source: ObjectId,
     /// CR 109.5's "you" for this effect's filters — the source's *effective*

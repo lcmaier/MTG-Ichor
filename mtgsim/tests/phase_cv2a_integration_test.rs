@@ -45,11 +45,11 @@ use mtgsim::test_support::{
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype, Supertype};
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{
-    AffectedSet, AmountExpr, CounterType, Duration, Effect, EffectRecipient, ObjectFilter, ObjectSet, PlayerRef,
-    Primitive, TokenDef,
+    AffectedSet, AmountExpr, CounterKind, Duration, Effect, EffectRecipient, ObjectFilter, ObjectSet, PlayerRef,
+    EffectPrimitive, TokenDefinition,
 };
 use mtgsim::types::ids::{new_ability_id, ObjectId, ObjectOrPlayerId, PlayerId};
-use mtgsim::types::keywords::KeywordFlag;
+use mtgsim::types::keywords::FlagKeyword;
 use mtgsim::types::mana::{ManaCost, ManaSymbol, ManaType};
 use mtgsim::types::replacement::{
     CopyDonor, EnterMods, EnterModsTemplate, EntryCopyTemplate, EventPattern, ReplacementDef, Rewrite,
@@ -172,7 +172,7 @@ fn replacement(pattern: EventPattern, affected: ObjectSet, rewrite: Rewrite) -> 
 
 /// "This creature enters with ..." or "enters tapped", on the creature itself.
 fn enters_with(template: EnterModsTemplate) -> AbilityDef {
-    replacement(EventPattern::EnterBattlefield { cast: None }, ObjectSet::SourceOnly, Rewrite::EnterWith(template))
+    replacement(EventPattern::EnterBattlefield { cast: None }, ObjectSet::ThisObjectOnly, Rewrite::EnterWith(template))
 }
 
 // ---------------------------------------------------------------------------
@@ -207,7 +207,7 @@ fn skyshroud_behemoth() -> Arc<CardData> {
         .color(Color::Green)
         .mana_cost(ManaCost::build(&[ManaType::Green, ManaType::Green], 5))
         .power_toughness(10, 10)
-        .ability(enters_with(EnterModsTemplate::with_counters(CounterType::Charge, 2)))
+        .ability(enters_with(EnterModsTemplate::with_counters(CounterKind::Charge, 2)))
         .ability(enters_with(EnterModsTemplate::tapped()))
         .build()
 }
@@ -254,7 +254,7 @@ fn clone_cast_from_hand_enters_as_a_copy_of_a_five_five() {
     assert!(chars.subtypes.is_empty(), "the Shapeshifter subtype is the card's, not the copy's");
     assert_eq!(chars.colors, [Color::White].into_iter().collect());
     assert_eq!(chars.mana_cost, Some(ManaCost::build(&[ManaType::White], 4)));
-    assert!(has_keyword(&game, clone, KeywordFlag::Flying));
+    assert!(has_keyword(&game, clone, FlagKeyword::Flying));
     assert_eq!(get_effective_controller(&game, clone), Some(0), "control is not copiable");
     assert_eq!(dp.inner().asked(), vec![(0, "ChooseObjectToCopy".to_string(), vec![donor])]);
 }
@@ -288,7 +288,7 @@ fn a_clone_of_a_clone_enters_as_what_the_first_copied() {
 fn a_clone_copies_no_counters_status_or_noncopy_effects() {
     let mut game = setup_two_player_game();
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
-    game.add_counters(bears, CounterType::PlusOnePlusOne, 3);
+    game.add_counters(bears, CounterKind::PlusOnePlusOne, 3);
     game.battlefield.get_mut(&bears).unwrap().tapped = true;
     add_continuous_effect(&mut game, bears, Layer::Layer7cModifyPT, EffectModification::ModifyPowerToughness {
         power: PtValue::Fixed(2),
@@ -299,7 +299,7 @@ fn a_clone_copies_no_counters_status_or_noncopy_effects() {
 
     let clone = clone_of(&mut game, 0, bears);
     assert_eq!((get_effective_power(&game, clone), get_effective_toughness(&game, clone)), (Some(2), Some(2)));
-    assert_eq!(counters(&game, clone, CounterType::PlusOnePlusOne), 0);
+    assert_eq!(counters(&game, clone, CounterKind::PlusOnePlusOne), 0);
     assert!(!game.battlefield[&clone].tapped);
     assert_eq!(compute_characteristics(&game, clone).unwrap().colors, [Color::Green].into_iter().collect());
 }
@@ -417,9 +417,9 @@ fn a_clone_with_no_creature_to_copy_asks_nothing() {
 #[test]
 fn a_clone_may_copy_an_opponents_hexproof_creature() {
     let mut game = setup_two_player_game();
-    let donor = put_on_battlefield(&mut game, vanilla_creature(3, 3, &[KeywordFlag::Hexproof]), 1);
+    let donor = put_on_battlefield(&mut game, vanilla_creature(3, 3, &[FlagKeyword::Hexproof]), 1);
     let clone = clone_of(&mut game, 0, donor);
-    assert!(has_keyword(&game, clone, KeywordFlag::Hexproof));
+    assert!(has_keyword(&game, clone, FlagKeyword::Hexproof));
     assert_eq!(get_effective_power(&game, clone), Some(3));
 }
 
@@ -458,7 +458,7 @@ fn a_creature_entering_beside_clone_is_not_a_candidate() {
 #[test]
 fn a_clone_of_a_token_is_not_a_token() {
     let mut game = setup_two_player_game();
-    let soldier = TokenDef {
+    let soldier = TokenDefinition {
         name: None,
         colors: vec![Color::White],
         types: vec![CardType::Creature],
@@ -466,7 +466,7 @@ fn a_clone_of_a_token_is_not_a_token() {
         supertypes: Vec::new(),
         power: Some(1),
         toughness: Some(1),
-        keyword_flags: Vec::new(),
+        flag_keywords: Vec::new(),
         abilities: Vec::new(),
         rules_text: String::new(),
         enchant_filter: None,
@@ -474,7 +474,7 @@ fn a_clone_of_a_token_is_not_a_token() {
         enters_attacking: None,
     };
     let source = place_bare(&mut game, vanilla_creature(1, 1, &[]), 1);
-    let create = Effect::Atom(Primitive::CreateToken(soldier, AmountExpr::Fixed(1)), EffectRecipient::Controller);
+    let create = Effect::Instruction(EffectPrimitive::CreateTokens(soldier, AmountExpr::Fixed(1)), EffectRecipient::Controller);
     game.resolve_effect(&create, &ResolutionContext::untargeted(source, 1, mtgsim::events::cause::GeneratedBy::Spell), &ById::new()).expect("created");
     let token = game.battlefield_ids().into_iter().find(|id| game.get_object(*id).unwrap().is_token).unwrap();
 
@@ -612,12 +612,12 @@ fn an_essence_copy_takes_none_of_its_status_counters_or_pumps() {
     let essence = put_on_battlefield(&mut game, printings::essence_of_the_wild(), 0);
     game.battlefield.get_mut(&essence).expect("on the battlefield").tapped = true;
     game.execute_action(
-        GameAction::AddCounters { subject: ObjectOrPlayerId::Object(essence), counter: CounterType::PlusOnePlusOne, n: 1, by: 0 },
+        GameAction::AddCounters { subject: ObjectOrPlayerId::Object(essence), counter: CounterKind::PlusOnePlusOne, n: 1, by: 0 },
         &mtgsim::test_support::test_ctx(),
     )
     .expect("a counter on the Essence");
-    let pump = Effect::Atom(
-        Primitive::ModifyPowerToughness(AmountExpr::Fixed(3), AmountExpr::Fixed(3), Duration::UntilEndOfTurn),
+    let pump = Effect::Instruction(
+        EffectPrimitive::ModifyPowerToughness(AmountExpr::Fixed(3), AmountExpr::Fixed(3), Duration::UntilEndOfTurn),
         EffectRecipient::ThisObject,
     );
     let ctx = ResolutionContext {
@@ -635,7 +635,7 @@ fn an_essence_copy_takes_none_of_its_status_counters_or_pumps() {
     let bears = reanimate_answering(&mut game, grizzly_bears(), 0, &ById::new());
     assert_eq!(get_effective_name(&game, bears), "Essence of the Wild");
     assert!(!game.battlefield[&bears].tapped);
-    assert_eq!(game.battlefield[&bears].counter_count(CounterType::PlusOnePlusOne), 0);
+    assert_eq!(game.battlefield[&bears].counter_count(CounterKind::PlusOnePlusOne), 0);
     assert_eq!((get_effective_power(&game, bears), get_effective_toughness(&game, bears)), (Some(6), Some(6)));
 }
 
@@ -666,7 +666,7 @@ fn defector_fixture() -> Arc<CardData> {
         .rules_text("This creature enters under an opponent's control.")
         .ability(replacement(
             EventPattern::EnterBattlefield { cast: None },
-            ObjectSet::SourceOnly,
+            ObjectSet::ThisObjectOnly,
             Rewrite::EnterUnderControlOf(PlayerRef::Opponent),
         ))
         .build()
@@ -735,11 +735,11 @@ fn a_clone_enters_with_what_its_copy_enters_with() {
     let clone = clone_of(&mut game, 0, behemoth);
     assert_eq!(get_effective_name(&game, clone), "Skyshroud Behemoth");
     assert!(game.battlefield[&clone].tapped);
-    assert_eq!(counters(&game, clone, CounterType::Charge), 2);
+    assert_eq!(counters(&game, clone, CounterKind::Charge), 2);
 
     let scarecrow = put_on_battlefield(&mut game, chainbreaker(), 1);
     let clone = clone_of(&mut game, 0, scarecrow);
-    assert_eq!(counters(&game, clone, CounterType::MinusOneMinusOne), 2);
+    assert_eq!(counters(&game, clone, CounterKind::MinusOneMinusOne), 2);
     assert_eq!(get_effective_power(&game, clone), Some(1));
 }
 
@@ -775,7 +775,7 @@ fn a_clone_of_wall_of_omens_draws_a_card() {
 fn a_clone_of_thunder_thrash_elder_devours_for_its_own_controller() {
     let mut game = setup_two_player_game();
     let elder = put_on_battlefield(&mut game, thunder_thrash_elder(), 1);
-    game.add_counters(elder, CounterType::PlusOnePlusOne, 3);
+    game.add_counters(elder, CounterKind::PlusOnePlusOne, 3);
     let fodder = put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 0);
     let dp = ById::new()
         .then(0, "ChooseObjectToCopy", &[elder])
@@ -783,9 +783,9 @@ fn a_clone_of_thunder_thrash_elder_devours_for_its_own_controller() {
     let clone = reanimate_answering(&mut game, printings::clone(), 0, &dp);
 
     assert_eq!(get_effective_name(&game, clone), "Thunder-Thrash Elder");
-    assert_eq!(counters(&game, clone, CounterType::PlusOnePlusOne), 3);
+    assert_eq!(counters(&game, clone, CounterKind::PlusOnePlusOne), 3);
     assert_eq!(zone(&game, fodder), Zone::Graveyard);
-    assert_eq!(counters(&game, elder, CounterType::PlusOnePlusOne), 3, "the donor is untouched");
+    assert_eq!(counters(&game, elder, CounterKind::PlusOnePlusOne), 3, "the donor is untouched");
 }
 
 /// CR 616.1f through the frame: Root Maze does not apply to a Clone, which
@@ -800,7 +800,7 @@ fn root_maze_taps_a_clone_of_chainbreaker() {
     let clone = clone_of(&mut game, 0, scarecrow);
 
     assert!(game.battlefield[&clone].tapped);
-    assert_eq!(counters(&game, clone, CounterType::MinusOneMinusOne), 2);
+    assert_eq!(counters(&game, clone, CounterKind::MinusOneMinusOne), 2);
 }
 
 /// CR 608.3e's own example: under Worms of the Earth, a Clone that chose
@@ -836,7 +836,7 @@ fn a_clone_of_master_biomancer_modifies_the_next_entry() {
     clone_of(&mut game, 0, biomancer);
     let bears = reanimate_answering(&mut game, grizzly_bears(), 0, &ById::new());
 
-    assert_eq!(counters(&game, bears, CounterType::PlusOnePlusOne), 2);
+    assert_eq!(counters(&game, bears, CounterKind::PlusOnePlusOne), 2);
     assert!(has_subtype(&game, bears, &Subtype::Creature(CreatureType::Mutant)));
 }
 
@@ -1027,7 +1027,7 @@ fn a_clone_of_a_planeswalker_creature_enters_with_its_loyalty() {
         }
         let walker = put_on_battlefield(&mut game, planeswalker_creature(3), 1);
         let clone = clone_of(&mut game, 0, walker);
-        assert_eq!(counters(&game, clone, CounterType::Loyalty), expected, "Doubling Season: {doubled}");
+        assert_eq!(counters(&game, clone, CounterKind::Loyalty), expected, "Doubling Season: {doubled}");
         assert_eq!(compute_characteristics(&game, clone).unwrap().loyalty, Some(3));
     }
 }

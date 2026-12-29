@@ -25,7 +25,7 @@
 //!
 //! **What is a member: every object some row can reach**, read off the
 //! `ObjectSet` variants. `Filter` rows reach the zones they name; `Host` rows
-//! reach a permanent; `SourceOnly` rows reach their source, wherever it is
+//! reach a permanent; `ThisObjectOnly` rows reach their source, wherever it is
 //! (Grist, the Hunger Tide is a creature card in a hand); `Fixed` rows name
 //! what they name, anywhere. So: every battlefield entity, then the
 //! look-ahead's entering object, then whatever `Fixed` rows name and the
@@ -59,10 +59,10 @@ use crate::state::battlefield::{EnteredAs, PermanentState};
 use crate::state::game_state::GameState;
 use crate::types::card_types::Subtype;
 use crate::types::effects::{
-    ObjectSet, AmountExpr, CharacteristicEdit, Condition, CounterType, ObjectFilter, ObjectValue, PlayerFact, PlayerRef,
+    ObjectSet, AmountExpr, CharacteristicChange, Condition, CounterKind, ObjectFilter, ObjectValue, PlayerFact, PlayerRef,
     };
 use crate::types::ids::{AbilityId, IdCollection, IdMap, IdSet, ObjectId, PlayerId};
-use crate::types::keywords::KeywordFlag;
+use crate::types::keywords::FlagKeyword;
 use crate::types::zones::{Zone, ZoneSet};
 use crate::state::layer_memo::{GatedInputs, GatedWalkInput};
 
@@ -144,7 +144,7 @@ impl EnteredAsNote {
         EnteredAsNote {
             object,
             copy: entered_as.copy.clone(),
-            edits: edits.iter().flat_map(CharacteristicEdit::modifications).collect(),
+            edits: edits.iter().flat_map(CharacteristicChange::modifications).collect(),
         }
     }
 }
@@ -546,8 +546,8 @@ enum Kind<'a> {
 #[derive(Clone, Copy)]
 enum OwnApplication {
     Cda(AbilityId),
-    KeywordCounter(KeywordFlag),
-    PtCounters(CounterType, u32),
+    KeywordCounter(FlagKeyword),
+    PtCounters(CounterKind, u32),
     EnteredAsCopy,
     EnteredWith,
 }
@@ -579,7 +579,7 @@ enum Tiebreak {
     Row(EffectId),
     /// Index in `Lookahead::rows` of the effect's first row; those carry no id.
     WouldBeRow(usize),
-    Keyword(KeywordFlag),
+    Keyword(FlagKeyword),
     Counter(u8),
     /// The copy a member entered as. One per member, at that member's own
     /// timestamp, so it never decides a tie.
@@ -710,7 +710,7 @@ fn writes_of(modification: &EffectModification) -> Channels {
         }
         AddSupertype(_) | RemoveSupertype(_) | SetSupertypes(_) => Channels::SUPERTYPES,
         AddColor(_) | SetColors(_) | RemoveAllColors => Channels::COLORS,
-        GrantKeywordFlag(_) | RemoveKeywordFlag(_) => Channels::KEYWORDS,
+        GrantFlagKeyword(_) | LoseFlagKeyword(_) => Channels::KEYWORDS,
         GrantAbility(_) | LoseAbility(_) => Channels::ABILITIES,
         LoseAllAbilities => Channels::ABILITIES | Channels::KEYWORDS,
         SetPowerToughness { .. } | ModifyPowerToughness { .. } | SwitchPowerToughness => {
@@ -755,7 +755,7 @@ fn filter_reads(filter: &ObjectFilter, out: &mut Reads, you_channel: Channels) {
         // Identity leaves read no characteristic: no layer can make an object
         // something other than itself, so neither a member's frame nor the
         // source's is touched.
-        ObjectFilter::All | ObjectFilter::Token | ObjectFilter::NotSource => {}
+        ObjectFilter::All | ObjectFilter::Token | ObjectFilter::NotThisObject => {}
         // What an object did is the log's, gated by its rows; a player the
         // fact names resolves "you" off the source.
         ObjectFilter::ThisTurn(fact) | ObjectFilter::ThisCombat(fact) => {
@@ -780,8 +780,8 @@ fn filter_reads(filter: &ObjectFilter, out: &mut Reads, you_channel: Channels) {
             }
         }
         // The number compared with is plain by the time the walk asks.
-        ObjectFilter::WithValue { of, .. } => {
-            out.members |= match of {
+        ObjectFilter::WithValue { value, .. } => {
+            out.members |= match value {
                 ObjectValue::Power => Channels::POWER,
                 ObjectValue::Toughness => Channels::TOUGHNESS,
             }
@@ -811,8 +811,8 @@ pub(crate) fn filter_reads_mana_value(filter: &ObjectFilter) -> bool {
 /// arms: a count reads its filter's leaves on every member; a graveyard type
 /// count reads types (of non-members, which no application reaches — kept
 /// exact rather than clever); mana value is the affected object's own.
-fn amount_reads(expr: &AmountExpr, out: &mut Reads, you_channel: Channels) {
-    match expr {
+fn amount_reads(amount: &AmountExpr, out: &mut Reads, you_channel: Channels) {
+    match amount {
         // A hand's size is off `GameState`; whose hand is "you". Any set but
         // a hand and a battlefield filter is one `evaluate_amount` refuses.
         AmountExpr::CountOf(set) => {
@@ -835,11 +835,11 @@ fn amount_reads(expr: &AmountExpr, out: &mut Reads, you_channel: Channels) {
         // `Condition` is in `condition_reads`.
         AmountExpr::Fixed(_)
         | AmountExpr::X
-        | AmountExpr::SourcePower
-        | AmountExpr::SourceCounters(_)
-        | AmountExpr::TriggeringAmount
-        | AmountExpr::TriggeringPower(_)
-        | AmountExpr::TriggeringToughness(_)
+        | AmountExpr::ThisObjectsPower
+        | AmountExpr::ThisObjectsCounters(_)
+        | AmountExpr::TriggerEventAmount
+        | AmountExpr::TriggerEventPower(_)
+        | AmountExpr::TriggerEventToughness(_)
         | AmountExpr::TargetPower
         | AmountExpr::TargetToughness
         | AmountExpr::DamageDealtThisWay
@@ -888,8 +888,8 @@ fn condition_reads(condition: &Condition, out: &mut Reads, you_channel: Channels
         // The source's tapped status, its counters and how it was
         // cast are off `GameState`, and the resolution's leaves never
         // evaluate in a walk at all.
-        Condition::SourceUntapped
-        | Condition::SourceTapped
+        Condition::ThisObjectUntapped
+        | Condition::ThisObjectTapped
         | Condition::CounterCount { .. }
         | Condition::SpellWasKicked
         | Condition::ModeChosen(_)
@@ -898,7 +898,7 @@ fn condition_reads(condition: &Condition, out: &mut Reads, you_channel: Channels
         | Condition::EachPlayerChose(..)
         | Condition::GetsMoreVotes(_) => {}
         // The counts are off `GameState`; "you" is the source's controller.
-        Condition::ThisTurn(..) | Condition::LastTurn(..) | Condition::SinceYourLastTurn(..) | Condition::ThisGame(..) => {
+        Condition::History(..) => {
             out.source |= you_channel;
         }
         // A resolution's count, off `GameState`, and a trigger's counts, off
@@ -908,12 +908,12 @@ fn condition_reads(condition: &Condition, out: &mut Reads, you_channel: Channels
         // printed "or" is inside a clause (Abzan Kin-Guard's "white **or** black
         // permanent" is an `ObjectFilter::Or`); `Condition::Or` lands with the
         // first card that joins two whole conditions (`layers-architecture.md` §15.1).
-        Condition::All(clauses) => {
-            for clause in clauses {
-                condition_reads(clause, out, you_channel);
+        Condition::AllOf(conditions) => {
+            for condition in conditions {
+                condition_reads(condition, out, you_channel);
             }
         }
-        Condition::Not(clause) => condition_reads(clause, out, you_channel),
+        Condition::Not(condition) => condition_reads(condition, out, you_channel),
     }
 }
 
@@ -929,7 +929,7 @@ fn player_fact_reads(fact: &PlayerFact, out: &mut Reads, you_channel: Channels) 
         }
         // Life totals are off `GameState`, not off any frame — only a
         // dynamic threshold reads one.
-        PlayerFact::LifeAtLeast(expr) | PlayerFact::LifeAtMost(expr) => amount_reads(expr, out, you_channel),
+        PlayerFact::LifeAtLeast(amount) | PlayerFact::LifeAtMost(amount) => amount_reads(amount, out, you_channel),
         // A library's card count is off `GameState` too. A graveyard card
         // is a non-member, which no application reaches — `amount_reads`'
         // `CardTypesAmong` arm is kept exact for the same reason.
@@ -964,8 +964,8 @@ fn modification_reads(modification: &EffectModification, out: &mut Reads, you_ch
         EffectModification::SetPowerToughness { power, toughness }
         | EffectModification::ModifyPowerToughness { power, toughness } => {
             for value in [power, toughness] {
-                if let PtValue::Dynamic(expr) = value {
-                    amount_reads(expr, out, you_channel);
+                if let PtValue::Dynamic(amount) = value {
+                    amount_reads(amount, out, you_channel);
                 }
             }
         }
@@ -1145,7 +1145,7 @@ fn applications_in_layer<'a, 'l: 'a>(
                 match layer {
                     Layer::Layer6Ability => {
                         if let Some(keyword) = kind.keyword_granted() {
-                            let modification = EffectModification::GrantKeywordFlag(keyword);
+                            let modification = EffectModification::GrantFlagKeyword(keyword);
                             let writes = writes_of(&modification);
                             apps.push(Application {
                                 kind: Kind::Own { object, own: OwnApplication::KeywordCounter(keyword), modification },
@@ -1158,12 +1158,12 @@ fn applications_in_layer<'a, 'l: 'a>(
                     }
                     Layer::Layer7cModifyPT => {
                         // TODO: CR 122.1a's other kinds (+2/+2, +0/+1) when
-                        // `CounterType` grows them — `codebase-state.md`, "Before
+                        // `CounterKind` grows them — `codebase-state.md`, "Before
                         // card breadth" item 3, which names this arm's twin.
                         let count = i32::try_from(stack.count).unwrap_or(i32::MAX);
                         let (delta, rank) = match kind {
-                            CounterType::PlusOnePlusOne => (count, 0),
-                            CounterType::MinusOneMinusOne => (-count, 1),
+                            CounterKind::PlusOnePlusOne => (count, 0),
+                            CounterKind::MinusOneMinusOne => (-count, 1),
                             _ => continue,
                         };
                         let modification = EffectModification::ModifyPowerToughness {
@@ -1256,7 +1256,7 @@ fn affected_members(
     layer_index: usize,
 ) -> Vec<ObjectId> {
     match &effect.affected_objects {
-        named @ (ObjectSet::SourceOnly | ObjectSet::Fixed(_) | ObjectSet::Host) => {
+        named @ (ObjectSet::ThisObjectOnly | ObjectSet::Fixed(_) | ObjectSet::Host) => {
             named.named_objects(game, effect.source).into_iter().flatten().filter(|id| board.has_frame(*id)).collect()
         }
         ObjectSet::Filter { filter, zones } => {
@@ -1513,7 +1513,7 @@ fn could_name(game: &GameState, board: &Board<'_>, app: &Application<'_>, id: Ob
                 return row.source == id;
             }
             match &row.affected_objects {
-                named @ (ObjectSet::SourceOnly | ObjectSet::Fixed(_) | ObjectSet::Host) => {
+                named @ (ObjectSet::ThisObjectOnly | ObjectSet::Fixed(_) | ObjectSet::Host) => {
                     named.named_objects(game, row.source).into_iter().flatten().any(|named| named == id)
                 }
                 ObjectSet::Filter { zones, .. } => board.in_zones_or_entering(game, id, *zones),
@@ -1890,8 +1890,8 @@ pub(super) enum PassMembership {
 /// exists (CR 604.2), who "you" is (CR 109.5) — and writes it when some row
 /// reaches it. A walk of its own could not see what an earlier application in
 /// the same layer did to it, so the source joins whenever a row can write it:
-/// - **its own row, when that row is `SourceOnly`.** `affected_members`
-///   reaches a `SourceOnly` source only through its frame in the pass, so a
+/// - **its own row, when that row is `ThisObjectOnly`.** `affected_members`
+///   reaches a `ThisObjectOnly` source only through its frame in the pass, so a
 ///   static ability that changes its own card off the battlefield (CR 113.6b)
 ///   — Grist, the Hunger Tide being "a 1/1 Insect creature" everywhere but the
 ///   battlefield — would otherwise apply to nothing;
@@ -1902,10 +1902,10 @@ pub(super) enum PassMembership {
 ///
 /// A resolution's row is neither: CR 613.7b fixes its "you" and its existence
 /// is unconditional, so the pass never reads its source, and its set is
-/// fixed as it begins (CR 611.2c), never `SourceOnly`.
+/// fixed as it begins (CR 611.2c), never `ThisObjectOnly`.
 fn source_joins(effect: &ContinuousEffect, source_zone: Zone, left_out: ZoneSet) -> bool {
     matches!(effect.origin, EffectOrigin::StaticAbility { .. })
-        && (matches!(effect.affected_objects, ObjectSet::SourceOnly) || left_out.contains(source_zone))
+        && (matches!(effect.affected_objects, ObjectSet::ThisObjectOnly) || left_out.contains(source_zone))
 }
 
 /// The hidden zones a pass leaves out: every library and hand some row
@@ -2216,7 +2216,7 @@ mod tests {
 
         let mut game = every_zone();
         put_in_library(&mut game, fixtures::grist_insect_clause(), 1);
-        boards.push(("a SourceOnly source in a library nothing reaches", game));
+        boards.push(("a ThisObjectOnly source in a library nothing reaches", game));
 
         let mut game = every_zone();
         put_on_battlefield(&mut game, fixtures::lattice_colorless_clause(), 0);

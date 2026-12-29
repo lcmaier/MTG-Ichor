@@ -164,7 +164,7 @@ fn frame(state: &GameState, id: ObjectId) -> String {
         sorted(chars.colors.iter().map(|c| format!("{c:?}")).collect()),
         sorted(chars.subtypes.iter().map(|s| format!("{s:?}")).collect()),
         sorted(chars.supertypes.iter().map(|s| format!("{s:?}")).collect()),
-        sorted(chars.keyword_flags.iter().map(|k| format!("{k:?}")).collect()),
+        sorted(chars.flag_keywords.iter().map(|k| format!("{k:?}")).collect()),
         chars.power,
         chars.toughness,
         chars.loyalty,

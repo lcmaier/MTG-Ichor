@@ -35,7 +35,7 @@
 - **Key Design Question(s):**
   - Seek is engine-controlled randomness, not a player choice — the player doesn't see rejected candidates. This means it should NOT go through `DecisionProvider`. It's an engine action using `rand`.
   - "Seek a [criterion] card" requires filtering the library by card characteristics. The oracle module can provide this, but filtering needs to work on objects in the library (currently oracle functions are battlefield-focused).
-- **Recommendation:** Fits cleanly into existing infrastructure. Implement as a new `Primitive::Seek` variant in `types/effects.rs` + resolution logic. No architectural changes needed. The only new thing is accessing `oracle::characteristics` queries for non-battlefield objects, which already works (the functions take `&GameState` + `ObjectId` and read `card_data`).
+- **Recommendation:** Fits cleanly into existing infrastructure. Implement as a new `EffectPrimitive::Seek` variant in `types/effects.rs` + resolution logic. No architectural changes needed. The only new thing is accessing `oracle::characteristics` queries for non-battlefield objects, which already works (the functions take `&GameState` + `ObjectId` and read `card_data`).
 
 ---
 
@@ -327,7 +327,7 @@ pub starting_intensity: Option<u32>,
 
 **New types needed:**
 - `AmountExpr::Intensity` variant in `types/effects.rs`
-- `Primitive::Intensify(AmountExpr)` variant for incrementing intensity
+- `EffectPrimitive::Intensify(AmountExpr)` variant for incrementing intensity
 - `obj.intensity` field initialized from `card_data.starting_intensity` at `GameObject::new()`
 
 ---

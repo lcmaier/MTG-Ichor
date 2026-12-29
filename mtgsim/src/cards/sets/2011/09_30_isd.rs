@@ -10,7 +10,7 @@ use crate::types::card_types::{ArtifactType, CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
 use crate::types::costs::{AdditionalCost, Cost};
 use crate::types::effects::{Condition, Effect, ObjectSet, PlayerFact, PlayerSet};
-use crate::types::keywords::KeywordFlag;
+use crate::types::keywords::FlagKeyword;
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::replacement::{AmountRewrite, CopyDonor, EntryCopyTemplate, EventPattern, GameActionTemplate, ReplacementDef, Rewrite};
 
@@ -80,7 +80,7 @@ pub fn cobbled_wings() -> Arc<CardData> {
         .rules_text("Equipped creature has flying.\nEquip {1}")
         .ability(static_ability(
             "Equipped creature has flying.",
-            host().gains_keyword(KeywordFlag::Flying),
+            host().gains_keyword(FlagKeyword::Flying),
         ))
         .ability(equip("Equip {1}", vec![Cost::Mana(ManaCost::build(&[], 1))]))
         .build()

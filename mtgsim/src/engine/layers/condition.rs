@@ -29,7 +29,7 @@ use crate::state::battlefield::CostChoices;
 use crate::state::game_state::GameState;
 use crate::state::player::PlayerState;
 use crate::types::costs::AdditionalCost;
-use crate::types::effects::{Antecedent, Condition, ObjectFilter, PlayerFact, PlayerSet};
+use crate::types::effects::{ObjectAntecedent, Condition, ObjectFilter, PlayerFact, PlayerSet};
 use crate::types::history::{CountIs, HistoryCount, HistorySpan};
 use crate::oracle::characteristics::ObjectInformation;
 use crate::engine::triggers::binding::TriggeringEventView;
@@ -70,16 +70,16 @@ impl ConditionReferents<'_> {
 
 impl<'a> ConditionReferents<'a> {
     /// Finds the object a text's word for one means. `ThisObject` is
-    /// `source`, the object whose ability it is; `Triggering(role)` is
+    /// `source`, the object whose ability it is; `TriggerEventObject(role)` is
     /// the object that played that part in the triggering event. Either comes
     /// back as `ObjectInformation`: the object as it is now, or as it last
     /// existed once it has left (CR 608.2h). `None` when the triggering event
     /// has no such object.
-    pub fn object_for(&self, word: Antecedent, source: ObjectId) -> Option<ObjectInformation<'a>> {
+    pub fn object_for(&self, word: ObjectAntecedent, source: ObjectId) -> Option<ObjectInformation<'a>> {
         match word {
-            Antecedent::ThisObject => Some(ObjectInformation::of(source, self.source_lki)),
-            Antecedent::Triggering(role) => self.triggering_event.object(role),
-            Antecedent::PaidWith(_) => None,
+            ObjectAntecedent::ThisObject => Some(ObjectInformation::of(source, self.source_lki)),
+            ObjectAntecedent::TriggerEventObject(role) => self.triggering_event.object(role),
+            ObjectAntecedent::PaidWith(_) => None,
         }
     }
 }
@@ -123,9 +123,9 @@ pub(super) fn holds(
         }
         // CR 508.5: the fact about one player, the creature's defending player.
         // It attacks what the battlefield says, or what the history kept.
-        Condition::DefendingPlayer { of, fact: player_fact } => {
+        Condition::DefendingPlayer { attacker, fact: player_fact } => {
             let note = |input| board.note_gated_read(input);
-            match referents.object_for(*of, source).and_then(|it| it.defending_player(game, &note)) {
+            match referents.object_for(*attacker, source).and_then(|it| it.defending_player(game, &note)) {
                 Some(defending) => {
                     let players = PlayerSet::Fixed(vec![defending]);
                     player_fact_holds(&players, player_fact, game, board, source, layer_index, locked_you, owner_if_gone)
@@ -135,24 +135,24 @@ pub(super) fn holds(
         }
 
         // Every clause, short-circuiting.
-        Condition::All(clauses) => clauses
+        Condition::AllOf(conditions) => conditions
             .iter()
-            .all(|c| holds(c, game, board, source, layer_index, locked_you, referents)),
-        Condition::Not(clause) => !holds(clause, game, board, source, layer_index, locked_you, referents),
+            .all(|condition| holds(condition, game, board, source, layer_index, locked_you, referents)),
+        Condition::Not(condition) => !holds(condition, game, board, source, layer_index, locked_you, referents),
 
         // "As long as this artifact is untapped" — Trinisphere, Winter Orb,
         // Static Orb. A status (CR 110.5), read off the entity — under a
         // look-ahead, the entering one — and never off a frame, since no
         // layer writes it. A source with no entity is not on the battlefield
         // and so is not untapped either; one that left reads as it left.
-        Condition::SourceUntapped => match referents.source_lki {
+        Condition::ThisObjectUntapped => match referents.source_lki {
             Some(lki) => lki.was_tapped() == Some(false),
             None => {
                 board.note_gated_read(GatedWalkInput::TappedStatus);
                 board.entity(game, source).is_some_and(|entity| !entity.tapped)
             }
         },
-        Condition::SourceTapped => match referents.source_lki {
+        Condition::ThisObjectTapped => match referents.source_lki {
             Some(lki) => lki.was_tapped() == Some(true),
             None => {
                 board.note_gated_read(GatedWalkInput::TappedStatus);
@@ -201,26 +201,17 @@ pub(super) fn holds(
 
         // A history count, for "you" as every leaf here reads it: the
         // source's controller. The rows are off `GameState`.
-        Condition::ThisTurn(history, count) => {
-            history_holds(history, *count, HistorySpan::ThisTurn, game, board, layer_index, &mut history_players())
-        }
-        Condition::LastTurn(history, count) => {
-            history_holds(history, *count, HistorySpan::LastTurn, game, board, layer_index, &mut history_players())
-        }
-        Condition::SinceYourLastTurn(history, count) => {
-            history_holds(history, *count, HistorySpan::SinceYourLastTurn, game, board, layer_index, &mut history_players())
-        }
-        Condition::ThisGame(history, count) => {
-            history_holds(history, *count, HistorySpan::ThisGame, game, board, layer_index, &mut history_players())
+        Condition::History(span, history, count) => {
+            history_holds(history, *count, *span, game, board, layer_index, &mut history_players())
         }
         // CR 122.7, 714.2b: some record of the trigger's left the count at
         // least `n` from below it. Off the records, never the board, so it
         // answers alike at both instants; false outside a trigger.
-        Condition::CounterCountReached { counter_type, n } => referents.triggering_event.any_record(|record| {
+        Condition::CounterCountReached { kind, n } => referents.triggering_event.any_record(|record| {
             matches!(
                 record.event,
-                crate::events::event::GameEvent::CountersPutOn { counter_type: kind, n: put, now, .. }
-                    if kind == *counter_type && now.saturating_sub(put) < *n && *n <= now
+                crate::events::event::GameEvent::CountersPutOn { counter_type, n: put, now, .. }
+                    if counter_type == *kind && now.saturating_sub(put) < *n && *n <= now
             )
         }),
 
@@ -392,12 +383,12 @@ fn player_fact_holds(
         PlayerFact::ControlsPermanent(filter) => controls_matching(filter, game, board, layer_index, filter_players(), &named),
         // The threshold is resolved against the source's own frame, which is
         // where a static ability's dynamic number is read everywhere else.
-        PlayerFact::LifeAtLeast(expr) | PlayerFact::LifeAtMost(expr) => {
+        PlayerFact::LifeAtLeast(amount) | PlayerFact::LifeAtMost(amount) => {
             board.note_gated_read(GatedWalkInput::LifeTotals);
             let Some(chars) = board.frame_of(game, source, layer_index) else {
                 return false;
             };
-            let Some(threshold) = evaluate_amount(expr, game, &chars, source, layer_index, board, None)
+            let Some(threshold) = evaluate_amount(amount, game, &chars, source, layer_index, board, None)
             else {
                 return false;
             };
@@ -474,11 +465,11 @@ mod tests {
     fn source_untapped_reads_the_entitys_status() {
         let mut game = setup_two_player_game();
         let sphere = put_on_battlefield(&mut game, card_of_type("Sphere", CardType::Artifact), 0);
-        assert!(settled_holds(&Condition::SourceUntapped, &game, sphere, None, ConditionReferents::NONE));
+        assert!(settled_holds(&Condition::ThisObjectUntapped, &game, sphere, None, ConditionReferents::NONE));
         game.battlefield.get_mut(&sphere).unwrap().tapped = true;
-        assert!(!settled_holds(&Condition::SourceUntapped, &game, sphere, None, ConditionReferents::NONE));
+        assert!(!settled_holds(&Condition::ThisObjectUntapped, &game, sphere, None, ConditionReferents::NONE));
         let dead = put_in_graveyard(&mut game, printings::grizzly_bears(), 0);
-        assert!(!settled_holds(&Condition::SourceUntapped, &game, dead, None, ConditionReferents::NONE), "no entity, not untapped");
+        assert!(!settled_holds(&Condition::ThisObjectUntapped, &game, dead, None, ConditionReferents::NONE), "no entity, not untapped");
     }
 
     fn yours(fact: PlayerFact) -> Condition {
@@ -496,7 +487,7 @@ mod tests {
         use crate::types::effects::ObjectFilter;
         let mut game = setup_two_player_game();
         let crocodile = put_on_battlefield(&mut game, printings::grizzly_bears(), 0);
-        let other_creature = ObjectFilter::And(Box::new(ObjectFilter::ByType(CardType::Creature)), Box::new(ObjectFilter::NotSource));
+        let other_creature = ObjectFilter::And(Box::new(ObjectFilter::ByType(CardType::Creature)), Box::new(ObjectFilter::NotThisObject));
         let none_other = Condition::Not(Box::new(yours(PlayerFact::ControlsPermanent(other_creature))));
         put_on_battlefield(&mut game, printings::grizzly_bears(), 1);
         assert!(settled_holds(&none_other, &game, crocodile, None, ConditionReferents::NONE), "only the opponent has another creature");
@@ -606,7 +597,7 @@ mod tests {
         let island = ObjectFilter::BySubtype(crate::types::card_types::Subtype::Land(
             crate::types::card_types::LandType::Island,
         ));
-        let island_at_twenty = Condition::All(vec![
+        let island_at_twenty = Condition::AllOf(vec![
             yours(PlayerFact::LifeAtLeast(AmountExpr::Fixed(20))),
             yours(PlayerFact::ControlsPermanent(island)),
         ]);
@@ -614,7 +605,7 @@ mod tests {
         put_on_battlefield(&mut game, printings::island(), 0);
         assert!(settled_holds(&island_at_twenty, &game, dead, None, ConditionReferents::NONE), "at 20, an Island");
 
-        assert!(settled_holds(&Condition::All(Vec::new()), &game, dead, None, ConditionReferents::NONE));
+        assert!(settled_holds(&Condition::AllOf(Vec::new()), &game, dead, None, ConditionReferents::NONE));
     }
 
     /// An unattached source is attached to nothing, so nothing matches — the
@@ -646,7 +637,7 @@ mod tests {
     #[test]
     fn a_condition_on_a_missing_source_is_false() {
         let game = setup_two_player_game();
-        assert!(!settled_holds(&Condition::SourceUntapped, &game, ObjectId::UNASSIGNED, None, ConditionReferents::NONE));
+        assert!(!settled_holds(&Condition::ThisObjectUntapped, &game, ObjectId::UNASSIGNED, None, ConditionReferents::NONE));
     }
 
     /// "If you put a permanent with a kicker ability onto the battlefield

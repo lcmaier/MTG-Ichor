@@ -36,7 +36,7 @@ use crate::types::zones::DrawFilter;
 /// - *"If an opponent is instructed to draw a card then discard a card, and
 ///   [this] causes you to draw a card instead, that opponent still discards a
 ///   card. The same is true of any other actions that opponent is instructed to
-///   do."* → tested on the second sentence: `Primitive::Discard` is
+///   do."* → tested on the second sentence: `EffectPrimitive::Discard` is
 ///   `NotImplemented` until RE-8, so the board is a draw-then-lose-life
 ///   resolution and the assertion is that the opponent still loses the life.
 ///   → `the_opponents_other_instructions_still_happen`

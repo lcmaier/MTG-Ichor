@@ -129,7 +129,7 @@ fn push_if_applies(
     }
     for (condition, def) in ability.effect.cost_modifications() {
         // "As long as [X]", read against the settled board, which for a status
-        // leaf such as `SourceUntapped` is the entity and for a characteristic leaf
+        // leaf such as `ThisObjectUntapped` is the entity and for a characteristic leaf
         // is the finished frame. A spell on the stack has no entity, so a status
         // clause on one is simply false.
         if let Some(condition) = condition
@@ -213,7 +213,7 @@ fn applies_to(
 /// summary flags, which is the caller's `widened` leg. That is why this is
 /// OR'd with them rather than consulted alone.
 fn prints_cost_ability(game: &GameState, spell: ObjectId) -> bool {
-    // NO ROW REACHES: or a summary flag says one may, and the caller's
+    // ALLOW(printed, no row reaches): or a summary flag says one may, and the caller's
     // `widened` leg asks the effective list instead.
     game.objects.get(&spell).is_some_and(|obj| {
         obj.card_data.abilities.iter().any(|ability| {

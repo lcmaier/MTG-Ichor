@@ -20,7 +20,7 @@ use crate::types::replacement::ReplacementDef;
 use crate::events::event::ResolutionStamp;
 use crate::cards::printings::{act_of_treason, grizzly_bears};
 use crate::events::cause::GeneratedBy;
-use crate::types::effects::{AmountExpr, CounterType, Effect, EffectRecipient, Primitive, SelectionFilter, TargetCount};
+use crate::types::effects::{AmountExpr, CounterKind, Effect, EffectRecipient, EffectPrimitive, ObjectOrPlayerFilter, TargetCount};
 
 /// One registry row applying to `id` alone, via [`ObjectSet::Fixed`].
 ///
@@ -133,7 +133,7 @@ fn deal_damage_directly(game: &mut GameState, source: ObjectId, target: ObjectOr
 }
 
 /// `n` `counter` counters put on `object` by its owner.
-pub fn add_counters(game: &mut GameState, object: ObjectId, counter: CounterType, n: u32) {
+pub fn add_counters(game: &mut GameState, object: ObjectId, counter: CounterKind, n: u32) {
     let by = game.objects[&object].owner;
     game.execute_action(GameAction::AddCounters { subject: ObjectOrPlayerId::Object(object), counter, n, by }, &test_ctx())
         .expect("the counters are put on it");
@@ -176,9 +176,9 @@ pub fn steal_then_place_triggers(game: &mut GameState, thief: PlayerId, victim: 
 /// Giant Growth's +`n`/+`n` until end of turn on `creature`, resolved for
 /// player 0 with a Grizzly Bears in hand standing in as the spell.
 pub fn pump(game: &mut GameState, creature: ObjectId, n: u64) {
-    let giant_growth = Effect::Atom(
-        Primitive::ModifyPowerToughness(AmountExpr::Fixed(n), AmountExpr::Fixed(n), Duration::UntilEndOfTurn),
-        EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
+    let giant_growth = Effect::Instruction(
+        EffectPrimitive::ModifyPowerToughness(AmountExpr::Fixed(n), AmountExpr::Fixed(n), Duration::UntilEndOfTurn),
+        EffectRecipient::Target(ObjectOrPlayerFilter::Creature, TargetCount::Exactly(1)),
     );
     let source = put_in_hand(game, grizzly_bears(), 0);
     resolve_as(game, source, 0, &giant_growth, vec![ObjectOrPlayerId::Object(creature)], &test_dp());
@@ -219,9 +219,9 @@ pub fn destroy_all_directly(game: &mut GameState, objects: &[ObjectId], source: 
 
 /// "Destroy target creature" resolving for player 0 at `creature`.
 pub fn destroy_by_resolving(game: &mut GameState, creature: ObjectId) {
-    let destroy = Effect::Atom(
-        Primitive::Destroy { cant_be_regenerated: false },
-        EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
+    let destroy = Effect::Instruction(
+        EffectPrimitive::Destroy { cant_be_regenerated: false },
+        EffectRecipient::Target(ObjectOrPlayerFilter::Creature, TargetCount::Exactly(1)),
     );
     resolve_for(game, 0, &destroy, vec![ObjectOrPlayerId::Object(creature)], &test_dp());
 }

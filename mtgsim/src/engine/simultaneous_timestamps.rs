@@ -85,7 +85,7 @@ impl GameState {
         if read.len() < 2 {
             return theirs;
         }
-        let reach_others = rows.iter().any(|rows| rows.iter().any(|row| !matches!(row.affected_objects, ObjectSet::SourceOnly)));
+        let reach_others = rows.iter().any(|rows| rows.iter().any(|row| !matches!(row.affected_objects, ObjectSet::ThisObjectOnly)));
         let alike = rows.windows(2).all(|pair| rows_functionally_identical(pair[0], pair[1]));
         if !reach_others || alike {
             self.note_unasked(player, Unasked::OneGame(Elision::EntryOrder), || {
@@ -110,7 +110,7 @@ impl GameState {
         let mut moved = false;
         for (&id, stamp) in order.iter().zip(stamps) {
             if self.object_timestamp(id) != stamp {
-                // NOT REPLACEABLE: which of a batch's stamps an object holds,
+                // ALLOW(write, not replaceable): which of a batch's stamps an object holds,
                 // no event, and no replacement effect can watch for it.
                 self.set_object_timestamp(id, stamp);
                 self.continuous_effects.retime_static_rows(id, stamp);

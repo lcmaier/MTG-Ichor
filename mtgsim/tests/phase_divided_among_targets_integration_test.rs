@@ -7,7 +7,7 @@ use std::cell::RefCell;
 use std::sync::{Arc, Mutex};
 
 use mtgsim::cards::authoring::{
-    at_beginning_of, create_delayed_trigger, deal_damage, deal_damage_divided, destroy, distribute_counters, divided_among_targeted, prevent_the_next_damage_divided, referred, spell_ability, the_target, whenever, Whose,
+    at_beginning_of, create_delayed_trigger, deal_damage, deal_damage_divided, destroy, distribute_counters, divided_among_targeted, prevent_the_next_damage_divided, referenced_objects_or_players, spell_ability, the_target, whenever, Whose,
 };
 use mtgsim::cards::fixtures::{dragonlord_atarka_fixture, magma_opus_fixture, meteor_swarm_fixture};
 use mtgsim::cards::printings::{
@@ -20,7 +20,7 @@ use mtgsim::state::decision_log::{self, AnswerLine, BuiltStart, Chosen, GameStar
 use mtgsim::state::game_state::{GameState, StepType};
 use mtgsim::test_support::{put_in_hand, put_on_battlefield, setup_game, test_dp, AtEachPrompt, divides, names_of_questions_asked, damage_marked_on, chooses_targets};
 use mtgsim::types::card_types::CardType;
-use mtgsim::types::effects::{AmountExpr, CounterType, Effect, SelectionFilter, TargetCount};
+use mtgsim::types::effects::{AmountExpr, CounterKind, Effect, ObjectOrPlayerFilter, TargetCount};
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::replacement::Uses;
 use mtgsim::types::mana::{ManaCost, ManaType};
@@ -160,7 +160,7 @@ fn counters_are_distributed_by_each_targets_share() {
 
     assert_eq!(names_of_questions_asked(seat.inner()), ["ChooseTargets"], "one split is left, so it is not asked");
     for creature in [bears, lions] {
-        assert_eq!(game.battlefield[&creature].counter_count(CounterType::PlusOnePlusOne), 1);
+        assert_eq!(game.battlefield[&creature].counter_count(CounterKind::PlusOnePlusOne), 1);
     }
 
     let again = put_in_hand(&mut game, elven_rite(), 0);
@@ -169,7 +169,7 @@ fn counters_are_distributed_by_each_targets_share() {
     chooses_targets(&answers, vec![DecisionOption::Object(bears)]);
     game.cast_spell(0, again, &ManaWindowStop::new(answers)).expect("castable from exactly its cost");
     game.resolve_top_of_stack(&test_dp()).expect("the spell resolves");
-    assert_eq!(game.battlefield[&bears].counter_count(CounterType::PlusOnePlusOne), 3);
+    assert_eq!(game.battlefield[&bears].counter_count(CounterKind::PlusOnePlusOne), 3);
 }
 
 /// CR 615.7: each target a shield of its own share, so three on the Bears
@@ -262,7 +262,7 @@ fn a_count_the_board_cannot_meet_rewinds_the_cast() {
 /// A later atom naming a divided instance reads its targets and prints its own
 /// amount: only the atom that declared the division acts by the shares.
 #[test]
-fn a_later_atom_naming_the_instance_reads_no_share() {
+fn a_later_instruction_naming_the_instance_reads_no_share() {
     let mut game = setup_game(2);
     let text = "This spell deals 3 damage divided as you choose among one or two targets, then 1 damage to each of them.";
     let card: Arc<CardData> = CardDataBuilder::new("Divided Then Each")
@@ -272,7 +272,7 @@ fn a_later_atom_naming_the_instance_reads_no_share() {
         .ability(spell_ability(
             text,
             Effect::Sequence(vec![
-                deal_damage_divided(divided_among_targeted(SelectionFilter::Any, TargetCount::Between(1, 2), 3.into())),
+                deal_damage_divided(divided_among_targeted(ObjectOrPlayerFilter::Any, TargetCount::Between(1, 2), 3.into())),
                 deal_damage(the_target(), 1),
             ]),
         ))
@@ -291,24 +291,24 @@ fn a_later_atom_naming_the_instance_reads_no_share() {
     assert_eq!(game.players[1].life_total, 17, "its share of 2, then 1");
 }
 
-/// `Effect::Remember` around a divided shield remembers each target once: each
-/// shield's row is made by the instruction undivided, which notes its own.
+/// A delayed trigger that refers to a divided shield's targets refers to
+/// each once.
 #[test]
-fn a_divided_shield_is_remembered_once_a_target() {
+fn a_delayed_trigger_refers_to_each_target_of_a_divided_shield_once() {
     let mut game = setup_game(2);
     let text = "Prevent the next 2 damage that would be dealt this turn to any number of targets, divided as you choose. Draw a card at the next end step for each.";
     let later = DelayedTriggerTemplate {
-        def: Arc::new(whenever(at_beginning_of(StepType::End, Whose::Each), referred().draw_cards(1))),
+        def: Arc::new(whenever(at_beginning_of(StepType::End, Whose::Each), referenced_objects_or_players().draw_cards(1))),
         duration: DelayedDuration::Once,
         turn: DelayedTurn::NoneNamed,
         rules_text: "Draw a card.".into(),
     };
-    let shield = prevent_the_next_damage_divided(divided_among_targeted(SelectionFilter::Any, TargetCount::AnyNumber, 2.into()));
+    let shield = prevent_the_next_damage_divided(divided_among_targeted(ObjectOrPlayerFilter::Any, TargetCount::AnyNumber, 2.into()));
     let card: Arc<CardData> = CardDataBuilder::new("Remembered Shields")
         .mana_cost(ManaCost::build(&[ManaType::White], 0))
         .card_type(CardType::Instant)
         .rules_text(text)
-        .ability(spell_ability(text, Effect::Sequence(vec![Effect::Remember(Box::new(shield)), create_delayed_trigger(later)])))
+        .ability(spell_ability(text, Effect::Sequence(vec![shield, create_delayed_trigger(later).referring_to(the_target())])))
         .build();
     let spell = put_in_hand(&mut game, card, 0);
     game.players[0].mana_pool.add(ManaType::White, 1);
@@ -331,7 +331,7 @@ fn a_share_of_counters_on_a_player_is_refused() {
         .mana_cost(ManaCost::build(&[ManaType::Green], 0))
         .card_type(CardType::Sorcery)
         .rules_text(text)
-        .ability(spell_ability(text, distribute_counters(divided_among_targeted(SelectionFilter::Any, TargetCount::Between(1, 2), 2.into()), CounterType::PlusOnePlusOne)))
+        .ability(spell_ability(text, distribute_counters(divided_among_targeted(ObjectOrPlayerFilter::Any, TargetCount::Between(1, 2), 2.into()), CounterKind::PlusOnePlusOne)))
         .build();
     let spell = put_in_hand(&mut game, card, 0);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 1);
@@ -351,7 +351,7 @@ fn a_share_of_counters_on_a_player_is_refused() {
 fn a_verb_that_cannot_divide_is_refused() {
     let mut game = setup_game(2);
     let text = "Destroy one or two target creatures, divided as you choose.";
-    let clause = divided_among_targeted(SelectionFilter::Creature, TargetCount::Between(1, 2), AmountExpr::Fixed(2));
+    let clause = divided_among_targeted(ObjectOrPlayerFilter::Creature, TargetCount::Between(1, 2), AmountExpr::Fixed(2));
     let card: Arc<CardData> = CardDataBuilder::new("Undividable")
         .mana_cost(ManaCost::build(&[ManaType::Red], 0))
         .card_type(CardType::Sorcery)

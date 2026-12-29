@@ -10,7 +10,7 @@ use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::state::game_state::StepType;
 use crate::types::card_types::CardType;
 use crate::types::colors::Color;
-use crate::types::effects::{AmountExpr, Condition, CounterType, Effect, PlayerSet, TargetCount};
+use crate::types::effects::{AmountExpr, Condition, CounterKind, Effect, PlayerSet, TargetCount};
 use crate::types::history::{CountIs, HistoryCount, HistorySpan, TurnFact};
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::triggers::{TriggerCondition, TriggerDef};
@@ -45,12 +45,12 @@ pub fn feast_of_the_victorious_dead() -> Arc<CardData> {
         .rules_text(text)
         .ability(triggered_ability(text, TriggerDef {
             condition: TriggerCondition::Event(at_beginning_of(StepType::End, Whose::Yours)),
-            intervening_if: Some(Condition::ThisTurn(died, CountIs::AtLeast(1))),
+            intervening_if: Some(Condition::History(HistorySpan::ThisTurn, died, CountIs::AtLeast(1))),
             limit: None,
             effect: Effect::Sequence(vec![
                 you().gain_life(that_many.clone()),
                 you().choose_objects(creatures_you_control(), divided_among_chosen(TargetCount::AnyNumber, that_many.clone())),
-                put_counters(the_chosen_objects(), CounterType::PlusOnePlusOne, that_many),
+                put_counters(the_chosen_objects(), CounterKind::PlusOnePlusOne, that_many),
             ]),
         }))
         .build()

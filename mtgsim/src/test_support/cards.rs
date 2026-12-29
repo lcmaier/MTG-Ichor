@@ -13,9 +13,9 @@ use crate::types::triggers::TriggerEvent;
 use crate::types::history::ObjectFact;
 use crate::types::effects::AmountExpr;
 use crate::types::colors::Color;
-use crate::types::effects::{Effect, EffectRecipient, ObjectFilter, PlayerRef, SelectionFilter, AffectedSet, ObjectSet, ColorChange, Duration, Primitive};
+use crate::types::effects::{Effect, EffectRecipient, ObjectFilter, PlayerRef, ObjectOrPlayerFilter, AffectedSet, ObjectSet, ColorChange, Duration, EffectPrimitive};
 use crate::types::ids::new_ability_id;
-use crate::types::keywords::KeywordFlag;
+use crate::types::keywords::FlagKeyword;
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::replacement::{ReplacementDef, EventPattern};
 use crate::types::restriction::{Restriction, RestrictionDef};
@@ -29,7 +29,7 @@ pub fn aura_enchanting_a_creature() -> Arc<CardData> {
         .subtype(Subtype::Enchantment(EnchantmentType::Aura))
         .color(Color::White)
         .mana_cost(ManaCost::build(&[ManaType::White], 1))
-        .enchant_filter(SelectionFilter::Creature)
+        .enchant_filter(ObjectOrPlayerFilter::Creature)
         .build()
 }
 
@@ -47,7 +47,7 @@ pub fn aura_enchanting_your_creature(name: &str) -> Arc<CardData> {
         .subtype(Subtype::Enchantment(EnchantmentType::Aura))
         .color(Color::White)
         .mana_cost(ManaCost::build(&[ManaType::White], 1))
-        .enchant_filter(SelectionFilter::Permanent(ObjectFilter::And(
+        .enchant_filter(ObjectOrPlayerFilter::Permanent(ObjectFilter::And(
             Box::new(ObjectFilter::ByType(CardType::Creature)),
             Box::new(ObjectFilter::ByController(PlayerRef::You)),
         )))
@@ -55,14 +55,14 @@ pub fn aura_enchanting_your_creature(name: &str) -> Arc<CardData> {
 }
 
 /// A green "Test Creature" with the given P/T and keywords, and no other abilities.
-pub fn vanilla_creature(power: i32, toughness: i32, keywords: &[KeywordFlag]) -> Arc<CardData> {
+pub fn vanilla_creature(power: i32, toughness: i32, keywords: &[FlagKeyword]) -> Arc<CardData> {
     let mut builder = CardDataBuilder::new("Test Creature")
         .card_type(CardType::Creature)
         .color(Color::Green)
         .mana_cost(ManaCost::build(&[ManaType::Green], 1))
         .power_toughness(power, toughness);
     for kw in keywords {
-        builder = builder.keyword_flag(*kw);
+        builder = builder.flag_keyword(*kw);
     }
     builder.build()
 }
@@ -201,8 +201,8 @@ pub fn painted_black(zones: ZoneSet) -> Arc<CardData> {
     let black = std::collections::HashSet::from([Color::Black]);
     CardDataBuilder::new("Fixture Pall")
         .card_type(CardType::Enchantment)
-        .ability(textless_static(Effect::Atom(
-            Primitive::ChangeColor(ColorChange::Set(black), Duration::WhileSourceOnBattlefield),
+        .ability(textless_static(Effect::Instruction(
+            EffectPrimitive::ChangeColor(ColorChange::Set(black), Duration::WhileThisObjectOnBattlefield),
             EffectRecipient::FilteredObjectsIn(ObjectFilter::All, zones),
         )))
         .build()
@@ -227,8 +227,8 @@ pub fn watcher(card_type: CardType, name: &str, event: impl Into<TriggerEvent>, 
 pub fn plus_one_power_to_each_that(fact: ObjectFact) -> Arc<CardData> {
     CardDataBuilder::new("Fixture Banner")
         .card_type(CardType::Enchantment)
-        .ability(textless_static(Effect::Atom(
-            Primitive::ModifyPowerToughness(AmountExpr::Fixed(1), AmountExpr::Fixed(0), Duration::WhileSourceOnBattlefield),
+        .ability(textless_static(Effect::Instruction(
+            EffectPrimitive::ModifyPowerToughness(AmountExpr::Fixed(1), AmountExpr::Fixed(0), Duration::WhileThisObjectOnBattlefield),
             EffectRecipient::FilteredPermanents(ObjectFilter::ThisTurn(fact)),
         )))
         .build()

@@ -302,7 +302,7 @@ mod tests {
     use crate::objects::object::GameObject;
     use crate::state::game_state::PhaseType;
     use crate::types::card_types::CardType;
-    use crate::types::effects::{AmountExpr, Effect, Primitive, EffectRecipient, PlayerSet, SelectionFilter, TargetCount};
+    use crate::types::effects::{AmountExpr, Effect, EffectPrimitive, EffectRecipient, PlayerSet, ObjectOrPlayerFilter, TargetCount};
     use crate::types::mana::{ManaCost, ManaType};
     use crate::decision::question::Question;
     use crate::decision::provider::{ScriptedDecisionProvider, ClientPreferences};
@@ -349,9 +349,9 @@ mod tests {
             .mana_cost(ManaCost::build(&[ManaType::Red], 0))
             .ability(spell_ability(
                 "",
-                Effect::Atom(
-                    Primitive::DealDamage { amount: AmountExpr::Fixed(3), unpreventable: false },
-                    EffectRecipient::Target(SelectionFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
+                Effect::Instruction(
+                    EffectPrimitive::DealDamage { amount: AmountExpr::Fixed(3), unpreventable: false },
+                    EffectRecipient::Target(ObjectOrPlayerFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
                 ),
             ).with_id(crate::types::ids::new_ability_id()))
             .build();

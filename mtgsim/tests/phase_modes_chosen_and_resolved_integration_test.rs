@@ -20,7 +20,7 @@ use mtgsim::oracle::characteristics::get_effective_abilities;
 use mtgsim::oracle::mana_helpers::{can_activate, CannotActivate};
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::costs::Cost;
-use mtgsim::types::effects::{Condition, Effect, ModalCount, SelectionFilter};
+use mtgsim::types::effects::{Condition, Effect, ModalCount, ObjectOrPlayerFilter};
 use mtgsim::types::mana::ManaCost;
 use mtgsim::cards::printings::{abrade, casualties_of_war, cryptic_command, forest, grizzly_bears, hill_giant, paladin_of_atonement};
 use mtgsim::oracle::mana_helpers::{can_cast, CannotCast};
@@ -449,7 +449,7 @@ fn another_target_inside_a_mode_excludes_only_that_modes_targets() {
                 target_creature().gets(1, 1).until_end_of_turn(),
                 Effect::Sequence(vec![
                     tap(target_permanent(creature())),
-                    tap(another_target(SelectionFilter::Permanent(creature()))),
+                    tap(another_target(ObjectOrPlayerFilter::Permanent(creature()))),
                 ]),
             ],
         ),
@@ -500,7 +500,7 @@ fn a_condition_on_a_chosen_mode_reads_the_modes_chosen() {
 /// A modal node anywhere but its ability's root was announced for by
 /// nothing, so it is refused rather than resolved as a choice of none.
 #[test]
-fn a_modal_node_below_the_root_is_refused_at_resolution() {
+fn a_mode_list_below_the_root_is_refused_at_resolution() {
     let mut game = setup_two_player_game();
     let source = put_in_hand(&mut game, hill_giant(), 0);
     let effect = Effect::Sequence(vec![choose_one([you().gain_life(1), you().gain_life(2)])]);

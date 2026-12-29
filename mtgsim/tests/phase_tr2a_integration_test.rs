@@ -38,12 +38,12 @@ use mtgsim::test_support::{
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{
-    AmountExpr, Condition, CounterType, DiscardChooser, Duration, Effect, EffectRecipient, ManaOutput, ObjectFilter, PlayerGroup, PlayerRef,
-    PlayerSet, Primitive, SelectionFilter, TargetCount, TokenDef, TypeChange,
+    AmountExpr, Condition, CounterKind, DiscardChooser, Duration, Effect, EffectRecipient, ManaOutput, ObjectFilter, Players, PlayerRef,
+    PlayerSet, EffectPrimitive, ObjectOrPlayerFilter, TargetCount, TokenDefinition, TypeChange,
 };
-use mtgsim::types::history::{CountIs, HistoryCount, TurnFact};
+use mtgsim::types::history::{CountIs, HistoryCount, HistorySpan, TurnFact};
 use mtgsim::types::ids::{new_ability_id, ObjectId, ObjectOrPlayerId, PlayerId};
-use mtgsim::types::keywords::KeywordFlag;
+use mtgsim::types::keywords::FlagKeyword;
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::triggers::{
     EventRole, Multiplicity, TriggerCondition, TriggerDef, TriggerEvent, TriggerLimit, TriggerSubject,
@@ -54,8 +54,8 @@ use mtgsim::decision::provider::ScriptedDecisionProvider;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
 
 /// A 1/1 green Elf Warrior creature token.
-fn elf_warrior_token() -> TokenDef {
-    TokenDef::creature(1, 1, &[Color::Green], &[CreatureType::Elf, CreatureType::Warrior])
+fn elf_warrior_token() -> TokenDefinition {
+    TokenDefinition::creature(1, 1, &[Color::Green], &[CreatureType::Elf, CreatureType::Warrior])
 }
 
 // ---------------------------------------------------------------------------
@@ -72,7 +72,7 @@ fn elf_warrior_token() -> TokenDef {
 fn this_object_is_the_permanent_whose_ability_resolves() {
     let mut game = setup_two_player_game();
     let sapling =
-        put_on_battlefield(&mut game, watcher(CardType::Creature, "Self-Tending Sapling", enters(TriggerSubject::ThisObject), put_counters(EffectRecipient::ThisObject, CounterType::PlusOnePlusOne, 1)), 0);
+        put_on_battlefield(&mut game, watcher(CardType::Creature, "Self-Tending Sapling", enters(TriggerSubject::ThisObject), put_counters(EffectRecipient::ThisObject, CounterKind::PlusOnePlusOne, 1)), 0);
     place_triggers(&mut game, &test_dp());
     resolve_top(&mut game, &test_dp());
     assert_eq!(plus_one_counters(&game, sapling), 1);
@@ -85,7 +85,7 @@ fn this_object_is_the_permanent_whose_ability_resolves() {
 fn this_object_finds_nothing_once_its_source_has_left_and_returned() {
     let mut game = setup_two_player_game();
     let sapling =
-        put_on_battlefield(&mut game, watcher(CardType::Creature, "Self-Tending Sapling", enters(TriggerSubject::ThisObject), put_counters(EffectRecipient::ThisObject, CounterType::PlusOnePlusOne, 1)), 0);
+        put_on_battlefield(&mut game, watcher(CardType::Creature, "Self-Tending Sapling", enters(TriggerSubject::ThisObject), put_counters(EffectRecipient::ThisObject, CounterKind::PlusOnePlusOne, 1)), 0);
     place_triggers(&mut game, &test_dp());
     assert_eq!(game.stack.len(), 1);
     game.change_zone(sapling, Zone::Exile, ZoneChangeAct::Put, &test_ctx()).unwrap();
@@ -125,11 +125,11 @@ fn nothing_counted_this_turn(game: &GameState, player: PlayerId) -> bool {
 /// "If you've cast a [type] spell this turn".
 fn spells_of_type_this_turn(card_type: CardType) -> Condition {
     let spells = HistoryCount { players: PlayerSet::You, fact: TurnFact::SpellsCast, of: Some(Box::new(ObjectFilter::ByType(card_type))) };
-    Condition::ThisTurn(spells, CountIs::AtLeast(1))
+    Condition::History(HistorySpan::ThisTurn, spells, CountIs::AtLeast(1))
 }
 
 fn this_turn(players: PlayerSet, fact: TurnFact, is: CountIs) -> Condition {
-    Condition::ThisTurn(HistoryCount { players, fact, of: None }, is)
+    Condition::History(HistorySpan::ThisTurn, HistoryCount { players, fact, of: None }, is)
 }
 
 /// Each record is counted once, on the row of the player it names: the
@@ -240,7 +240,7 @@ fn a_spell_cast_from_hand_counts_once_and_under_each_of_its_types() {
     assert_eq!(counted_this_turn(&game, 0, TurnFact::SpellsCast), 1);
     let cast_of = |card_type| {
         let spells = HistoryCount { players: PlayerSet::You, fact: TurnFact::SpellsCast, of: Some(Box::new(ObjectFilter::ByType(card_type))) };
-        Condition::ThisTurn(spells, CountIs::Exactly(1))
+        Condition::History(HistorySpan::ThisTurn, spells, CountIs::Exactly(1))
     };
     let holds = |condition: &Condition| settled_holds(condition, &game, mite, None, ConditionReferents::NONE);
     assert!(holds(&cast_of(CardType::Artifact)));
@@ -284,7 +284,7 @@ fn the_opening_hands_are_drawn_in_no_turn() {
 fn loses_life_triggers_once_per_loss_and_never_on_a_gain() {
     let mut game = setup_two_player_game();
     let grudge = TriggerEvent::LosesLife { player: Some(PlayerRef::You), multiplicity: Multiplicity::PerOccurrence };
-    let keeper = put_on_battlefield(&mut game, watcher(CardType::Creature, "Grudge Keeper", grudge, put_counters(EffectRecipient::ThisObject, CounterType::PlusOnePlusOne, 1)), 0);
+    let keeper = put_on_battlefield(&mut game, watcher(CardType::Creature, "Grudge Keeper", grudge, put_counters(EffectRecipient::ThisObject, CounterKind::PlusOnePlusOne, 1)), 0);
     let ctx = test_ctx();
     game.execute_action(GameAction::LoseLife { player: 0, amount: 2, damage_source: None }, &ctx).unwrap();
     assert_eq!(pending_trigger_count(&game), 1);
@@ -455,7 +455,7 @@ fn the_first_time_each_turn_is_the_records_place_in_its_turn() {
         TriggerEvent::LosesLife { player: Some(PlayerRef::You), multiplicity: Multiplicity::PerOccurrence };
     let brooder = put_on_battlefield(
         &mut game,
-        creature_with_abilities("Grudge Brooder", 1, 1, vec![limited(first_loss, TriggerLimit::FirstTimeEachTurn, put_counters(EffectRecipient::ThisObject, CounterType::PlusOnePlusOne, 1))]),
+        creature_with_abilities("Grudge Brooder", 1, 1, vec![limited(first_loss, TriggerLimit::FirstTimeEachTurn, put_counters(EffectRecipient::ThisObject, CounterKind::PlusOnePlusOne, 1))]),
         0,
     );
     let a = put_on_battlefield(&mut game, grizzly_bears(), 1);
@@ -494,10 +494,10 @@ fn kindling_pilgrim() -> Arc<CardData> {
         "",
         Vec::new(),
         Effect::Sequence(vec![
-            put_counters(EffectRecipient::ThisObject, CounterType::PlusOnePlusOne, 1),
+            put_counters(EffectRecipient::ThisObject, CounterKind::PlusOnePlusOne, 1),
             Effect::Conditional(
                 Condition::ResolvedThisTurn(3),
-                Box::new(Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(3)), EffectRecipient::Controller)),
+                Box::new(Effect::Instruction(EffectPrimitive::GainLife(AmountExpr::Fixed(3)), EffectRecipient::Controller)),
             ),
         ]),
     ).with_id(new_ability_id());
@@ -558,9 +558,9 @@ fn a_control_change_does_not_restart_the_count() {
 #[test]
 fn its_power_is_read_as_the_effect_applies() {
     let mut game = setup_two_player_game();
-    let bolt_of_self = Effect::Atom(
-        Primitive::DealDamage { amount: AmountExpr::TriggeringPower(EventRole::Object), unpreventable: false },
-        EffectRecipient::Target(SelectionFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
+    let bolt_of_self = Effect::Instruction(
+        EffectPrimitive::DealDamage { amount: AmountExpr::TriggerEventPower(EventRole::Object), unpreventable: false },
+        EffectRecipient::Target(ObjectOrPlayerFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
     );
     let brute = put_on_battlefield(
         &mut game,
@@ -596,11 +596,11 @@ fn a_filtered_one_shot_applies_to_the_permanents_it_matched_as_it_resolved() {
         Box::new(ObjectFilter::ByController(PlayerRef::You)),
     ));
     let rally = Effect::Sequence(vec![
-        Effect::Atom(
-            Primitive::ModifyPowerToughness(AmountExpr::Fixed(1), AmountExpr::Fixed(1), Duration::UntilEndOfTurn),
+        Effect::Instruction(
+            EffectPrimitive::ModifyPowerToughness(AmountExpr::Fixed(1), AmountExpr::Fixed(1), Duration::UntilEndOfTurn),
             yours.clone(),
         ),
-        Effect::Atom(Primitive::GrantKeywordFlag(KeywordFlag::Flying, Duration::UntilEndOfTurn), yours),
+        Effect::Instruction(EffectPrimitive::GrantFlagKeyword(FlagKeyword::Flying, Duration::UntilEndOfTurn), yours),
     ]);
     let source = put_in_hand(&mut game, grizzly_bears(), 0);
     let ctx = ResolutionContext::untargeted(source, 0, mtgsim::events::cause::GeneratedBy::Spell);
@@ -608,11 +608,11 @@ fn a_filtered_one_shot_applies_to_the_permanents_it_matched_as_it_resolved() {
     let late = put_on_battlefield(&mut game, grizzly_bears(), 0);
 
     assert_eq!(get_effective_power(&game, mine), Some(3));
-    assert!(has_keyword(&game, mine, KeywordFlag::Flying));
+    assert!(has_keyword(&game, mine, FlagKeyword::Flying));
     assert_eq!(get_effective_power(&game, theirs), Some(2), "not the controller's");
-    assert!(!has_keyword(&game, theirs, KeywordFlag::Flying));
+    assert!(!has_keyword(&game, theirs, FlagKeyword::Flying));
     assert_eq!(get_effective_power(&game, late), Some(2), "arrived after the set was fixed");
-    assert!(!has_keyword(&game, late, KeywordFlag::Flying));
+    assert!(!has_keyword(&game, late, FlagKeyword::Flying));
 }
 
 /// The same pump on a {W} instant whose controller changes while it waits on
@@ -628,8 +628,8 @@ fn a_filtered_one_shot_reads_you_as_its_spell_resolves() {
         Box::new(creature()),
         Box::new(ObjectFilter::ByController(PlayerRef::You)),
     ));
-    let pump = Effect::Atom(
-        Primitive::ModifyPowerToughness(AmountExpr::Fixed(1), AmountExpr::Fixed(1), Duration::UntilEndOfTurn),
+    let pump = Effect::Instruction(
+        EffectPrimitive::ModifyPowerToughness(AmountExpr::Fixed(1), AmountExpr::Fixed(1), Duration::UntilEndOfTurn),
         yours,
     );
     let rally = CardDataBuilder::new("Rally Fixture")
@@ -665,7 +665,7 @@ fn draw_order(game: &GameState) -> Vec<PlayerId> {
 
 /// `player` resolves "draw `n` cards" as one instruction.
 fn draw_instruction(game: &mut GameState, player: PlayerId, n: u64) {
-    let draw = Effect::Atom(Primitive::DrawCards(AmountExpr::Fixed(n)), EffectRecipient::Controller);
+    let draw = Effect::Instruction(EffectPrimitive::DrawCards(AmountExpr::Fixed(n)), EffectRecipient::Controller);
     let source = put_in_hand(game, grizzly_bears(), player);
     let ctx = ResolutionContext::untargeted(source, player, mtgsim::events::cause::GeneratedBy::Spell);
     game.resolve_effect(&draw, &ctx, &test_dp()).expect("the draw");
@@ -702,9 +702,9 @@ fn each_player_draws_in_apnap_order_over_the_seats_still_in_the_game() {
     set_active_player(&mut game, 2);
     game.execute_action(GameAction::PlayerLoses { player: 3 }, &test_ctx())
         .unwrap();
-    let each_draws = Effect::Atom(
-        Primitive::DrawCards(AmountExpr::Fixed(1)),
-        EffectRecipient::EachOf(PlayerGroup::set(PlayerSet::Everyone)),
+    let each_draws = Effect::Instruction(
+        EffectPrimitive::DrawCards(AmountExpr::Fixed(1)),
+        EffectRecipient::EachOf(Players::set(PlayerSet::Everyone)),
     );
     let source = put_in_hand(&mut game, grizzly_bears(), 0);
     let ctx = ResolutionContext::untargeted(source, 0, mtgsim::events::cause::GeneratedBy::Spell);
@@ -719,9 +719,9 @@ fn each_player_draws_in_apnap_order_over_the_seats_still_in_the_game() {
 fn each_player_draws_three_and_the_active_player_draws_all_of_theirs_first() {
     let mut game = setup_two_player_game();
     stock_libraries(&mut game, 5);
-    let each_draws_three = Effect::Atom(
-        Primitive::DrawCards(AmountExpr::Fixed(3)),
-        EffectRecipient::EachOf(PlayerGroup::set(PlayerSet::Everyone)),
+    let each_draws_three = Effect::Instruction(
+        EffectPrimitive::DrawCards(AmountExpr::Fixed(3)),
+        EffectRecipient::EachOf(Players::set(PlayerSet::Everyone)),
     );
     let source = put_in_hand(&mut game, grizzly_bears(), 1);
     let ctx = ResolutionContext::untargeted(source, 1, mtgsim::events::cause::GeneratedBy::Spell);
@@ -736,11 +736,11 @@ fn each_player_draws_three_and_the_active_player_draws_all_of_theirs_first() {
 /// "Whenever you gain life, put that many +1/+1 counters on this creature."
 fn gain_counter() -> Arc<CardData> {
     let gains = TriggerEvent::GainsLife { player: Some(PlayerRef::You), multiplicity: Multiplicity::PerOccurrence };
-    let that_many = Effect::Atom(
-        Primitive::AddCounters {
-            counter: CounterType::PlusOnePlusOne,
-            amount: AmountExpr::TriggeringAmount,
-            by: PlayerRef::You,
+    let that_many = Effect::Instruction(
+        EffectPrimitive::AddCounters {
+            kind: CounterKind::PlusOnePlusOne,
+            amount: AmountExpr::TriggerEventAmount,
+            put_by: PlayerRef::You,
         },
         EffectRecipient::ThisObject,
     );
@@ -758,7 +758,7 @@ fn combat_damage(source: ObjectId, target: ObjectOrPlayerId, amount: u64) -> Gam
 fn one_lifelink_source_dealing_damage_to_two_recipients_at_once_gains_life_once() {
     let mut game = setup_two_player_game();
     let keeper = put_on_battlefield(&mut game, gain_counter(), 0);
-    let linker = put_on_battlefield(&mut game, vanilla_creature(5, 5, &[KeywordFlag::Lifelink]), 0);
+    let linker = put_on_battlefield(&mut game, vanilla_creature(5, 5, &[FlagKeyword::Lifelink]), 0);
     let blocker = put_on_battlefield(&mut game, grizzly_bears(), 1);
     let batch = vec![combat_damage(linker, ObjectOrPlayerId::Object(blocker), 2), combat_damage(linker, ObjectOrPlayerId::Player(1), 3)];
     game.execute_actions(batch, &test_ctx()).unwrap();
@@ -777,8 +777,8 @@ fn one_lifelink_source_dealing_damage_to_two_recipients_at_once_gains_life_once(
 fn two_lifelink_sources_dealing_damage_at_once_are_two_gains() {
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, gain_counter(), 0);
-    let first = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[KeywordFlag::Lifelink]), 0);
-    let second = put_on_battlefield(&mut game, vanilla_creature(3, 3, &[KeywordFlag::Lifelink]), 0);
+    let first = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[FlagKeyword::Lifelink]), 0);
+    let second = put_on_battlefield(&mut game, vanilla_creature(3, 3, &[FlagKeyword::Lifelink]), 0);
     let batch = vec![combat_damage(first, ObjectOrPlayerId::Player(1), 2), combat_damage(second, ObjectOrPlayerId::Player(1), 3)];
     game.execute_actions(batch, &test_ctx()).unwrap();
 
@@ -828,7 +828,7 @@ fn all_of_several_conditions_this_turn_reads_the_whole_turn() {
     stock_libraries(&mut game, 10);
     cast_and_drain(&mut game, 0, free_spell("Clockwork Pup", CardType::Creature));
 
-    let both_this_turn = Condition::All(vec![
+    let both_this_turn = Condition::AllOf(vec![
         spells_of_type_this_turn(CardType::Creature),
         spells_of_type_this_turn(CardType::Artifact),
     ]);
@@ -866,26 +866,26 @@ fn a_trigger_reads_how_many_times_it_has_resolved_this_turn() {
     }
     let theirs = put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 1);
     let two_damage = |recipient| {
-        Effect::Atom(Primitive::DealDamage { amount: AmountExpr::Fixed(2), unpreventable: false }, recipient)
+        Effect::Instruction(EffectPrimitive::DealDamage { amount: AmountExpr::Fixed(2), unpreventable: false }, recipient)
     };
     let opponents_creatures = EffectRecipient::FilteredPermanents(ObjectFilter::And(
         Box::new(creature()),
         Box::new(ObjectFilter::ByController(PlayerRef::Opponent)),
     ));
     let magecraft = Effect::Sequence(vec![
-        Effect::Atom(Primitive::Discard(AmountExpr::Fixed(1), DiscardChooser::Affected), EffectRecipient::Controller),
+        Effect::Instruction(EffectPrimitive::Discard(AmountExpr::Fixed(1), DiscardChooser::Affected), EffectRecipient::Controller),
         you().draw_cards(1),
         Effect::Conditional(
             Condition::ResolvedThisTurn(2),
             Box::new(Effect::Sequence(vec![
-                two_damage(EffectRecipient::EachOf(PlayerGroup::set(PlayerSet::Opponents))),
+                two_damage(EffectRecipient::EachOf(Players::set(PlayerSet::Opponents))),
                 two_damage(opponents_creatures),
             ])),
         ),
         Effect::Conditional(
             Condition::ResolvedThisTurn(3),
-            Box::new(Effect::Atom(
-                Primitive::ProduceMana(ManaOutput { mana: vec![(ManaType::Red, AmountExpr::Fixed(4))], special: Vec::new() }),
+            Box::new(Effect::Instruction(
+                EffectPrimitive::ProduceMana(ManaOutput { mana: vec![(ManaType::Red, AmountExpr::Fixed(4))], special: Vec::new() }),
                 EffectRecipient::Controller,
             )),
         ),
@@ -924,7 +924,7 @@ fn a_trigger_reads_how_many_times_it_has_resolved_this_turn() {
 #[test]
 fn since_your_last_turn_spans_the_turns_after_it() {
     let lost = HistoryCount { players: PlayerSet::You, fact: TurnFact::LifeLost, of: None };
-    let quiet = Condition::SinceYourLastTurn(lost, CountIs::AtMost(0));
+    let quiet = Condition::History(HistorySpan::SinceYourLastTurn, lost, CountIs::AtMost(0));
     let steady_vigil = || {
         enchantment_with(
             "Steady Vigil",
@@ -967,11 +967,12 @@ fn this_game_sums_every_turn_so_far() {
             .card_type(CardType::Sorcery)
             .mana_cost(ManaCost::build(&[], 0))
             .ability(textless_spell(Effect::Conditional(
-                Condition::ThisGame(
+                Condition::History(
+                    HistorySpan::ThisGame,
                     HistoryCount { players: PlayerSet::You, fact: TurnFact::SpellsCast, of: None },
                     CountIs::AtMost(1),
                 ),
-                Box::new(Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(2)), EffectRecipient::Controller)),
+                Box::new(Effect::Instruction(EffectPrimitive::GainLife(AmountExpr::Fixed(2)), EffectRecipient::Controller)),
             )))
             .build()
     };
@@ -1028,7 +1029,7 @@ fn paladin_gains_its_last_toughness_and_nothing_below_zero() {
         n,
         by: 0,
     };
-    game.execute_action(counters(CounterType::PlusOnePlusOne, 2), &test_ctx()).unwrap();
+    game.execute_action(counters(CounterKind::PlusOnePlusOne, 2), &test_ctx()).unwrap();
     game.execute_action(GameAction::Destroy { object: paladin, cant_be_regenerated: false }, &effect_ctx(&game, paladin))
         .unwrap();
     resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
@@ -1038,7 +1039,7 @@ fn paladin_gains_its_last_toughness_and_nothing_below_zero() {
     let paladin = put_on_battlefield(&mut game, paladin_of_atonement(), 0);
     let minus = GameAction::AddCounters {
         subject: ObjectOrPlayerId::Object(paladin),
-        counter: CounterType::MinusOneMinusOne,
+        counter: CounterKind::MinusOneMinusOne,
         n: 2,
         by: 0,
     };
@@ -1154,9 +1155,9 @@ fn warmaster_triggers_once_a_turn_even_while_its_first_trigger_waits() {
     assert_eq!(pending_trigger_count(&game), 0, "its trigger is still on the stack");
 
     let trigger = *game.stack.last().unwrap();
-    let counter = Effect::Atom(
-        Primitive::CounterAbility,
-        EffectRecipient::Target(SelectionFilter::Spell, TargetCount::Exactly(1)),
+    let counter = Effect::Instruction(
+        EffectPrimitive::CounterAbility,
+        EffectRecipient::Target(ObjectOrPlayerFilter::Spell, TargetCount::Exactly(1)),
     );
     let source = put_in_hand(&mut game, grizzly_bears(), 1);
     let ctx = ResolutionContext {
@@ -1205,10 +1206,10 @@ fn warmasters_pump_is_fixed_as_it_resolves() {
     retype(&mut game, warmaster, Vec::new(), vec![elf()]);
 
     assert_eq!(get_effective_power(&game, warmaster), Some(4), "no longer an Elf, and keeps it");
-    assert!(has_keyword(&game, warmaster, KeywordFlag::Deathtouch));
+    assert!(has_keyword(&game, warmaster, FlagKeyword::Deathtouch));
     assert_eq!(get_effective_power(&game, bear), Some(2), "became an Elf afterwards");
-    assert!(!has_keyword(&game, bear, KeywordFlag::Deathtouch));
-    assert!(!has_keyword(&game, late, KeywordFlag::Deathtouch), "an Elf that arrived afterwards");
+    assert!(!has_keyword(&game, bear, FlagKeyword::Deathtouch));
+    assert!(!has_keyword(&game, late, FlagKeyword::Deathtouch), "an Elf that arrived afterwards");
 }
 
 /// Thornweald Archer is an Elf Archer, so the Warmaster both triggers on it
@@ -1249,9 +1250,9 @@ fn retype(game: &mut GameState, id: ObjectId, add: Vec<Subtype>, remove: Vec<Sub
         remove_supertypes: Vec::new(),
         set_supertypes: None,
     };
-    let effect = Effect::Atom(
-        Primitive::ChangeType(change, Duration::UntilEndOfTurn),
-        EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
+    let effect = Effect::Instruction(
+        EffectPrimitive::ChangeType(change, Duration::UntilEndOfTurn),
+        EffectRecipient::Target(ObjectOrPlayerFilter::Creature, TargetCount::Exactly(1)),
     );
     let source = put_in_hand(game, grizzly_bears(), 0);
     let ctx = ResolutionContext {

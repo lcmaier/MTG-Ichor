@@ -13,7 +13,7 @@ use crate::types::card_types::{CardType, CardTypes, Subtype, Subtypes, Supertype
 use crate::types::colors::Color;
 use crate::types::effects::{Duration, PlayerRef};
 use crate::types::ids::{AbilityId, ObjectId, PlayerId};
-use crate::types::keywords::KeywordFlag;
+use crate::types::keywords::FlagKeyword;
 use crate::types::mana::ManaCost;
 
 /// Re-exported for the layer system's own readers.
@@ -21,7 +21,7 @@ use crate::types::mana::ManaCost;
 /// The definition lives in `types::effects` because it has a second
 /// consumer: CR 614.1's replacement effects "act like shields around whatever
 /// they're affecting", and `ReplacementDef.affected_objects` is the same question the
-/// layer system asks — `SourceOnly` vs. `Filter` is precisely CR 614.12's
+/// layer system asks — `ThisObjectOnly` vs. `Filter` is precisely CR 614.12's
 /// "affects only that permanent (as opposed to a general subset of permanents
 /// that includes it)" (`replacement-architecture.md` §11 item 2). The enum is
 /// pure data over `types`, and `src/types/` has no `crate::engine` edge to
@@ -45,7 +45,7 @@ pub enum Layer {
     /// One slot for both sublayers. CR 613.2a is **1a, copy**; CR 613.2b is
     /// **1b, face-down** — in that order (`copy-effects-architecture.md` §5.4).
     /// Only 1a has producers: `EffectModification::CopyFrom` rows from
-    /// `Primitive::Copy`, and the copy a permanent entered as
+    /// `EffectPrimitive::Copy`, and the copy a permanent entered as
     /// (`PermanentState::entered_as`), applied from its state at its own
     /// timestamp. `face-down-and-morph` splits the slot when face-down arrives, and
     /// `layers::copy::END_OF_LAYER_1` is what the split has to move.
@@ -111,9 +111,9 @@ impl PtValue {
     /// `Fixed` collapses to a literal so the common case stays a plain integer
     /// and never touches the evaluator; everything else is carried through as
     /// an expression and re-evaluated at every layer.
-    pub fn from_amount(expr: &crate::types::effects::AmountExpr) -> Self {
+    pub fn from_amount(amount: &crate::types::effects::AmountExpr) -> Self {
         use crate::types::effects::AmountExpr;
-        match expr {
+        match amount {
             AmountExpr::Fixed(n) => PtValue::Fixed(*n as i32),
             other => PtValue::Dynamic(other.clone()),
         }
@@ -173,12 +173,12 @@ pub enum EffectModification {
 
     // --- Layer 6 ---
     // Two channels, because `EffectiveCharacteristics` genuinely has two
-    // fields. `KeywordFlag` holds the CR 702 keywords whose whole meaning is
+    // fields. `FlagKeyword` holds the CR 702 keywords whose whole meaning is
     // their presence; everything else — a keyword with a parameter, a keyword
     // with an ability body, or one-off granted text — is an `AbilityDef` and
-    // goes through `GrantAbility`. See `KeywordFlag`'s docs for the map.
-    GrantKeywordFlag(KeywordFlag),
-    RemoveKeywordFlag(KeywordFlag),
+    // goes through `GrantAbility`. See `FlagKeyword`'s docs for the map.
+    GrantFlagKeyword(FlagKeyword),
+    LoseFlagKeyword(FlagKeyword),
     /// Behind an `Arc`: `AbilityDef` carries a `Vec<Cost>` and an `Effect`
     /// tree, this enum is stored per registry row and matched at every layer,
     /// and the row is cloned with every fork. A box cost a clone about five
@@ -211,7 +211,7 @@ impl EffectModification {
             CopyFrom(_) => true,
             SetController(_) | AddType(_) | RemoveType(_) | SetTypes(_) | AddSubtype(_) | RemoveSubtype(_)
             | SetSubtypes(_) | AddSupertype(_) | RemoveSupertype(_) | SetSupertypes(_) | AddColor(_)
-            | SetColors(_) | RemoveAllColors | GrantKeywordFlag(_) | RemoveKeywordFlag(_) | GrantAbility(_)
+            | SetColors(_) | RemoveAllColors | GrantFlagKeyword(_) | LoseFlagKeyword(_) | GrantAbility(_)
             | LoseAbility(_) | LoseAllAbilities | SetPowerToughness { .. } | ModifyPowerToughness { .. }
             | SwitchPowerToughness => false,
         }
@@ -272,7 +272,7 @@ impl RowClause {
     /// The condition this clause is, in the static body `effect`.
     pub(crate) fn condition_in(self, effect: &crate::types::effects::Effect) -> Option<&crate::types::effects::Condition> {
         match self {
-            RowClause::Ability => effect.with_its_condition().0,
+            RowClause::Ability => effect.condition_and_body().0,
             RowClause::Member(place) => effect.static_members().nth(usize::from(place)).and_then(|(condition, _)| condition),
         }
     }
@@ -366,7 +366,7 @@ pub struct EffectiveCharacteristics {
     pub types: CardTypes,
     pub subtypes: Subtypes,
     pub supertypes: HashSet<Supertype>,
-    pub keyword_flags: HashSet<KeywordFlag>,
+    pub flag_keywords: HashSet<FlagKeyword>,
     /// Seeded as the card's own `Arc` and written only through
     /// `Arc::make_mut`, so a frame no layer writes shares the card's list
     /// and a Layer 6 grant copies before it writes; the card is never touched.

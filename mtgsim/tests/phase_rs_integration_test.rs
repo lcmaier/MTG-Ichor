@@ -24,11 +24,11 @@ use mtgsim::test_support::{
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{
-    AffectedSet, Choice, ChoiceScope, ChoiceSide, Duration, Effect, EffectRecipient, ObjectFilter, ObjectSet, Pick,
-    PlayerRef, Primitive, PlayerSet, SelectionFilter, TargetCount,
+    AffectedSet, Duration, Effect, EffectRecipient, ObjectFilter, ObjectSet,
+    PlayerRef, EffectPrimitive, PlayerSet, ObjectOrPlayerFilter, TargetCount,
 };
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
-use mtgsim::types::keywords::KeywordFlag;
+use mtgsim::types::keywords::FlagKeyword;
 use mtgsim::types::replacement::EventPattern;
 use mtgsim::types::restriction::{
     ReplacementKindFilter, Restriction, RestrictionDef, SourceFilter,
@@ -161,15 +161,8 @@ fn edict_effect() -> Effect {
 /// a reason that has nothing to do with this phase. The *count* is what RS-1
 /// owes them, and this is what exercises it.
 fn edict_for(n: u64) -> Effect {
-    Effect::Atom(
-        Primitive::Sacrifice,
-        EffectRecipient::ChosenBy(Box::new(Choice {
-            chooser: EffectRecipient::Target(SelectionFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
-            among: ChoiceScope::ChoosersPermanents,
-            picks: vec![Pick::exactly(n, ObjectFilter::ByType(CardType::Creature))],
-            acts_on: ChoiceSide::Chosen,
-        })),
-    )
+    EffectRecipient::Target(ObjectOrPlayerFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1))
+        .sacrifice(n, ObjectFilter::ByType(CardType::Creature))
 }
 
 /// Resolve an arbitrary edict-shaped effect against `victim`.
@@ -197,13 +190,13 @@ fn resolve_edict_effect(
 ///
 /// Sigarda protects everything her controller controls, herself included, so
 /// this is not about protection scope. It is about telling `ObjectSet::Filter`
-/// apart from `ObjectSet::SourceOnly`: with only Sigarda on the board, a
+/// apart from `ObjectSet::ThisObjectOnly`: with only Sigarda on the board, a
 /// restriction that (wrongly) applied to its source alone would suppress the
 /// same single prompt and pass the same assertion. A second creature is what
 /// makes the two answers differ.
 ///
 /// Verified rather than reasoned: flipping Sigarda's `affected` to
-/// `ObjectSet::SourceOnly` fails both zero-prompt tests and nothing else.
+/// `ObjectSet::ThisObjectOnly` fails both zero-prompt tests and nothing else.
 fn bear(game: &mut GameState, owner: PlayerId) -> ObjectId {
     put_on_battlefield(game, vanilla_creature(2, 2, &[]), owner)
 }
@@ -244,7 +237,7 @@ fn test_sigarda_makes_an_opponents_edict_produce_no_prompt_at_all() {
 fn test_without_sigarda_the_same_edict_prompts_once_and_takes_a_creature() {
     // The control. Identical board minus Sigarda: one prompt, one sacrifice.
     // Without this the test above would pass just as well against a
-    // `Primitive::Sacrifice` that did nothing at all.
+    // `EffectPrimitive::Sacrifice` that did nothing at all.
     //
     // **Two creatures, so there is something to ask.** With one the choice is
     // forced and the prompt is skipped, which would make "asked exactly
@@ -383,7 +376,7 @@ fn test_sacrifice_is_not_destruction_so_indestructible_does_not_save_it() {
     let mut game = setup_two_player_game();
     let tank = put_on_battlefield(
         &mut game,
-        vanilla_creature(2, 2, &[KeywordFlag::Indestructible]),
+        vanilla_creature(2, 2, &[FlagKeyword::Indestructible]),
         0,
     );
 
@@ -470,14 +463,14 @@ fn test_sigarda_suppresses_a_multi_edict_entirely_rather_than_partially() {
 #[test]
 fn test_indestructible_still_blocks_a_destroy_now_that_it_is_a_restriction() {
     // CR 702.12b through `Restriction::Event { pattern: Destroy, affected:
-    // SourceOnly }`, synthesized from the keyword during the sweep — where it
+    // ThisObjectOnly }`, synthesized from the keyword during the sweep — where it
     // used to be a hardcoded `match` arm inside `is_blocked`. Same answer, and
     // the point of the move is that it is now the same *mechanism* as every
     // other "can't".
     let mut game = setup_two_player_game();
     let tank = put_on_battlefield(
         &mut game,
-        vanilla_creature(2, 2, &[KeywordFlag::Indestructible]),
+        vanilla_creature(2, 2, &[FlagKeyword::Indestructible]),
         0,
     );
     let killer = place_bare(&mut game, vanilla_creature(1, 1, &[]), 1);
@@ -499,7 +492,7 @@ fn test_losing_the_keyword_lifts_the_prohibition_within_the_same_turn() {
     let mut game = setup_two_player_game();
     let tank = put_on_battlefield(
         &mut game,
-        vanilla_creature(2, 2, &[KeywordFlag::Indestructible]),
+        vanilla_creature(2, 2, &[FlagKeyword::Indestructible]),
         0,
     );
     let killer = place_bare(&mut game, vanilla_creature(1, 1, &[]), 1);
@@ -508,7 +501,7 @@ fn test_losing_the_keyword_lifts_the_prohibition_within_the_same_turn() {
         tank,
         Layer::Layer6Ability,
         1,
-        EffectModification::RemoveKeywordFlag(KeywordFlag::Indestructible),
+        EffectModification::LoseFlagKeyword(FlagKeyword::Indestructible),
     ));
 
     game.execute_action(
@@ -537,7 +530,7 @@ fn test_losing_indestructible_with_lethal_damage_marked_dies_to_the_sba() {
     let mut game = setup_two_player_game();
     let tank = put_on_battlefield(
         &mut game,
-        vanilla_creature(2, 2, &[KeywordFlag::Indestructible]),
+        vanilla_creature(2, 2, &[FlagKeyword::Indestructible]),
         0,
     );
     game.battlefield.get_mut(&tank).unwrap().damage_marked = 2;
@@ -553,7 +546,7 @@ fn test_losing_indestructible_with_lethal_damage_marked_dies_to_the_sba() {
         tank,
         Layer::Layer6Ability,
         1,
-        EffectModification::RemoveKeywordFlag(KeywordFlag::Indestructible),
+        EffectModification::LoseFlagKeyword(FlagKeyword::Indestructible),
     ));
 
     assert!(game.check_state_based_actions(&dp).unwrap());
@@ -628,8 +621,8 @@ fn test_a_resolution_created_restriction_expires_with_its_stated_duration() {
 #[test]
 fn test_primitive_restrict_takes_its_affected_set_from_the_resolution() {
     // A card file cannot name a target it has not yet chosen, so
-    // `Primitive::Restrict` fills the affected set from the resolution the same
-    // way `Primitive::Regenerate` does. Two targets, two rows, each naming its
+    // `EffectPrimitive::Restrict` fills the affected set from the resolution the same
+    // way `EffectPrimitive::Regenerate` does. Two targets, two rows, each naming its
     // own permanent — the assertion that matters, because one row naming both
     // would make a second copy of the spell a no-op under CR 614.5.
     let mut game = setup_two_player_game();
@@ -637,8 +630,8 @@ fn test_primitive_restrict_takes_its_affected_set_from_the_resolution() {
     let b = bear(&mut game, 0);
     let source = place_bare(&mut game, vanilla_creature(1, 1, &[]), 1);
 
-    let effect = Effect::Atom(
-        Primitive::Restrict(
+    let effect = Effect::Instruction(
+        EffectPrimitive::Restrict(
             RestrictionDef::new(Restriction::ApplyReplacement {
                 kind: ReplacementKindFilter::Regeneration,
                 affected: AffectedSet::objects(ObjectSet::Fixed(Vec::new())),
@@ -646,7 +639,7 @@ fn test_primitive_restrict_takes_its_affected_set_from_the_resolution() {
             Duration::UntilEndOfTurn,
         ),
         mtgsim::types::effects::EffectRecipient::Target(
-            SelectionFilter::Creature,
+            ObjectOrPlayerFilter::Creature,
             mtgsim::types::effects::TargetCount::Exactly(2),
         ),
     );
@@ -693,5 +686,5 @@ fn test_a_restriction_written_as_a_resolving_effect_is_rejected_loudly() {
     let err = game
         .resolve_effect(&effect, &ctx, &ScriptedDecisionProvider::new())
         .unwrap_err();
-    assert!(err.contains("Primitive::Restrict"), "the error names the fix: {err}");
+    assert!(err.contains("EffectPrimitive::Restrict"), "the error names the fix: {err}");
 }

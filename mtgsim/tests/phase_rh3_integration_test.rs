@@ -27,7 +27,7 @@ use mtgsim::test_support::{
 use mtgsim::types::card_types::{CardType, EnchantmentType, Subtype};
 use mtgsim::types::effects::{
     AmountExpr, Condition, Duration, Effect, EffectRecipient, ObjectFilter, ObjectSet, PlayerFact, PlayerRef, PlayerSet,
-    Primitive, ReturnUnder, SelectionFilter, TargetCount, TokenDef,
+    EffectPrimitive, ReturnUnder, ObjectOrPlayerFilter, TargetCount, TokenDefinition,
 };
 use mtgsim::types::ids::{new_ability_id, ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::restriction::SourceFilter;
@@ -63,9 +63,9 @@ fn exiles_your_creatures_after_they_die() -> Arc<CardData> {
         )),
         Rewrite::Instead(GameActionTemplate::ZoneChangeTo { to: Zone::Graveyard }),
     )
-    .with_then(Effect::Atom(
-        Primitive::Exile,
-        EffectRecipient::Target(SelectionFilter::Permanent(ObjectFilter::All), TargetCount::Exactly(1)),
+    .with_then(Effect::Instruction(
+        EffectPrimitive::Exile,
+        EffectRecipient::Target(ObjectOrPlayerFilter::Permanent(ObjectFilter::All), TargetCount::Exactly(1)),
     ));
     card_of_type_with(
         "Fixture: exiles your creatures right after they die",
@@ -86,7 +86,7 @@ fn returns_when_it_dies() -> Arc<CardData> {
             "",
             whenever(
                 dies(TriggerSubject::ThisObject),
-                Effect::Atom(Primitive::ReturnToBattlefield { under: ReturnUnder::Owner, counters: Vec::new(), tapped: false, attacking: None }, EffectRecipient::Triggering(EventRole::Object)),
+                Effect::Instruction(EffectPrimitive::ReturnToBattlefield { under: ReturnUnder::Owner, counters: Vec::new(), tapped: false, attacking: None }, EffectRecipient::TriggerEventObject(EventRole::Object)),
             ),
         )])
 }
@@ -124,12 +124,12 @@ fn aura_returning_to_hand() -> Arc<CardData> {
     CardDataBuilder::new("Fixture: returns to hand from the graveyard")
         .card_type(CardType::Enchantment)
         .subtype(Subtype::Enchantment(EnchantmentType::Aura))
-        .enchant_filter(SelectionFilter::Permanent(creature()))
+        .enchant_filter(ObjectOrPlayerFilter::Permanent(creature()))
         .ability(triggered_ability(
             "",
             whenever(
                 dies(TriggerSubject::ThisObject),
-                Effect::Atom(Primitive::ReturnToHand, EffectRecipient::Triggering(EventRole::Object)),
+                Effect::Instruction(EffectPrimitive::ReturnToHand, EffectRecipient::TriggerEventObject(EventRole::Object)),
             ),
         ))
         .build()
@@ -164,7 +164,7 @@ fn shuffles_in_from_anywhere() -> Arc<CardData> {
                     owner: None,
                     multiplicity: Multiplicity::PerOccurrence,
                 },
-                Effect::Atom(Primitive::ShuffleIntoLibrary, EffectRecipient::Triggering(EventRole::Object)),
+                Effect::Instruction(EffectPrimitive::ShuffleIntoLibrary, EffectRecipient::TriggerEventObject(EventRole::Object)),
             ),
         )])
 }
@@ -202,7 +202,7 @@ fn returns_milled_cards() -> Arc<CardData> {
                     owner: Some(PlayerRef::You),
                     multiplicity: Multiplicity::OncePerEvent,
                 },
-                Effect::Atom(Primitive::ReturnToHand, EffectRecipient::Triggering(EventRole::Object)),
+                Effect::Instruction(EffectPrimitive::ReturnToHand, EffectRecipient::TriggerEventObject(EventRole::Object)),
             ),
         )])
 }
@@ -256,7 +256,7 @@ fn discards_into_exile() -> Arc<CardData> {
             change: ZoneChangePattern { from: Some(Zone::Hand), to: Some(Zone::Graveyard), act: Some(ZoneChangeAct::Discarded) },
             object: None,
         },
-        ObjectSet::SourceOnly,
+        ObjectSet::ThisObjectOnly,
         Rewrite::Instead(GameActionTemplate::ZoneChangeTo { to: Zone::Exile }),
     );
     let mut ability = textless_static(Effect::FunctionsIn(ZoneSet::HAND, Box::new(Effect::Replacement(Box::new(replacement)))));
@@ -319,7 +319,7 @@ fn exile_watcher() -> Arc<CardData> {
                     owner: None,
                     multiplicity: Multiplicity::OncePerEvent,
                 },
-                Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller),
+                Effect::Instruction(EffectPrimitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller),
             ),
         ),
     )
@@ -377,8 +377,8 @@ fn the_event_stays_under_its_ceiling() {
 // ---------------------------------------------------------------------------
 
 /// A 2/2 creature token with `abilities`.
-fn token_with(abilities: Vec<AbilityDef>) -> TokenDef {
-    TokenDef {
+fn token_with(abilities: Vec<AbilityDef>) -> TokenDefinition {
+    TokenDefinition {
         name: Some("Fixture Token".into()),
         colors: Vec::new(),
         types: vec![CardType::Creature],
@@ -386,7 +386,7 @@ fn token_with(abilities: Vec<AbilityDef>) -> TokenDef {
         supertypes: Vec::new(),
         power: Some(2),
         toughness: Some(2),
-        keyword_flags: Vec::new(),
+        flag_keywords: Vec::new(),
         abilities,
         rules_text: String::new(),
         enchant_filter: None,
@@ -398,7 +398,7 @@ fn token_with(abilities: Vec<AbilityDef>) -> TokenDef {
 /// "If a creature an opponent controls would die, exile it instead and
 /// create [token]": Kalitas's shape on an enchantment, so its controller can
 /// control no creature.
-fn exiler_making(token: TokenDef) -> Arc<CardData> {
+fn exiler_making(token: TokenDefinition) -> Arc<CardData> {
     let replacement = ReplacementDef::new(
         EventPattern::ZoneChange {
             change: ZoneChangePattern { from: Some(Zone::Battlefield), to: Some(Zone::Graveyard), act: None },
@@ -410,7 +410,7 @@ fn exiler_making(token: TokenDef) -> Arc<CardData> {
         )),
         Rewrite::Instead(GameActionTemplate::ZoneChangeTo { to: Zone::Exile }),
     )
-    .with_then(Effect::Atom(Primitive::CreateToken(token, AmountExpr::Fixed(1)), EffectRecipient::Controller));
+    .with_then(Effect::Instruction(EffectPrimitive::CreateTokens(token, AmountExpr::Fixed(1)), EffectRecipient::Controller));
     card_of_type_with(
         "Fixture: exiles and makes a token",
         CardType::Enchantment,
@@ -421,15 +421,15 @@ fn exiler_making(token: TokenDef) -> Arc<CardData> {
 /// "If a source would deal damage to a creature, prevent that damage, then
 /// [verb] that creature": a rider (CR 615.5) acting on the creature right
 /// after the event it rode on.
-fn prevents_then(verb: Primitive) -> Arc<CardData> {
+fn prevents_then(verb: EffectPrimitive) -> Arc<CardData> {
     let replacement = ReplacementDef::new(
         EventPattern::DealDamage { source: None, combat: None },
         ObjectSet::battlefield_filter(creature()),
         Rewrite::Prevent,
     )
-    .with_then(Effect::Atom(
+    .with_then(Effect::Instruction(
         verb,
-        EffectRecipient::Target(SelectionFilter::Permanent(ObjectFilter::All), TargetCount::Exactly(1)),
+        EffectRecipient::Target(ObjectOrPlayerFilter::Permanent(ObjectFilter::All), TargetCount::Exactly(1)),
     ));
     card_of_type_with(
         "Fixture: prevents damage to a creature, then acts on it",
@@ -506,7 +506,7 @@ fn a_permanent_that_left_does_not_look_back_at_a_death_after_it() {
         creature_with_abilities("Fixture: another dies", 1, 1, vec![triggered_ability("", whenever(dies(another(creature())), you().gain_life(1)))]),
         0,
     );
-    put_on_battlefield(&mut game, prevents_then(Primitive::Destroy { cant_be_regenerated: false }), 1);
+    put_on_battlefield(&mut game, prevents_then(EffectPrimitive::Destroy { cant_be_regenerated: false }), 1);
     let source = put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 1);
     let later = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 1);
 
@@ -532,7 +532,7 @@ fn one_or_more_sees_an_event_and_its_rider_as_two_events() {
         ),
         0,
     );
-    put_on_battlefield(&mut game, prevents_then(Primitive::Destroy { cant_be_regenerated: false }), 1);
+    put_on_battlefield(&mut game, prevents_then(EffectPrimitive::Destroy { cant_be_regenerated: false }), 1);
     let source = put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 1);
     let first = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 1);
     let second = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 1);
@@ -577,9 +577,9 @@ fn enters_tapped_then_bounces() -> Arc<CardData> {
         ObjectSet::battlefield_filter(creature()),
         Rewrite::EnterWith(EnterModsTemplate::tapped()),
     )
-    .with_then(Effect::Atom(
-        Primitive::ReturnToHand,
-        EffectRecipient::Target(SelectionFilter::Permanent(ObjectFilter::All), TargetCount::Exactly(1)),
+    .with_then(Effect::Instruction(
+        EffectPrimitive::ReturnToHand,
+        EffectRecipient::Target(ObjectOrPlayerFilter::Permanent(ObjectFilter::All), TargetCount::Exactly(1)),
     ));
     card_of_type_with(
         "Fixture: enters tapped, then bounces",
@@ -637,9 +637,9 @@ fn a_source_hidden_after_the_event_is_seen_as_the_event_left_it() {
         ObjectSet::battlefield_filter(creature()),
         Rewrite::Instead(GameActionTemplate::ZoneChangeTo { to: Zone::Graveyard }),
     )
-    .with_then(Effect::Atom(
-        Primitive::ReturnToHand,
-        EffectRecipient::Target(SelectionFilter::Permanent(ObjectFilter::All), TargetCount::Exactly(1)),
+    .with_then(Effect::Instruction(
+        EffectPrimitive::ReturnToHand,
+        EffectRecipient::Target(ObjectOrPlayerFilter::Permanent(ObjectFilter::All), TargetCount::Exactly(1)),
     ));
     put_on_battlefield(
         &mut game,
@@ -685,7 +685,7 @@ fn a_trigger_is_controlled_by_its_sources_controller_when_it_triggered() {
         creature_with_abilities("Fixture: a creature dies", 1, 1, vec![triggered_ability("", whenever(dies(creature()), you().gain_life(1)))]),
         0,
     );
-    put_on_battlefield(&mut game, prevents_then(Primitive::GainControl { to: PlayerRef::You, duration: Duration::UntilEndOfTurn }), 1);
+    put_on_battlefield(&mut game, prevents_then(EffectPrimitive::GainControl { new_controller: PlayerRef::You, duration: Duration::UntilEndOfTurn }), 1);
     let source = put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 1);
     let victim = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 1);
 

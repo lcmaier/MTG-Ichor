@@ -11,8 +11,8 @@ use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::state::game_state::StepType;
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
-use crate::types::effects::{AffectedSet, AmountExpr, CounterType, Effect, ObjectSet, PlayerSet};
-use crate::types::keywords::KeywordFlag;
+use crate::types::effects::{AffectedSet, AmountExpr, CounterKind, Effect, ObjectSet, PlayerSet};
+use crate::types::keywords::FlagKeyword;
 use crate::types::mana::{ManaCost, ManaSymbol, ManaType};
 use crate::types::replacement::{AmountRewrite, EnterModsTemplate, EventPattern, ReplacementDef, Rewrite, SourcePattern};
 use crate::types::triggers::{DelayedDuration, DelayedTriggerTemplate, DelayedTurn, TriggerSubject};
@@ -50,7 +50,7 @@ pub fn act_of_treason() -> Arc<CardData> {
                 // "it" are back-references to it, not new clauses.
                 gain_control_of(target_creature()).until_end_of_turn(),
                 untap(the_target()),
-                the_target().gains_keyword(KeywordFlag::Haste).until_end_of_turn(),
+                the_target().gains_keyword(FlagKeyword::Haste).until_end_of_turn(),
             ]),
         ))
         .build()
@@ -130,7 +130,7 @@ pub fn guardian_seraph() -> Arc<CardData> {
         .card_type(CardType::Creature)
         .subtype(Subtype::Creature(CreatureType::Angel))
         .power_toughness(3, 4)
-        .keyword_flag(KeywordFlag::Flying)
+        .flag_keyword(FlagKeyword::Flying)
         .rules_text(
             "Flying\nIf a source an opponent controls would deal damage to you, prevent 1 \
              of that damage.",
@@ -207,14 +207,14 @@ pub fn protean_hydra() -> Arc<CardData> {
     let two_more = DelayedTriggerTemplate {
         def: Arc::new(whenever(
             at_beginning_of(StepType::End, Whose::Each),
-            put_counters(this_object(), CounterType::PlusOnePlusOne, 2),
+            put_counters(this_object(), CounterKind::PlusOnePlusOne, 2),
         )),
         duration: DelayedDuration::Once,
         turn: DelayedTurn::NoneNamed,
         rules_text: "Put two +1/+1 counters on it at the beginning of the next end step.".into(),
     };
-    let prevent = ReplacementDef::new(EventPattern::DealDamage { source: None, combat: None }, ObjectSet::SourceOnly, Rewrite::Prevent)
-        .with_then(remove_counters(this_object(), CounterType::PlusOnePlusOne, AmountExpr::ReplacedAmount));
+    let prevent = ReplacementDef::new(EventPattern::DealDamage { source: None, combat: None }, ObjectSet::ThisObjectOnly, Rewrite::Prevent)
+        .with_then(remove_counters(this_object(), CounterKind::PlusOnePlusOne, AmountExpr::ReplacedAmount));
     CardDataBuilder::new("Protean Hydra")
         .mana_cost(ManaCost::from_symbols(vec![ManaSymbol::X, ManaSymbol::Colored(ManaType::Green)]))
         .color(Color::Green)
@@ -226,15 +226,15 @@ pub fn protean_hydra() -> Arc<CardData> {
             enters_text,
             ReplacementDef::new(
                 EventPattern::EnterBattlefield { cast: None },
-                ObjectSet::SourceOnly,
-                Rewrite::EnterWith(EnterModsTemplate::with_counter_amount(CounterType::PlusOnePlusOne, AmountExpr::X)),
+                ObjectSet::ThisObjectOnly,
+                Rewrite::EnterWith(EnterModsTemplate::with_counter_amount(CounterKind::PlusOnePlusOne, AmountExpr::X)),
             ),
         ))
         .ability(static_replacement(prevent_text, prevent))
         .ability(triggered_ability(
             grow_text,
             whenever(
-                counters_removed_from(TriggerSubject::ThisObject, CounterType::PlusOnePlusOne),
+                counters_removed_from(TriggerSubject::ThisObject, CounterKind::PlusOnePlusOne),
                 create_delayed_trigger(two_more),
             ),
         ))

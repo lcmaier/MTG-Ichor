@@ -9,8 +9,8 @@ use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, LandType, Subtype};
 use crate::types::colors::Color;
 use crate::types::costs::Cost;
-use crate::types::effects::{AmountExpr, ObjectFilter, ObjectSet, PlayerRef, TokenDef};
-use crate::types::keywords::KeywordFlag;
+use crate::types::effects::{AmountExpr, ObjectFilter, ObjectSet, PlayerRef, TokenDefinition};
+use crate::types::keywords::FlagKeyword;
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::triggers::{Multiplicity, TriggerEvent, TriggerSubject};
 use crate::types::zones::{Zone, ZoneChangePattern, ZoneSet};
@@ -92,7 +92,7 @@ pub fn bridge_from_below() -> Arc<CardData> {
                 zombie,
                 whenever(
                     put_into_a_graveyard_from_the_battlefield(nontoken_creature, PlayerRef::You),
-                    you().create_tokens(1, TokenDef::creature(2, 2, &[Color::Black], &[CreatureType::Zombie])),
+                    you().create_tokens(1, TokenDefinition::creature(2, 2, &[Color::Black], &[CreatureType::Zombie])),
                 ),
             ),
         ))
@@ -242,8 +242,8 @@ pub fn thornweald_archer() -> Arc<CardData> {
         .color(Color::Green)
         .mana_cost(ManaCost::build(&[ManaType::Green], 1))
         .power_toughness(2, 1)
-        .keyword_flag(KeywordFlag::Reach)
-        .keyword_flag(KeywordFlag::Deathtouch)
+        .flag_keyword(FlagKeyword::Reach)
+        .flag_keyword(FlagKeyword::Deathtouch)
         .rules_text("Reach\nDeathtouch")
         .build()
 }
@@ -254,7 +254,7 @@ pub fn thornweald_archer() -> Arc<CardData> {
 ///
 /// **The first consumer of a filter that reaches another zone**, and the card
 /// `codebase-state.md` item 9's correction 1 named for the job. Nothing about
-/// it is new except the `ZoneSet`: `Primitive::LoseAllAbilities` already
+/// it is new except the `ZoneSet`: `EffectPrimitive::LoseAllAbilities` already
 /// existed and already writes `Channels::ABILITIES | Channels::KEYWORDS`, so
 /// the row is the one Humility registers with a different affected set.
 ///

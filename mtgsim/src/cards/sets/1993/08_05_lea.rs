@@ -12,8 +12,8 @@ use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, EnchantmentType, LandType, Subtype, Supertype};
 use crate::types::colors::Color;
 use crate::types::costs::Cost;
-use crate::types::effects::{AmountExpr, ManaOutput, ObjectSet, SelectionFilter};
-use crate::types::keywords::KeywordFlag;
+use crate::types::effects::{AmountExpr, ManaOutput, ObjectSet, ObjectOrPlayerFilter};
+use crate::types::keywords::FlagKeyword;
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::replacement::{CopyDonor, EntryCopyTemplate, EventPattern, ReplacementDef, Rewrite};
 use crate::types::triggers::{TriggerEvent, TriggerSubject};
@@ -102,7 +102,7 @@ pub fn bayou() -> Arc<CardData> {
 /// - *A source of damage is a permanent, a spell on the stack (including one
 ///   that creates a permanent), or any object referred to by an object on the
 ///   stack. A source doesn't need to be capable of dealing damage to be a legal
-///   choice.* → `SelectionFilter::DamageSource`, tested in `oracle::legality`
+///   choice.* → `ObjectOrPlayerFilter::DamageSource`, tested in `oracle::legality`
 ///   and, for the referred-to category, in `phase_tr3c_integration_test`.
 /// - *Can be used even when there is no damage to prevent. It prevents the next
 ///   damage (if any) from the source this turn.* → the row sits unused and
@@ -139,7 +139,7 @@ pub fn circle_of_protection_red() -> Arc<CardData> {
 /// base both kinds share; Spark Double, CV-2b's card, is the "except" half
 /// (`copy-effects-architecture.md` §4.1a).
 ///
-/// A `SourceOnly` entry replacement whose rewrite is
+/// A `ThisObjectOnly` entry replacement whose rewrite is
 /// `Rewrite::EnterAsCopy`, so CR 616.1c's bucket has a printed producer and
 /// the copy is the permanent's state from the moment it arrives (CV-2a's
 /// D1, in `plans/archive/copy-effects-architecture-landed.md`). The donor is
@@ -172,9 +172,9 @@ pub fn clone() -> Arc<CardData> {
                 optional: true,
                 ..ReplacementDef::new(
                     EventPattern::EnterBattlefield { cast: None },
-                    ObjectSet::SourceOnly,
+                    ObjectSet::ThisObjectOnly,
                     Rewrite::EnterAsCopy(EntryCopyTemplate {
-                        donor: CopyDonor::Chosen(SelectionFilter::Creature),
+                        donor: CopyDonor::Chosen(ObjectOrPlayerFilter::Creature),
                         except: Vec::new(),
                     }),
                 )
@@ -239,7 +239,7 @@ pub fn elvish_archers() -> Arc<CardData> {
         .color(Color::Green)
         .mana_cost(ManaCost::build(&[ManaType::Green], 1))
         .power_toughness(2, 1)
-        .keyword_flag(KeywordFlag::FirstStrike)
+        .flag_keyword(FlagKeyword::FirstStrike)
         .rules_text("First strike")
         .build()
 }
@@ -311,7 +311,7 @@ pub fn giant_spider() -> Arc<CardData> {
         .color(Color::Green)
         .mana_cost(ManaCost::build(&[ManaType::Green], 3))
         .power_toughness(2, 4)
-        .keyword_flag(KeywordFlag::Reach)
+        .flag_keyword(FlagKeyword::Reach)
         .rules_text("Reach")
         .build()
 }
@@ -386,7 +386,7 @@ pub fn holy_strength() -> Arc<CardData> {
         .rules_text("Enchant creature\nEnchanted creature gets +1/+2.")
         // CR 702.5a — "Enchant creature" is the Aura's targeting restriction,
         // and CR 303.4a makes it the spell's target.
-        .enchant_filter(SelectionFilter::Creature)
+        .enchant_filter(ObjectOrPlayerFilter::Creature)
         .ability(static_ability(
             "Enchanted creature gets +1/+2.",
             host().gets(1, 2),
@@ -605,8 +605,8 @@ pub fn serra_angel() -> Arc<CardData> {
         .color(Color::White)
         .mana_cost(ManaCost::build(&[ManaType::White, ManaType::White], 3))
         .power_toughness(4, 4)
-        .keyword_flag(KeywordFlag::Flying)
-        .keyword_flag(KeywordFlag::Vigilance)
+        .flag_keyword(FlagKeyword::Flying)
+        .flag_keyword(FlagKeyword::Vigilance)
         .rules_text("Flying\nVigilance")
         .build()
 }
@@ -713,7 +713,7 @@ pub fn wall_of_stone() -> Arc<CardData> {
         .color(Color::Red)
         .mana_cost(ManaCost::build(&[ManaType::Red, ManaType::Red], 1))
         .power_toughness(0, 8)
-        .keyword_flag(KeywordFlag::Defender)
+        .flag_keyword(FlagKeyword::Defender)
         .rules_text("Defender")
         .build()
 }
@@ -728,7 +728,7 @@ pub fn war_mammoth() -> Arc<CardData> {
         .color(Color::Green)
         .mana_cost(ManaCost::build(&[ManaType::Green], 3))
         .power_toughness(3, 3)
-        .keyword_flag(KeywordFlag::Trample)
+        .flag_keyword(FlagKeyword::Trample)
         .rules_text("Trample")
         .build()
 }
@@ -762,7 +762,7 @@ pub fn wild_growth() -> Arc<CardData> {
         .card_type(CardType::Enchantment)
         .subtype(Subtype::Enchantment(EnchantmentType::Aura))
         .rules_text("Enchant land\nWhenever enchanted land is tapped for mana, its controller adds an additional {G}.")
-        .enchant_filter(SelectionFilter::Permanent(land()))
+        .enchant_filter(ObjectOrPlayerFilter::Permanent(land()))
         .ability(triggered_ability("Whenever enchanted land is tapped for mana, its controller adds an additional {G}.", whenever(
             TriggerEvent::ManaAdded { source: TriggerSubject::Host, tapped_for_mana: Some(true), mana: None },
             its_controller_adds(host(), ManaOutput { mana: vec![(ManaType::Green, AmountExpr::Fixed(1))], special: vec![] }),

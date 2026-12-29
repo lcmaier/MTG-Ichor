@@ -9,9 +9,9 @@ use crate::events::cause::{EventCause, GameRule, SpecialAction, StateBasedAction
 use crate::events::event::{AppliedReplacement, DepartedObject, EventId, GameEvent, UnattachRoute};
 use crate::state::game_state::{GameResult, GameState, Phase, PhaseType, StepType};
 use crate::objects::object::GameObject;
-use crate::types::effects::{CounterType, EntersAttacking, TokenDef};
+use crate::types::effects::{CounterKind, EntersAttacking, TokenDefinition};
 use crate::types::ids::{ExtraTurnId, IdCollection, IdMap, IdSet, ObjectId, ObjectOrPlayerId, ObjectRef, PlayerId};
-use crate::types::keywords::KeywordFlag;
+use crate::types::keywords::FlagKeyword;
 use crate::types::mana::{ManaAtom, ManaType};
 use crate::types::replacement::{EnterMods, EntersAttackingCandidates};
 use crate::types::counted_enum;
@@ -329,7 +329,7 @@ pub enum GameAction {
     /// watchers; no cost produces this yet (`codebase-state.md`, "Found by RE-5").
     AddCounters {
         subject: ObjectOrPlayerId,
-        counter: CounterType,
+        counter: CounterKind,
         n: u32,
         by: PlayerId,
     },
@@ -356,7 +356,7 @@ pub enum GameAction {
     /// 704.5q, and damage to a planeswalker (CR 120.3c).
     RemoveCounters {
         subject: ObjectOrPlayerId,
-        counter: CounterType,
+        counter: CounterKind,
         n: u32,
         by: Option<PlayerId>,
     },
@@ -449,7 +449,7 @@ pub enum GameAction {
     /// became of its entries; the log counts creations by
     /// [`GameEvent::TokenCreated`].
     CreateTokens {
-        defs: Vec<TokenDef>,
+        defs: Vec<TokenDefinition>,
         controller: PlayerId,
         /// What a token whose definition enters attacking may attack (CR
         /// 508.4), as the creating effect's resolution read it. `None` for a
@@ -555,7 +555,7 @@ pub enum GameAction {
     /// one member per player whatever the number of reasons (CR 704.7 — Lich's
     /// Mirror's ruling: "a single Lich's Mirror will replace all of them"),
     /// caused by the first reason's subrule in CR order; and by
-    /// `Primitive::LoseGame` for CR 104.3e, caused by its effect. Why the
+    /// `EffectPrimitive::LoseGame` for CR 104.3e, caused by its effect. Why the
     /// player lost is that cause and nothing here: no rule decides from it
     /// (CR 603.9's triggers fire "regardless of the reason"). Concession
     /// (104.3a) is a *leave* that then loses and is not proposed through here.
@@ -598,7 +598,7 @@ pub enum GameAction {
     /// event can be watched. No `EventPattern` arm, like `Attach` and
     /// `CreateTokenIn`: nothing printed says "would shuffle … instead".
     ///
-    /// Proposed by `Primitive::ShuffleLibrary`; a "shuffle it into its owner's
+    /// Proposed by `EffectPrimitive::ShuffleLibrary`; a "shuffle it into its owner's
     /// library" is a `ZoneChange` of its own ahead of this (CR 701.24c).
     /// Announced as
     /// [`GameEvent::LibraryShuffled`](crate::events::event::GameEvent::LibraryShuffled).
@@ -609,7 +609,7 @@ pub enum GameAction {
     /// CR 104.2b — this player would win the game. The event's subject is the
     /// player.
     ///
-    /// Proposed by `Primitive::WinGame` and substituted by Laboratory Maniac's
+    /// Proposed by `EffectPrimitive::WinGame` and substituted by Laboratory Maniac's
     /// `GameActionTemplate::PlayerWins`. CR 104.2a's win is **not** proposed:
     /// it is the outcome a batch of losses implies, recorded when that batch
     /// settles (`GameState::settle_game_result`), because "overrides all
@@ -634,7 +634,7 @@ pub enum GameAction {
     /// ability adds mana to a player's pool. The event's subject is `player`.
     ///
     /// Proposed by `resolve_mana_effect` for a mana ability and
-    /// `Primitive::ProduceMana` for a spell, performed by the one arm that
+    /// `EffectPrimitive::ProduceMana` for a spell, performed by the one arm that
     /// writes the pool and announces [`GameEvent::ManaAdded`]. The subject is
     /// the player and not the permanent because CR 616.1's chooser is "the
     /// affected player" and a spell's production (Dark Ritual) has no
@@ -895,7 +895,7 @@ impl GameState {
             let GameAction::DealDamage { source, source_lki, target: ObjectOrPlayerId::Object(id), amount, .. } = action else {
                 continue;
             };
-            let deathtouch = *amount > 0 && deals_damage_with_keyword(self, *source, source_lki.as_ref(), KeywordFlag::Deathtouch);
+            let deathtouch = *amount > 0 && deals_damage_with_keyword(self, *source, source_lki.as_ref(), FlagKeyword::Deathtouch);
             match recipients.iter_mut().find(|(recipient, _)| recipient == id) {
                 Some((_, any_deathtouch)) => *any_deathtouch |= deathtouch,
                 None => recipients.push((*id, deathtouch)),
@@ -907,7 +907,7 @@ impl GameState {
                 let results = DamageResults::for_object(self, id);
                 let as_creature = results.mark_damage.then(|| lethal_damage_owed(self, id, &[], deathtouch));
                 let as_planeswalker =
-                    results.remove_loyalty.then(|| u64::from(self.counter_count_of(ObjectOrPlayerId::Object(id), CounterType::Loyalty)));
+                    results.remove_loyalty.then(|| u64::from(self.counter_count_of(ObjectOrPlayerId::Object(id), CounterKind::Loyalty)));
                 let lethal = match (as_creature, as_planeswalker) {
                     (Some(creature), Some(planeswalker)) => creature.min(planeswalker),
                     (Some(lethal), None) | (None, Some(lethal)) => lethal,
@@ -991,7 +991,7 @@ impl GameState {
     ///
     /// Not the proposals: a CR 614 replacement can modify an event or drop it
     /// entirely, so the returned vector is what the game saw. The customer is
-    /// the pipeline itself — `Primitive::Regenerate` and the SBA sweep both
+    /// the pipeline itself — `EffectPrimitive::Regenerate` and the SBA sweep both
     /// need to know whether the thing they proposed survived.
     pub fn execute_actions(
         &mut self,
@@ -1719,7 +1719,7 @@ impl GameState {
     /// `play_land` route through here too, which is why a draw from an empty
     /// library reaches the pipeline at all (CR 121.6a). One production mover
     /// sits below the chokepoint and no more: `cast_spell`'s CR 601.2a move,
-    /// in both directions — the permanent `// CAST-ROLLBACK:` exemption, which
+    /// in both directions — the permanent `// ALLOW(write, cast-rollback):` exemption, which
     /// is announced at 601.2i once the spell is cast.
     pub fn change_zone(
         &mut self,
@@ -1849,7 +1849,7 @@ impl GameState {
                     self.execute_action(
                         GameAction::RemoveCounters {
                             subject: ObjectOrPlayerId::Object(*id),
-                            counter: CounterType::Loyalty,
+                            counter: CounterKind::Loyalty,
                             n: amount as u32,
                             by: None,
                         },
@@ -1944,7 +1944,7 @@ impl GameState {
             GameAction::Untap { object } => {
                 // Loud: an untap proposed for something not on the battlefield
                 // is a caller bug, not a no-op. The caller checks legality —
-                // see `Primitive::Untap` in resolve.rs and CR 608.2b.
+                // see `EffectPrimitive::Untap` in resolve.rs and CR 608.2b.
                 let entry = self.battlefield.get_mut(&object).ok_or_else(|| {
                     format!("Cannot untap {}: not on the battlefield", object)
                 })?;
@@ -2597,7 +2597,7 @@ impl GameState {
     /// empty library; the log counts creations by `TokenCreated`.
     fn create_tokens(
         &mut self,
-        defs: &[TokenDef],
+        defs: &[TokenDefinition],
         controller: PlayerId,
         attacking: Option<&EntersAttackingCandidates>,
         ctx: &ActionContext,
@@ -2606,7 +2606,7 @@ impl GameState {
         // doubled creation repeats each def in place, and the repeats share
         // one printed text, which is what a token's CR 614.12 frame is shared
         // by (`shared_entering_frame`).
-        let mut lowered: Option<(&TokenDef, std::sync::Arc<crate::objects::card_data::CardData>, Arc<TokenDef>)> =
+        let mut lowered: Option<(&TokenDefinition, std::sync::Arc<crate::objects::card_data::CardData>, Arc<TokenDefinition>)> =
             None;
         let mut run_is_refused = false;
         let mut ids = Vec::with_capacity(defs.len());
@@ -2689,7 +2689,7 @@ mod tests {
     use crate::objects::card_data::CardDataBuilder;
     use crate::objects::object::GameObject;
     use crate::types::card_types::*;
-    use crate::types::keywords::KeywordFlag;
+    use crate::types::keywords::FlagKeyword;
     use crate::types::mana::ManaType;
 
     fn setup_game_with_creature() -> (GameState, ObjectId) {
@@ -2867,7 +2867,7 @@ mod tests {
             .color(crate::types::colors::Color::White)
             .card_type(CardType::Creature)
             .power_toughness(2, 3)
-            .keyword_flag(KeywordFlag::Lifelink)
+            .flag_keyword(FlagKeyword::Lifelink)
             .build();
 
         let obj = GameObject::new(data, 0, Zone::Battlefield);
@@ -2988,7 +2988,7 @@ mod tests {
                 .color(crate::types::colors::Color::White)
                 .card_type(CardType::Creature)
                 .power_toughness(2, 2)
-                .keyword_flag(KeywordFlag::Lifelink)
+                .flag_keyword(FlagKeyword::Lifelink)
                 .build();
             let obj = GameObject::new(data, 0, Zone::Battlefield);
             let id = game.add_object(obj);

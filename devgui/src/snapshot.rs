@@ -16,7 +16,7 @@ use mtgsim::oracle::characteristics::has_summoning_sickness;
 use mtgsim::scenario::Scenario;
 use mtgsim::state::game_state::GameState;
 use mtgsim::types::card_types::CardType;
-use mtgsim::types::effects::CounterType;
+use mtgsim::types::effects::CounterKind;
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::mana::{ManaSymbol, ManaType};
 use mtgsim::words::waiting::{Waiting, what_is_waiting};
@@ -244,7 +244,7 @@ fn permanent(game: &GameState, lines: &TypeLines, id: ObjectId) -> Option<Perman
     let state = game.battlefield.get(&id)?;
     let chars = compute_characteristics(game, id)?;
     let is_creature = chars.types.contains(&CardType::Creature);
-    let mut counters: Vec<(CounterType, u32)> =
+    let mut counters: Vec<(CounterKind, u32)> =
         state.counters().iter().map(|(kind, stack)| (*kind, stack.count)).collect();
     counters.sort();
     Some(PermanentView {

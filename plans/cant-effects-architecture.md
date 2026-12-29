@@ -110,7 +110,7 @@ one gap:
 | Costume | What it actually is |
 |---|---|
 | A2 — `is_blocked`'s match grows one arm per "can't" | The Tier-2 arm should be *data* (an `EventPattern`), not a match arm |
-| A3 — `Primitive::CantBeRegenerated` | One of two production paths (resolution-created), needing one generic primitive rather than one per mechanic |
+| A3 — `EffectPrimitive::CantBeRegenerated` | One of two production paths (resolution-created), needing one generic primitive rather than one per mechanic |
 | A4 — `GameState::cant_be_regenerated: HashSet<ObjectId>` | A one-rule registry standing in for the general one, with a hand-rolled duration |
 | A1 — no scope | This document |
 
@@ -133,10 +133,10 @@ Three ordering facts, only one of which the review named:
    critical path: items 1–7 have no entry for combat restrictions or targeting
    legality. Adding item 5b is what gives it one. The evidence that it is real
    does not depend on the archive plan at all — see point 3.
-3. **`KeywordFlag` already ships four unenforced restrictions.** `Hexproof`,
+3. **`FlagKeyword` already ships four unenforced restrictions.** `Hexproof`,
    `Shroud`, `Menace` and `Intimidate` are constructible and grantable — and
    all four are printed by `words/display.rs::keyword_name` — but **no code reads
-   any of them outside `display.rs`**. Grep is the whole audit: the only `KeywordFlag::`
+   any of them outside `display.rs`**. Grep is the whole audit: the only `FlagKeyword::`
    references to those four in `src/` are the enum definition, `display.rs`, and
    `land_types.rs`'s hexproof insertion. Cards carrying them can be registered
    today and will quietly do nothing.
@@ -237,7 +237,7 @@ one shared vocabulary rather than four bespoke checks.
 | Flying vs. non-reach blocker | `can_block`, `engine/combat/validation.rs` | ✅ hardcoded |
 | Menace, Intimidate | — | ❌ flag exists, nothing reads it |
 | Hexproof, Shroud | `targeting.rs::validate_targets` | ❌ flag exists; the comment there names `cant-be-targeted` |
-| Protection | — | ❌ deliberately not a `KeywordFlag` (`keywords.rs` "Five variants used to be here") |
+| Protection | — | ❌ deliberately not a `FlagKeyword` (`keywords.rs` "Five variants used to be here") |
 | Everything in Tiers 1b/1c/1e | — | ❌ |
 | Damage can't be prevented | `DealDamage`'s `unpreventable`, read by the pipeline | ✅ RD-4 (CR 615.12) |
 
@@ -262,7 +262,7 @@ The clause counts are not the work. Sorted by what each clause actually needs:
   Tier 2** are turn-scoped ("can't be blocked this turn"). They come from a
   *resolution*, so they need a registry row with a `Duration`, exactly as
   CR 701.19a's regeneration shield does. This is what makes
-  `Primitive::Restrict` the right answer to A3 rather than a primitive per
+  `EffectPrimitive::Restrict` the right answer to A3 rather than a primitive per
   mechanic (§6.3).
 - **A condition.** **149 clauses** are CR 508.1c's "or that it can't [X] unless
   some condition is met" — **138 of them in Tier 1a**. These need a
@@ -747,7 +747,7 @@ asked at the same place.)
 data. Indestructible stops being `has_keyword(game, *object, Indestructible)`
 inside a `GameAction::Destroy` arm and becomes a keyword-derived
 `Restriction::Event { pattern: EventPattern::Destroy { source: None },
-affected_objects: ObjectSet::SourceOnly, affected_players: PlayerSet::Nobody,
+affected_objects: ObjectSet::ThisObjectOnly, affected_players: PlayerSet::Nobody,
 by: None }` — which is source 3, synthesized during the
 sweep, and reads identically to how `counter_replacements` synthesizes CR
 122.1c's shield.
@@ -942,7 +942,7 @@ allows that player to cast it and no rule or effect prohibits that player from
 casting it."
 
 **Site.** `put_on_stack.rs`'s cast-legality check and `legality.rs::playable_lands`.
-Both are already tagged `// PRE-LAYER ZONE:` for reading printed characteristics
+Both are already tagged `// ALLOW(printed, pre-layer zone):` for reading printed characteristics
 on purpose, and that exemption stays: the restriction check is about whether the
 *player may act*, which is a separate question from what the object's
 characteristics are.
@@ -992,7 +992,7 @@ player state, not a filter); Aggressive Mining and Conduit of Worlds
 (`PlayLand`, and the two are opposite signs of the same predicate — Conduit
 *grants* the permission Aggressive Mining removes, which is why permission and
 prohibition want one query); Rakdos, Lord of Riots (a self-imposed restriction,
-`ObjectSet::SourceOnly` in `spell`, and the printed ruling confirms it is a
+`ObjectSet::ThisObjectOnly` in `spell`, and the printed ruling confirms it is a
 cast restriction and not an ETB one: "Rakdos can be put onto the battlefield by
 another spell or ability even if no opponent has lost life that turn").
 
@@ -1190,7 +1190,7 @@ function to call and would be re-implemented per card.
 **Half of it is buildable now.** `Effect::Conditional` resolves (CR 608.2c,
 `resolution_condition_holds`), and a single player's "if you can't, X" is
 `Effect::Conditional(Condition::CostAnswer(CostAnswer::Cant), X)` (CR 118.12):
-`Primitive::Sacrifice` records `Cant` when nothing could be sacrificed
+`EffectPrimitive::Sacrifice` records `Cant` when nothing could be sacrificed
 (`tests/phase_tr2b_integration_test.rs`). **Plaguecrafter's per-player answer
 is not:** the walk keeps one `last_cost_answer`, and `Effect::ForEach`, which
 "each player who can't" needs, errors in `resolve.rs`.
@@ -1359,7 +1359,7 @@ waiting on it.
 
 **One boundary to preserve.** CR 614.17d's "may come from the permanent itself
 if they affect only that permanent (as opposed to a general subset of permanents
-that includes it)" is the same `ObjectSet::SourceOnly` vs. `Filter`
+that includes it)" is the same `ObjectSet::ThisObjectOnly` vs. `Filter`
 distinction CR 614.12 draws, and `replacement-architecture.md` §5 already
 records that collapsing those variants breaks 614.12 silently. It now breaks
 614.17d silently too. Same rule, second customer.
@@ -1412,7 +1412,7 @@ it counters. No registered effect produces that board, so it is recorded in
 CR 101.2a takes ability addition and removal *out* of CR 101.2 and hands it to
 CR 113.11. So Tier 4 is not this document's, and the boundary is a rule rather
 than a judgement call (§3.6). The concrete consequence: an Archetype of
-Endurance effect is a Layer 6 rule that a `GrantKeywordFlag(Hexproof)` row does
+Endurance effect is a Layer 6 rule that a `GrantFlagKeyword(Hexproof)` row does
 not apply — it is *not* `Restriction::Event`, and it must not be modelled as
 one, or `compute_characteristics` acquires a reader outside the layer walk.
 
@@ -1434,7 +1434,7 @@ as follows, and the spread across tiers was the point it was making:
 | Aggressive Mining | 1b | `PlayLand` — a *special action*, per its ruling |
 | Grafdigger's Cage | 1b + 2 | `Cast { from: Graveyard\|Library }` **and** `Event { EnterBattlefield }` — one card, two tiers |
 | Conduit of Worlds | 1b | the permission half of `PlayLand`, plus a self-imposed `Cast` restriction |
-| Rakdos, Lord of Riots | 1b | `Cast { spell: SourceOnly }` |
+| Rakdos, Lord of Riots | 1b | `Cast { spell: ThisObjectOnly }` |
 | Yasharn, Implacable Earth | 1e | `PayCost { sites: CAST \| ACTIVATE_NONMANA \| ACTIVATE_MANA }` (§4.6) |
 
 ### 6.2 A2 — `is_blocked`'s match grows one arm per "can't"
@@ -1456,7 +1456,7 @@ supersedes it and `codebase-state.md` records that.
 
 ### 6.3 A3 — is there a primitive per "can't" stopper?
 
-**No — one primitive, and it is the exact analogue of `Primitive::Regenerate`.**
+**No — one primitive, and it is the exact analogue of `EffectPrimitive::Regenerate`.**
 
 ```rust
 /// Create a restriction from a resolution.
@@ -1478,7 +1478,7 @@ Three cards, three durations, one primitive — which is the test of whether the
 | Skullcrack | "Players can't gain life this turn" | `UntilEndOfTurn` |
 | Solemnity | "Counters can't be put on …" | not a resolution at all — a static ability, discovered, no primitive |
 
-`Primitive::CantBeRegenerated` folded into the first row at RS-1. Skullcrack is *three*
+`EffectPrimitive::CantBeRegenerated` folded into the first row at RS-1. Skullcrack is *three*
 `Restrict` atoms in a `Sequence` — two restrictions and a damage atom, across
 two tiers — with zero engine changes, which is the §0 commitment demonstrated on
 the hardest printed case in the corpus.
@@ -1532,14 +1532,14 @@ turn**. RB withholds every shield from it until cleanup. Narrow, but reachable,
 and produced by exactly the hardcoded duration this section removes.
 
 **The scope RS-1 needs, and it is a new one.** `Duration` today is
-`{UntilEndOfTurn, UntilYourNextTurn, WhileSourceOnBattlefield, WhileEnchanted,
+`{UntilEndOfTurn, UntilYourNextTurn, WhileThisObjectOnBattlefield, WhileEnchanted,
 WhileEquipped, Indefinite}` — nothing says "for the event this resolution is
-about to perform". `Primitive::Restrict` gets that as its first customer.
+about to perform". `EffectPrimitive::Restrict` gets that as its first customer.
 **Not built yet:** RS-1 shipped the primitive without the variant, so a card
 that prints the clause (Plague Spores) authors `UntilEndOfTurn`, and the
 window is still too wide; `codebase-state.md` item 14 sizes the variant and
-slots it at `cant-cast-play-or-activate`, the next phase touching `Primitive::Restrict`.
-`Primitive::Regenerate`'s twin, which *is* CR 701.19a's genuinely turn-scoped
+slots it at `cant-cast-play-or-activate`, the next phase touching `EffectPrimitive::Restrict`.
+`EffectPrimitive::Regenerate`'s twin, which *is* CR 701.19a's genuinely turn-scoped
 shield, keeps `UntilEndOfTurn`; the two sit next to each other in `resolve.rs`
 with different durations for a reason the CR gives.
 
@@ -1547,7 +1547,7 @@ with different durations for a reason the CR gives.
 CR 608.2c tells the reader to "apply the rules of English to the text". No
 engine can derive that. Scope has to be **authored**, per card, which is the
 strongest argument in this document for `Duration` being a field on
-`Primitive::Restrict` rather than something the primitive infers.
+`EffectPrimitive::Restrict` rather than something the primitive infers.
 
 ---
 
@@ -1561,7 +1561,7 @@ builds. Both rules are applied below. The landed phases are numbered `RS-0` and 
 | PR | Shape | Measured size | Risk |
 |---|---|---|---|
 | **RS-0 — the shared duration registry** | A `DurationRegistry<T>` that both existing registries *own* and delegate to — composition, not a split (§9 finding 7). Migrate both; no new behaviour | **10** shared methods, **2** of them (`remove_expired_at_cleanup`, `remove_expired_at_turn_start`) character-for-character identical today | low — pure refactor, two existing test suites as the check, and a stated abort condition if `effects_in_layer`'s cache will not compose |
-| **RS-1 — the spine + Tier 2** | `RestrictionDef`, `Restriction::Event`, the registry, the sweep, `is_prohibited`; `Primitive::Restrict`; **§4.9's candidate filter**. Consumers: indestructible moves onto it, `CantBeRegenerated` folds in, Sigarda stops producing a prompt | **3** production sites replaced (`pipeline.rs:53`, `gather.rs:228`, `resolve.rs:638`) and **1** enforcement site for indestructible, which is `pipeline.rs:56` and nothing else; **1** `GameState` field + its init + **1** `turns.rs` clear deleted. New code sized against its two structural twins: `state/replacement_effects.rs` is **259** lines and `gather`'s sweep + gate is ~**120** of `gather.rs`'s 556 | low — it *deletes* two bespoke mechanisms and adds no new call site. **Shipped 2026-08-31**; both halves of that held, and the row was still read as "net-deleting in lines", which it never claimed — `codebase-state.md` item 36. Actual: +1,104/−86 in `src/`, and the anchors in this cell already predicted ~+300 |
+| **RS-1 — the spine + Tier 2** | `RestrictionDef`, `Restriction::Event`, the registry, the sweep, `is_prohibited`; `EffectPrimitive::Restrict`; **§4.9's candidate filter**. Consumers: indestructible moves onto it, `CantBeRegenerated` folds in, Sigarda stops producing a prompt | **3** production sites replaced (`pipeline.rs:53`, `gather.rs:228`, `resolve.rs:638`) and **1** enforcement site for indestructible, which is `pipeline.rs:56` and nothing else; **1** `GameState` field + its init + **1** `turns.rs` clear deleted. New code sized against its two structural twins: `state/replacement_effects.rs` is **259** lines and `gather`'s sweep + gate is ~**120** of `gather.rs`'s 556 | low — it *deletes* two bespoke mechanisms and adds no new call site. **Shipped 2026-08-31**; both halves of that held, and the row was still read as "net-deleting in lines", which it never claimed — `codebase-state.md` item 36. Actual: +1,104/−86 in `src/`, and the anchors in this cell already predicted ~+300 |
 | **`cant-be-targeted` — targeting, the read side** | `BeTargeted`. Consumers: hexproof + shroud (`T22`), protection's targeting half | **1** enforcement site (`targeting.rs::validate_targets`) + **2** enumeration sites that must agree (`enumerate_legal_selections`, `has_any_legal_choice`). It also types `validate_selection`'s reasons, for the why's target questions (the owner, 2026-10-05, at SU-7). Split from the casting half at #282's review (the owner, 2026-10-23): the two share the read side's query and nothing else — not a site, a consumer or a design partner | low — every check is local, and nothing waits on it |
 | **`cant-cast-play-or-activate` — casting, playing and activating, the read side** | `Cast`, `PlayLand`, `ActivateAbility`. Consumers: Grafdigger's Cage, Aggressive Mining | **5** enforcement sites (`put_on_stack.rs` legality, `legality.rs::playable_lands`, `activatable_abilities`, `priority.rs` re-derivation, `put_on_stack.rs::activate_ability`) and the same **2** enumeration sites **Since SU-7 (2026-10-05)** the cast, the land play and the activation each have one check that the enumeration and the enforcement share (`can_begin_to_cast`, `can_play_land`, `can_begin_to_activate`), so each `Cast`, `PlayLand` and `ActivateAbility` arm is asked at one site, and its family's reason enum gains an arm naming the restriction's source, which `words::display` words for the why panel. **Designed beside `permission-architecture.md`'s `permission-design`** (the owner, 2026-10-05, at `codebase-state.md` item 212's census): CR 601.3's allow half lands at the same three checks, so each check's reasons are designed once, this phase's naming the prohibiting source and permission's `NotPermitted { zone }`. This document's §4.3 already argued they want one query | **medium-high** — the three ability-index sites are the `CLAUDE.md` invariant, and a restriction can now cause a CR 601.2 rewind (§4.3) |
 | **`combat-restrictions` — combat, the predicate half** | `Attack`, `Block`, `BeBlocked` as per-creature restrictions. Consumers: menace, the evasion family, landwalk, protection's blocking half, Defender re-expressed as data | **2** validators rewritten (`validate_attackers`, `validate_blockers` + `can_block`), **2** enumerators (`legal_attackers`, `legal_blockers`). Covers **1,267 of 1,277** Tier-1a clauses — the 1,219 per-creature plus the 48 per-attacker blocker counts **Since SU-7 (2026-10-05)** `can_attack` and `can_block` are the per-creature checks the enumerations and the validators share, each returning a `CombatError`, so an `Attack` or `Block` arm is one site a side and a `CombatError` arm naming its source | medium — large surface, but every check is local |
@@ -1676,7 +1676,7 @@ name reads the ✅ headings, and without one listed RS-0 as still to build.
 ### 7a. RS-1 — the spine and Tier 2 — ✅ 2026-08-31
 
 **What landed**, against §7's row: `RestrictionDef` and `Restriction::Event`,
-the registry, the sweep behind its gate, `is_prohibited`, `Primitive::Restrict`
+the registry, the sweep behind its gate, `is_prohibited`, `EffectPrimitive::Restrict`
 and §4.9's candidate filter — with indestructible moved onto it,
 `CantBeRegenerated` folded in, and Sigarda no longer producing a prompt.
 +1,104/−86 in `src/`; the row predicted ~+300 of *new* code and that held, which
@@ -1754,8 +1754,8 @@ Four things to act on rather than read past:
 
    - **Never infer a restriction's duration from its shape.** Two cards with
      identical restriction text can have different scopes because of the
-     sentence before them. `Primitive::Restrict` takes a `Duration` as an
-     argument for the same reason `Primitive::ModifyPowerToughness` does.
+     sentence before them. `EffectPrimitive::Restrict` takes a `Duration` as an
+     argument for the same reason `EffectPrimitive::ModifyPowerToughness` does.
    - **Where the CR delegates to English, the card file is the only honest
      place to record the reading.** Add a rule cite in the card's comment when
      the reading is not obvious, so the next person does not re-derive it —
@@ -1954,7 +1954,7 @@ Written as part of the PR that lands this file, not after:
   restriction invariants belong here until something is built, and
   `rb-review.md` G1 is trying to shrink that file, not grow it.
 - `plans/codebase-state.md` — the L15 supersession, §9 finding 1's duration
-  gap, and the unenforced `KeywordFlag`s from §2.3.
+  gap, and the unenforced `FlagKeyword`s from §2.3.
 - `plans/cards-unlocked-ledger.md` — a `Part 4` block, one row per RS phase.
 - `plans/replacement-architecture.md` §4.4 — a pointer here, and the RC-4
   dependency named as RS-1 rather than as "theme A".

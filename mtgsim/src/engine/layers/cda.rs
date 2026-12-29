@@ -44,7 +44,7 @@
 
 use crate::engine::layers::types::{EffectModification, EffectiveCharacteristics, Layer, PtValue};
 use crate::objects::card_data::{AbilityDef, AbilityType};
-use crate::types::effects::{AmountExpr, ColorChange, Effect, EffectRecipient, Primitive};
+use crate::types::effects::{AmountExpr, ColorChange, Effect, EffectRecipient, EffectPrimitive};
 use crate::types::ids::AbilityId;
 
 /// The layers a CDA can occupy.
@@ -133,22 +133,22 @@ pub(crate) enum CdaCharacteristic {
 pub(crate) fn defines(ability: &AbilityDef, characteristic: CdaCharacteristic) -> bool {
     ability.is_characteristic_defining
         && atoms(ability).into_iter().any(|(primitive, _)| match primitive {
-            Primitive::ChangeColor(..) => characteristic == CdaCharacteristic::Colors,
+            EffectPrimitive::ChangeColor(..) => characteristic == CdaCharacteristic::Colors,
             // `push_modifications` asserts that a CDA's type change touches
             // subtypes alone (CR 604.3a(1)).
-            Primitive::ChangeType(..) => characteristic == CdaCharacteristic::Subtypes,
-            Primitive::SetPowerToughness(..) => characteristic == CdaCharacteristic::PowerToughness,
+            EffectPrimitive::ChangeType(..) => characteristic == CdaCharacteristic::Subtypes,
+            EffectPrimitive::SetPowerToughness(..) => characteristic == CdaCharacteristic::PowerToughness,
             _ => false,
         })
 }
 
 /// Which layer a CDA's primitive belongs to, or `None` if the primitive cannot
 /// be characteristic-defining at all (CR 604.3a(1)).
-fn cda_layer(primitive: &Primitive, card_name: &str) -> Option<Layer> {
+fn cda_layer(primitive: &EffectPrimitive, card_name: &str) -> Option<Layer> {
     match primitive {
-        Primitive::ChangeColor(..) => Some(Layer::Layer5Color),
-        Primitive::ChangeType(..) => Some(Layer::Layer4Type),
-        Primitive::SetPowerToughness(..) => Some(Layer::Layer7aCdaPT),
+        EffectPrimitive::ChangeColor(..) => Some(Layer::Layer5Color),
+        EffectPrimitive::ChangeType(..) => Some(Layer::Layer4Type),
+        EffectPrimitive::SetPowerToughness(..) => Some(Layer::Layer7aCdaPT),
         other => {
             debug_assert!(
                 false,
@@ -161,15 +161,15 @@ fn cda_layer(primitive: &Primitive, card_name: &str) -> Option<Layer> {
     }
 }
 
-fn push_modifications(primitive: &Primitive, out: &mut Vec<EffectModification>, card_name: &str) {
+fn push_modifications(primitive: &EffectPrimitive, out: &mut Vec<EffectModification>, card_name: &str) {
     match primitive {
-        Primitive::ChangeColor(change, _) => out.push(match change {
+        EffectPrimitive::ChangeColor(change, _) => out.push(match change {
             ColorChange::Add(c) => EffectModification::AddColor(*c),
             ColorChange::Set(colors) => EffectModification::SetColors(colors.clone()),
             ColorChange::RemoveAll => EffectModification::RemoveAllColors,
         }),
 
-        Primitive::ChangeType(change, _) => {
+        EffectPrimitive::ChangeType(change, _) => {
             // CR 604.3a(1) lists subtypes, not card types or supertypes. A CDA
             // touching those is mis-flagged — Mistform Ultimus defines creature
             // types, it does not make itself a Land.
@@ -200,7 +200,7 @@ fn push_modifications(primitive: &Primitive, out: &mut Vec<EffectModification>, 
         // CR 613.4a — the amounts the *ability* names (Tarmogoyf's), overwriting
         // the printed box `chars` already holds; anything but a literal stays
         // `Dynamic`, re-evaluated at every layer.
-        Primitive::SetPowerToughness(power_expr, toughness_expr, _) => {
+        EffectPrimitive::SetPowerToughness(power_expr, toughness_expr, _) => {
             out.push(EffectModification::SetPowerToughness {
                 power: PtValue::from_amount(power_expr),
                 toughness: PtValue::from_amount(toughness_expr),
@@ -214,14 +214,14 @@ fn push_modifications(primitive: &Primitive, out: &mut Vec<EffectModification>, 
 /// Flatten an ability's effect into its atoms.
 ///
 /// Mirrors `register_static_effects`: a static ability is declarative, so it is
-/// either one `Atom` or a `Sequence` of them.
-fn atoms(ability: &AbilityDef) -> Vec<(&Primitive, &EffectRecipient)> {
+/// either one `Instruction` or a `Sequence` of them.
+fn atoms(ability: &AbilityDef) -> Vec<(&EffectPrimitive, &EffectRecipient)> {
     match &ability.effect {
-        Effect::Atom(p, r) => vec![(p, r)],
+        Effect::Instruction(p, r) => vec![(p, r)],
         Effect::Sequence(effects) => effects
             .iter()
             .filter_map(|e| match e {
-                Effect::Atom(p, r) => Some((p, r)),
+                Effect::Instruction(p, r) => Some((p, r)),
                 _ => None,
             })
             .collect(),
@@ -234,7 +234,7 @@ pub(crate) fn pt_amounts(ability: &AbilityDef) -> Vec<&AmountExpr> {
     atoms(ability)
         .into_iter()
         .flat_map(|(primitive, _)| match primitive {
-            Primitive::SetPowerToughness(power, toughness, _) => vec![power, toughness],
+            EffectPrimitive::SetPowerToughness(power, toughness, _) => vec![power, toughness],
             _ => Vec::new(),
         })
         .collect()
@@ -262,10 +262,10 @@ mod tests {
     }
 
     /// A CDA-flagged static ability carrying one atom about the object itself.
-    fn cda(primitive: Primitive) -> AbilityDef {
+    fn cda(primitive: EffectPrimitive) -> AbilityDef {
         static_ability(
             "",
-            Effect::Atom(primitive, EffectRecipient::ThisObject),
+            Effect::Instruction(primitive, EffectRecipient::ThisObject),
         ).with_id(new_ability_id()).characteristic_defining()
     }
 
@@ -277,9 +277,9 @@ mod tests {
             .color(Color::Black)
             .mana_cost(ManaCost::build(&[ManaType::Black], 1))
             .power_toughness(2, 2)
-            .ability(cda(Primitive::ChangeColor(
+            .ability(cda(EffectPrimitive::ChangeColor(
                 ColorChange::RemoveAll,
-                Duration::WhileSourceOnBattlefield,
+                Duration::WhileThisObjectOnBattlefield,
             )))
             .build()
     }
@@ -369,10 +369,10 @@ mod tests {
         let data = CardDataBuilder::new("Defined Beast")
             .card_type(CardType::Creature)
             .power_toughness(0, 0)
-            .ability(cda(Primitive::SetPowerToughness(
+            .ability(cda(EffectPrimitive::SetPowerToughness(
                 AmountExpr::Fixed(4),
                 AmountExpr::Fixed(4),
-                Duration::WhileSourceOnBattlefield,
+                Duration::WhileThisObjectOnBattlefield,
             )))
             .build();
         let id = put_on_battlefield(&mut game, data);
@@ -401,10 +401,10 @@ mod tests {
         let data = CardDataBuilder::new("Defined Beast")
             .card_type(CardType::Creature)
             .power_toughness(0, 0)
-            .ability(cda(Primitive::SetPowerToughness(
+            .ability(cda(EffectPrimitive::SetPowerToughness(
                 AmountExpr::Fixed(4),
                 AmountExpr::Fixed(4),
-                Duration::WhileSourceOnBattlefield,
+                Duration::WhileThisObjectOnBattlefield,
             )))
             .build();
         let id = put_on_battlefield(&mut game, data);

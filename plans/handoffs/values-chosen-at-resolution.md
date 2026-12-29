@@ -1,5 +1,23 @@
 # Handoff — `values-chosen-at-resolution`, the design note (first of three)
 
+**Names, since the name sweep of `types/effects.rs` (#350, 2026-12-28).**
+The renames are applied below: the choose step is `EffectPrimitive::Choose`
+holding a `Choice` (`ChooseValue` and `ValueChoice` when this note was
+written), asked of its `Choosers`. Five things this note still describes are
+gone, and a passage on one reads as history:
+- the edict's own types (`EffectRecipient::ChosenBy`, the struct then named
+  `Choice`, `ChoiceScope`, `ChoiceSide`, `Pick`, `PickCount`): an edict is
+  `EffectRecipient::Choose { choice: Choice::Objects { .. }, choosers }`
+  under `Sacrifice { sacrificed_by }`, and "sacrifices all" is `Sacrifice`
+  over `FilteredPermanents`;
+- `Effect::Remember`: the instruction that makes a delayed trigger says
+  what it refers to, as its recipient (`.referring_to(..)`), and
+  `EffectRecipient::MovedOrMadeThisWay` is what the instruction before it
+  moved or made;
+- `TurnOrderStart`: `PlayersInTurnOrder::starting_with` is a `PlayerRef`;
+- the choose step's fields `what` and `how`: `choice` and `choosers`;
+- "its controller" as `PlayerRef::NamedBy`: `PlayerRef::ControllerOf`.
+
 **Opened 2026-11-14** on `choices/value-chosen-as-an-effect-resolves` off
 `7f0e97ef` (#328's merge), as `roadmap-v2.md` §3a step 5, row
 `values-chosen-at-resolution`: the last design in `choices-architecture.md`.
@@ -288,30 +306,30 @@ What the decisions below recommend, in one place.
 /// name here, with that card (Gluntch's second and third players).
 pub enum ChoiceKind { Color, CreatureType, CardType, Number, Player, Objects }
 
-enum Primitive {
+enum EffectPrimitive {
     // …
     /// Choose something as this step runs (CR 608.2d) and keep it under
     /// `name`. Nothing else happens.
-    ChooseValue { name: ChoiceKind, what: ValueChoice, how: ChosenHow },
+    Choose { name: ChoiceKind, what: Choice, how: Choosers },
 }
 
 /// What a choose step asks for.
-pub enum ValueChoice {
+pub enum Choice {
     Color,                                  // one of the five colors
     CreatureType,                           // one creature type
     CardType(Option<Vec<CardType>>),        // one card type, or one of a printed few ("artifact or enchantment")
     Number { least: u64, most: u64 },       // "a number between 0 and 10"
     Player(PlayerSet),                      // "a player", "an opponent"
-    Objects(SelectionFilter, TargetCount),  // "up to one creature"; a divided count also splits an amount among them
+    Objects(ObjectOrPlayerFilter, TargetCount),  // "up to one creature"; a divided count also splits an amount among them
 }
 
 /// Who makes the choice.
-pub enum ChosenHow {
+pub enum Choosers {
     By(EffectRecipient),  // you, or a target player
     AtRandom,             // drawn from the game's seeded rng; nobody is asked
 }
 
-/// What a choose step kept: the answer to a `ValueChoice`, arm for arm.
+/// What a choose step kept: the answer to a `Choice`, arm for arm.
 pub enum ChosenValue {
     Color(Color),
     CreatureType(CreatureType),
@@ -418,7 +436,7 @@ color are `chosen-color-plus-could-produce`'s (step 14).
   same kind between a choice and its reader changes what the reader finds.
 - **C. A counted place.** The first draft's `ChoiceSite`: the engine numbers
   an ability's choose steps in printed order from 0, and a reader gives the
-  number, as `SameInstanceAs(usize)` names a target today. No strings.
+  number, as `SameTargetInstanceAs(usize)` names a target today. No strings.
   *Upkeep*: a number the author counts; a branch not taken must still
   advance the count; and a step inserted later re-points every reader after
   it, silently where two choices are of one kind.
@@ -467,8 +485,8 @@ acts on what is chosen (`EffectRecipient::Choose`): Final Showdown is
 fits only the 13 cards whose next step acts on the chosen object; Duneblast
 has no step that acts on its creature at all.
 
-- **A. One shape: every choice is a choose step.** `ChooseValue` with
-  `ValueChoice::Objects` asks through #326's `ChooseWithoutTargeting` and its
+- **A. One shape: every choice is a choose step.** `Choose` with
+  `Choice::Objects` asks through #326's `ChooseWithoutTargeting` and its
   division, unchanged, and keeps the objects with their shares; the steps
   after read the name. Final Showdown and Feast become two steps each. No
   card writes `EffectRecipient::Choose` again: it stays only as the
@@ -623,7 +641,7 @@ of 1.06 times the top, 0.53–1.70), so no ratio goes on these.
 | Piece | Code | Tests |
 |---|---:|---:|
 | The kinds: `ChooseColor`, `ChooseCreatureType`, `ChooseCardType`, `ChooseNumber`, and `ChooseOpponent` widened to `ChoosePlayer`; `DecisionOption::CreatureType` and `CardType`; each with its subject, `as_str`, question, option label, why, setup line, decision-log text and replay; `decision::ask`; the random agent | 140–220 | 50–90 |
-| The choose step: `ChooseValue`, `ValueChoice`, `ChosenHow`; each kind's options (the five colors, CR 205.3m's list with its missing fifteen, the card types or a printed few, a number's range, a player set, an object filter) and at random | 170–260 | 100–170 |
+| The choose step: `Choose`, `Choice`, `Choosers`; each kind's options (the five colors, CR 205.3m's list with its missing fifteen, the card types or a printed few, a number's range, a player set, an object filter) and at random | 170–260 | 100–170 |
 | Decision 1: the list on the resolving record, names, the lookups, `Remember`'s note, the chain, the registry's checks | 70–120 | 60–100 |
 | Decision 2: the object choice behind the step; Final Showdown, Feast and #326's fixtures rewritten | 60–110 | 40–80 |
 | Decision 3: the fill, the "one of these objects" leaf, `WithValue` with `PowerLE` folded in | 110–180 | 80–130 |
@@ -826,12 +844,12 @@ cited below was read against `6f1f13f1`, and every Scryfall count on
 - a walk opens its kept choice empty, so Fortunate Few's first chooser is
   offered every candidate, and an amount reads exactly one answer
   (decision 1);
-- `ChosenHow` is a walk plus who answers, the vote a mark on the walk, so
+- `Choosers` is a walk plus who answers, the vote a mark on the walk, so
   no case is spelled twice, and each order is built in the PR of its first
   card (decision 2);
 - "they" is the player an answer is for, which also covers Gluntch's and
   Choice of Damnations' single chooser (decision 3);
-- the players who gave an answer are a narrowing of `PlayerGroup`, which
+- the players who gave an answer are a narrowing of `Players`, which
   only a resolution reads, not a `PlayerSet` arm (decision 4);
 - every vote asks `Vote`, as `choices-architecture.md`'s decision 7
   settled, and a voter's count of votes waits for `player-scoped-values`
@@ -862,7 +880,7 @@ shape (decisions 2 and 4, and Gluntch's exclusion).
   out when a custom card can want it, so those questions are withdrawn.
 - **Names:** `ChoiceMade` and `ChoiceAnswer` for the vague `Kept…`
   (decision 1 says why not `ConfirmedChoice`), `EachPlayerForThemselves`,
-  `is_secret`, and `PlayerGroup`'s three fields each typed and glossed.
+  `is_secret`, and `Players`'s three fields each typed and glossed.
 - **One placeholder, two card words** for a chosen type: `the_chosen_…`
   after one chooser, `a_…_chosen_this_way` after a walk ("The shapes").
 - **Decision 11 is rewritten** as a walk through CR 800.4f–h, which
@@ -907,7 +925,7 @@ taken, and the build starts.**
 Still inside one stack object's resolution, the RESOLVE step of
 `engine-map.md#11-the-path-in-one-sketch`: `resolve_top_of_stack` →
 `resolve_effect` → each step in turn. The first row built the choose step:
-it asks one player (`ChosenHow::By`, read by `chooser_named_by`,
+it asks one player (`Choosers::By`, read by `chooser_named_by`,
 `engine/resolve.rs:780`, which errs at `:804` when its recipient names
 several), or draws at random, and keeps one value under a name
 (`ResolvingObject::choices`, `state/game_state.rs:205`; `keep_under`,
@@ -1125,14 +1143,14 @@ pub struct ChoiceAnswer { pub for_player: Option<PlayerId>, pub value: ChosenVal
 
 /// Decision 2. Who answers, and over which players. `walk: None` is one
 /// answer, as every first-row step is.
-pub struct ChosenHow { pub walk: Option<ChoiceWalk>, pub answered_by: AnsweredBy }
+pub struct Choosers { pub walk: Option<ChoiceWalk>, pub answered_by: AnsweredBy }
 
 /// "Each player", "each opponent", "starting with you, each player": an
 /// answer for each player of the group, in turn order from the starting
 /// player, or from the next player after them who is in the group.
 /// `is_a_vote` marks CR 701.38's vote, which only a vote's readers and
 /// changers see (701.38c).
-pub struct ChoiceWalk { pub players: PlayerGroup, pub starting_with: StartingPlayer, pub is_a_vote: bool }
+pub struct ChoiceWalk { pub players: Players, pub starting_with: StartingPlayer, pub is_a_vote: bool }
 
 pub enum StartingPlayer {
     ActivePlayer,            // CR 101.4, 608.2e: what "each player chooses" means
@@ -1160,7 +1178,7 @@ pub enum AnswerIs {
 }
 /// The existing struct with one new field. "Each friend" is everyone,
 /// narrowed to the players whose answer was "friend".
-pub struct PlayerGroup {
+pub struct Players {
     pub relation: PlayerSet,     // existing: who they are to "you": everyone, your opponents, you
     pub named: NamedPlayers,     // existing: a player the text adds by pointing, "you and that player"
     pub answered: Option<AnswerSelection>,  // new: only those whose answer is the one selected
@@ -1168,14 +1186,14 @@ pub struct PlayerGroup {
 AmountExpr::CountOfAnswers(AnswerSelection)       // "for each strength vote"
 AmountExpr::NumberAnswered(AnswerSelection)       // "the highest number", "that much"
 ObjectFilter::AnsweredObject(AnswerSelection)     // "each permanent with the most votes"
-Condition::IsAmong(PlayerRef, PlayerGroup)        // "if you are one of those players"
+Condition::IsAmong(PlayerRef, Players)        // "if you are one of those players"
 Condition::EveryAnswer(AnswerSelection)           // "if each opponent chose silence"
 Condition::WinsTheVote(ChoiceKind, &'static str)  // "if time gets more votes"
 
 // Decision 6: a word with no rules meaning is the card's own text, kept as
 // `ChoiceKind::Word`. The registry's test checks each word a reader names
 // against the words its step offers.
-ValueChoice::Word(&'static [&'static str])
+Choice::Word(&'static [&'static str])
 ChosenValue::Word(&'static str)
 Question::ChooseWord { label }, DecisionOption::Word(&'static str)
 
@@ -1183,24 +1201,24 @@ Question::ChooseWord { label }, DecisionOption::Word(&'static str)
 Question::Vote { label: ChoiceLabel, how_many_votes: u32 }
 
 // Decision 7: the mark, the reveal, and the question's label.
-Primitive::ChooseValue { kind, what, how, is_secret: bool }
-Primitive::RevealChoices(ChoiceKind)  // "then those choices are revealed"
+EffectPrimitive::Choose { kind, what, how, is_secret: bool }
+EffectPrimitive::RevealChoices(ChoiceKind)  // "then those choices are revealed"
 GameEvent::ChoicesRevealed { source: ObjectId, kind: ChoiceKind, answers: Vec<ChoiceAnswer> }
 pub struct ChoiceLabel { pub source: ObjectId, pub words: &'static str, pub is_secret: bool }
 Question::ChooseColor { label: ChoiceLabel }  // and each choose kind, in place of `source`
 
 // Decision 8: an open "choose a number".
-ValueChoice::Number { least: u64, most: Option<u64> }
+Choice::Number { least: u64, most: Option<u64> }
 OfferedNumbers::NoTop { at_least: u64 }
 
 // Decision 12: "with total power 4 or less", a limit on the sum over the
 // whole pick, beside the count that limits how many.
-ValueChoice::Objects { among: SelectionFilter, count: TargetCount, total: Option<PickTotal> }
-pub struct PickTotal { pub of: ObjectValue, pub is: ValueIs }
+Choice::Objects { among: ObjectOrPlayerFilter, count: TargetCount, total: Option<ChoiceTotalBound> }
+pub struct ChoiceTotalBound { pub of: ObjectValue, pub is: ValueIs }
 
 // Decision 9: piles.
-ValueChoice::Piles { of: ObjectFilter, count: u32 }   // "separate … into two piles"
-ValueChoice::OneOfThePiles                            // "the pile of that player's choice"
+Choice::Piles { of: ObjectFilter, count: u32 }   // "separate … into two piles"
+Choice::OneOfThePiles                            // "the pile of that player's choice"
 ChosenValue::Piles(Vec<Vec<ObjectRef>>)               // kept as `ChoiceKind::Separation`
 // the pile chosen is kept as `ChosenValue::Objects` under `ChoiceKind::ChosenPile`
 Question::SeparateIntoPiles { label, pile: u32 }, Question::ChoosePile { label },
@@ -1359,10 +1377,10 @@ printed effect that does walk differently is Order of Succession's
 direction is a field with that card.
 
 - **A. Two parts: which players are walked, and who answers.**
-  `ChosenHow` becomes a struct, `{ walk, answered_by }`, as under "The
+  `Choosers` becomes a struct, `{ walk, answered_by }`, as under "The
   shapes". `walk` is `None` for one answer (every first-row step, written
   as today through `From<EffectRecipient>`), or a `ChoiceWalk`: the group
-  the cards already use (`PlayerGroup`, "each player", "each opponent",
+  the cards already use (`Players`, "each player", "each opponent",
   "you and target opponent"), who starts, and whether it is a vote
   (decision 5). `answered_by` is a player (you; a target opponent; under a
   walk, one player for each, as friend or foe and Make an Example's "for
@@ -1371,7 +1389,7 @@ direction is a field with that card.
   so a later card that changes who answers a vote (Illusion of Choice's
   "you choose how each player votes") changes `answered_by` and nothing
   else. The registry's test refuses a walk over a group no player can be
-  in. *Code*: 120–190, the first row's `ChosenHow::By` matches moved.
+  in. *Code*: 120–190, the first row's `Choosers::By` matches moved.
   *Upkeep*: nothing per card but the group and who starts.
 - **B. Arms on the enum, as the note first drew it.** `ForEachPlayer {
   players, order, answered_by }` and `Vote { first }` beside `By` and
@@ -1381,7 +1399,7 @@ direction is a field with that card.
   APNAP.
 - **C. The order on the group.** `By(EffectRecipient::EachOf(group))`, as
   the edict's chooser is written today, with a starting player on
-  `PlayerGroup`. *Upkeep*: `PlayerGroup` is also what a draw, damage and a
+  `Players`. *Upkeep*: `Players` is also what a draw, damage and a
   life loss read, unordered (CR 608.2f's APNAP is theirs); an order on it is
   a field every other reader ignores.
 
@@ -1486,7 +1504,7 @@ The decision is how those twelve or so phrases become types.
   printed word, the highest, the most chosen), and the place that reads it
   says what it wants of it: the players who gave it, how many there are,
   the number it is, the objects, or a condition. The players go on
-  `PlayerGroup`, as a field `answered` that narrows the group to the
+  `Players`, as a field `answered` that narrows the group to the
   players whose answer is the one selected, and not on `PlayerSet`: the
   fresh read found `PlayerSet::contains` answers from two ids with no board
   and no error path, and the replacement pipeline reads it, so an arm only a
@@ -1547,7 +1565,7 @@ once its voter had two. It is `Vote` for every vote now.
   with the player the card names ("starting with you"), or with the active
   player where it names none (the six secret councils). With decision 2's
   one order, that is all a vote's walk is: an ordinary walk, with the mark. What is voted for is the step's
-  `ValueChoice`, unchanged: a word, objects, a player, a color. Every vote
+  `Choice`, unchanged: a word, objects, a player, a color. Every vote
   asks `Question::Vote { label, how_many_votes }`, its options typed by what
   is voted for (`DecisionOption::Word`, `Object`, `Player`, `Color`). One
   vote is a pick of one; several are the provider's existing `allocate`
@@ -1556,7 +1574,7 @@ once its voter had two. It is `Vote` for every vote now.
   any choose step's, one per vote. *Code*: 170–270 with the winner and the
   most chosen, under (a) below. *Upkeep*: a card that changes voting reads
   one field.
-- **B. A primitive of its own**, `Primitive::Vote { options, first }`, its
+- **B. A primitive of its own**, `EffectPrimitive::Vote { options, first }`, its
   own kept value and readers. *Upkeep*: the walk, the keep, the reveal and
   every reader written twice.
 
@@ -1606,7 +1624,7 @@ order"). They are not this decision's (see decision 10).
 
 - **A. A closed enum, `ChoiceWord`**, one variant per printed word, added
   with the card that prints it, as `CreatureType` holds CR 205.3m's list.
-  `ValueChoice::Word(&'static [ChoiceWord])` offers the card's few, and
+  `Choice::Word(&'static [ChoiceWord])` offers the card's few, and
   `DecisionOption::Word` names each. The compiler checks a reader's word,
   and a word's uses can be found. *Code*: 110–170 with `ChooseWord`
   through every client.
@@ -1648,17 +1666,17 @@ and the reveal is a step of its own that writes a record every player sees
 for step 8. What is open is the shape, and where item 437's words go.
 
 - **A. A label on every choose question, the mark on the step, the reveal
-  a step that writes an event.** `ChooseValue` gains `is_secret`, a
+  a step that writes an event.** `Choose` gains `is_secret`, a
   boolean; the question it asks carries `ChoiceLabel { source, words,
   is_secret }` in place of `source`: the step's own words, and the mark. The words are written on
   the step by the card (`.worded("Choose a second player to draw a
   card")`), and the registry's test checks that every choose step has
   words and that they are found in its ability's rules text. A cut by
-  line, as a mode's words are (`ModalNode::take_words_from`,
+  line, as a mode's words are (`ModeList::take_words_from`,
   `types/effects.rs:1298`), finds nothing for Gluntch, whose three choices
   share one line and one of which ("they put two +1/+1 counters on a
   creature they control") never says "choose", which is item 437's own
-  case. `Primitive::RevealChoices(kind)` writes `GameEvent::ChoicesRevealed`
+  case. `EffectPrimitive::RevealChoices(kind)` writes `GameEvent::ChoicesRevealed`
   with the answers and their players. The registry's test refuses a read
   of a secret answer that no reveal step comes before (Menacing Ogre's
   "each player with the highest number" after its reveal; The Toymaker's
@@ -1690,7 +1708,7 @@ GUI's number field has a top (`NumberField`, `devgui/src/view_model.rs:1285`).
 The clients are a person at the four-seat GUI and an AI client; the random
 agent serves the fuzz runs.
 
-- **A. The offer says it has no top.** `ValueChoice::Number`'s `most`
+- **A. The offer says it has no top.** `Choice::Number`'s `most`
   becomes an `Option`, and the offer `OfferedNumbers::NoTop { at_least }` (named
   apart from the `at_least()` method and `Interval`'s field beside it),
   asked as `pick_number(min, u64::MAX)`. The random agent's policy, which lives in
@@ -1719,10 +1737,10 @@ first pile, the rest the second (`choices-architecture.md`'s decision 7,
 "What both settle"). Whims of the Fates' three piles are two such picks.
 What is open is what is kept and how "that pile" and "the other" read.
 
-- **A. Two steps: separate, then choose a pile.** `ValueChoice::Piles { of,
+- **A. Two steps: separate, then choose a pile.** `Choice::Piles { of,
   count }` keeps `ChosenValue::Piles`, the objects of each pile, each pile
   allowed to be empty (CR 700.3d) and every object in exactly one (CR
-  700.3a), kept as `ChoiceKind::Separation`; `ValueChoice::OneOfThePiles`
+  700.3a), kept as `ChoiceKind::Separation`; `Choice::OneOfThePiles`
   asks among them, each pile offered by its objects (never by its place),
   and keeps the pile chosen as `ChoiceKind::ChosenPile`, the two names told
   apart by more than a letter. "That pile" is `ChosenAs(ChosenPile)`, "the
@@ -1753,7 +1771,7 @@ and the first row came to 2,876 against 1,290–2,130.
 | Piece | Code | Tests | PR |
 |---|---:|---:|---|
 | Decision 1: the keep, the first row's readers moved to read every answer, an amount reading one | 80–130 | 30–60 | 1 |
-| Decision 2: `ChosenHow`'s two parts, the active player starting, one player and each for themselves, each answer kept as given | 110–180 | 80–130 | 1 |
+| Decision 2: `Choosers`'s two parts, the active player starting, one player and each for themselves, each answer kept as given | 110–180 | 80–130 | 1 |
 | Decision 3: the player an answer is for, in a filter | 40–70 | 30–50 | 1 |
 | Decision 8: the open number, the agent, the GUI field | 40–70 | 30–50 | 1 |
 | Item 435: each step's list of what it reads, which replaces the registry's scan of a step's printed form; its board failing first | 100–160 | 50–80 | 1 |
@@ -1957,7 +1975,7 @@ the count's bounds cannot say it, and "grey out what no longer fits" is
 wrong.
 
 - **A. The pick carries the limit, and the question shows it.**
-  `ValueChoice::Objects` gains `total: Option<PickTotal>`, with `PickTotal
+  `Choice::Objects` gains `total: Option<ChoiceTotalBound>`, with `ChoiceTotalBound
   { of: ObjectValue, is: ValueIs }`: the first row's two types for "which
   number" and "how it is compared" (`WithValue`'s pair), here over the sum
   of the pick, so "or greater" is already an arm. The question gains the
@@ -1971,7 +1989,7 @@ wrong.
   again, with a new `RejectionReason` arm naming the total
   (`decision/question.rs:587`). Each player's limit is their own, since
   each player's question is its own. *Code*: 80–130. *Upkeep*: the
-  targets' and costs' totals reuse `PickTotal` when their rows come.
+  targets' and costs' totals reuse `ChoiceTotalBound` when their rows come.
 - **B. Refuse and ask again, and nothing more.** The question is
   unchanged; an answer over the limit is refused. *Code*: 40–70. *Upkeep*:
   a client learns the limit only by being refused: the random agent can do
@@ -2034,7 +2052,7 @@ No ruling on Terror, Wrath of God, Putrefy or Damnation says. 152 cards
 print the clause (`o:/can.t be regenerated/`), 120 as "It can't be
 regenerated." or "They can't be regenerated." after a destroy.
 
-**Retrofit cost.** Low either way: a field on `Primitive::Destroy` and
+**Retrofit cost.** Low either way: a field on `EffectPrimitive::Destroy` and
 `GameAction::Destroy`, one line of `gather.rs`, and Plague Spores with its
 tests. Later, the same plus each card written on the old shape meanwhile
 (Harsh Mercy, Do or Die).
@@ -2082,7 +2100,7 @@ would not be the rules as intended.
   `cards/registry.rs:1916`), which finds a read by matching `ChosenAs(` in a
   step's printed form and so could not see the second PR's readers; it
   lands in the first PR, before they arrive.
-- **Gluntch's three different players.** `ValueChoice::Player` gains the
+- **Gluntch's three different players.** `Choice::Player` gains the
   names whose answers it leaves out ("a second player", the ruling's "must
   be different players"), and `ChoiceKind` gains `SecondPlayer` and
   `ThirdPlayer` with the card, as the first row's decision 1 said a card
@@ -2211,7 +2229,7 @@ dumps will name game by game. The branch moves with its cards.
   the first; item 437 by the second. Item 404 loses Slaughter the Strong's
   clause to the first PR and keeps its other five.
 - A total on targets (15 cards) and on what is tapped or put from a zone
-  (about 27), each reusing decision 12's `PickTotal` on its own clause,
+  (about 27), each reusing decision 12's `ChoiceTotalBound` on its own clause,
   filed as an item with its first card; a target's total is checked as it
   is announced (CR 601.2c), and how CR 608.2b reads it is that item's
   question.
@@ -2365,9 +2383,9 @@ from 1. "The second row's decision N" is the stop before this one, for
   chosen this way" are different players, so they are two reads in the
   types ("The shapes after item 442").
 - **A choose step's kind is what it chooses.** With the second names gone,
-  `Primitive::ChooseValue`'s `kind` field is always the kind of its
-  `ValueChoice`, so the field goes and no card can write the two apart.
-  The `ValueChoice` field is `what` today and is renamed `value` (the
+  `EffectPrimitive::Choose`'s `kind` field is always the kind of its
+  `Choice`, so the field goes and no card can write the two apart.
+  The `Choice` field is `what` today and is renamed `value` (the
   owner, design review round 1); the shapes below use the new name.
 - **The label did not say who an answer is for.** Decision 7's
   `ChoiceLabel` tells two questions of one source apart by their words.
@@ -2380,7 +2398,7 @@ from 1. "The second row's decision N" is the stop before this one, for
   434's, and that item gains the same field.
 - **"That hasn't been chosen this way" is written two ways today**: a
   walk's filter that reads its own name (`ChoicesRead::other_than`,
-  `engine/choices_read.rs:63`) and `ValueChoice::Player`'s `other_than`
+  `engine/choices_read.rs:63`) and `Choice::Player`'s `other_than`
   list. Item 442's mark says both, so both go.
 
 ## Where this stop sits
@@ -2518,9 +2536,9 @@ chosen by the instruction it follows.
 /// choices of it.
 pub enum ChoiceKind { Color, CreatureType, CardType, Number, Player, Objects }  // + Word, decision 6
 
-Primitive::ChooseValue {
-    value: ValueChoice,  // `what` today; its kind is `value.kind()`, so the `kind` field is gone
-    how: ChosenHow,
+EffectPrimitive::Choose {
+    value: Choice,  // `what` today; its kind is `value.kind()`, so the `kind` field is gone
+    how: Choosers,
     /// "A second player", "another", "that hasn't been chosen this way":
     /// the step is offered nothing an earlier choose step of its kind
     /// chose, nor an earlier player of its own walk, and keeps its answers
@@ -2529,7 +2547,7 @@ Primitive::ChooseValue {
     is_secret: bool,       // decision 7 of the second row
     // No `words`: decision 6 of this stop took the step's sentence out of this row.
 }
-ValueChoice::Player { among: PlayerSet }   // `other_than` is gone: the mark says it
+Choice::Player { among: PlayerSet }   // `other_than` is gone: the mark says it
 
 // What a later step reads, one arm for each of the card's two phrases.
 // Decision 4 of this stop asks whether `ChosenAs` is renamed `TheChosen`,
@@ -2811,7 +2829,7 @@ with the first card that chooses one (Rejoin the Fight, Hew the Entwood).
 sequence([
     choose_player(you(), Everyone),
     choose_objects(the_chosen_player(), creature().and(they_control()), exactly(1)),
-    Effect::Atom(they_put_two_counters, the_chosen_objects()),
+    Effect::Instruction(they_put_two_counters, the_chosen_objects()),
     choose_player(you(), Everyone).other_than_those_chosen(),   // "a second player"
     draw_cards(the_chosen_player(), 1),
     choose_player(you(), Everyone).other_than_those_chosen(),   // "a third player"
@@ -3274,7 +3292,7 @@ string.
   step the sentence it sits under. Nothing is typed twice, and no test
   has copies to keep equal. A modal card's prompt gets each mode's words
   this way already: a mode is one line of the text, and the engine cuts
-  by line (`ModalNode::take_words_from`, `types/effects.rs:1405`). A
+  by line (`ModeList::take_words_from`, `types/effects.rs:1405`). A
   choose step cannot be cut by line, since Gluntch's four questions share
   one. *Code*: not sized. It is a new way to write an ability, and it
   needs a rule for where a sentence ends and for a sentence that holds
@@ -3330,7 +3348,7 @@ Each name a code block above proposes was read against
 `objects_chosen_this_way`, `KeptChoices`, `KeptChoice`, `last_kept_as`
 and `all_kept_as` occur nowhere, and the type's methods keep the words of
 the functions they replace (`keep_as`, `answers_kept_as`). Three names
-are from the owner's review: `ChooseValue`'s `value` in place of `what`;
+are from the owner's review: `Choose`'s `value` in place of `what`;
 `objects_chosen_this_way()` in place of `chosen_this_way()`, three sites,
 and with it `one_of_the_chosen_objects()` in place of
 `one_of_the_chosen()`, twelve;
@@ -3966,7 +3984,7 @@ their hits at its design (2026-11-02), every family under 40 in full.
 | a basic land type (CR 205.3i) | about 12 / 8 / Vision Charm's read by place (query 4) | Terraformer | nothing: `LandType` exists (`types/card_types.rs:421`), no question asks one |
 | any land type, or a nonbasic one | 4 (Vision Charm, March from Velis Vel, and two granting landwalk, item 402) / 2 (`o:/choose a land type/`, read by hand) | Vision Charm; Illusionary Presence | the same |
 | a planeswalker type (CR 205.3j) | 1 / 1, both found by the residue | Leori, Sparktouched Hunter; Deification | `PlaneswalkerType` exists (`types/card_types.rs:779`), no question asks one |
-| a keyword | 32, every one over a printed list (queries 7, 8, and Walking Sponge) | Butcher of the Horde | `KeywordFlag` exists, no question asks one |
+| a keyword | 32, every one over a printed list (queries 7, 8, and Walking Sponge) | Butcher of the Horde | `FlagKeyword` exists, no question asks one |
 | a card name (CR 201.4) | 46 / 17 / 23 over a hand or library (query 10, corrected above) | Predict; Meddling Mage; Cabal Therapy | nothing |
 | a card name from a printed list | 1 | Garth One-Eye | nothing |
 
@@ -4056,8 +4074,8 @@ mechanisms both write as the thing is made:
 `PatternFill::ChosenDamageSource` (`types/effects.rs:1900`) writes an
 `ObjectRef` into `SourcePattern.object` (`types/replacement.rs:655`), and
 `Effect::Remember` writes `ObjectRef`s into a delayed trigger's `Referred`
-(`types/triggers.rs`), read by the matcher as `TriggerSubject::Referred`
-and by its resolution as `EffectRecipient::Referred`; its `x_value` (CR
+(`types/triggers.rs`), read by the matcher as `TriggerSubject::Referenced`
+and by its resolution as `EffectRecipient::Referenced`; its `x_value` (CR
 107.3n) is a value written the same way. They differ in who asks (CR
 609.7a's effect asks its own question, "the source is chosen when the
 effect is created"; a `Remember` records what an earlier instruction acted
@@ -4137,7 +4155,7 @@ The options:
   pub(crate) trait DefinitionVisitorMut {
       fn visit_filter(&mut self, filter: &mut ObjectFilter);
       fn visit_amount(&mut self, amount: &mut AmountExpr);
-      fn visit_primitive(&mut self, primitive: &mut Primitive);
+      fn visit_primitive(&mut self, primitive: &mut EffectPrimitive);
   }
   // types/replacement.rs, types/triggers.rs, types/restriction.rs, …, one per type
   impl ReplacementDef {
@@ -4218,7 +4236,7 @@ The options:
   The walk reaches every place a resolution makes something lasting:
   `CreateReplacement`'s row, `CreateDelayedTrigger`'s event and
   intervening "if", `Restrict`'s row, `GrantAbility`'s ability,
-  `CreateToken`'s token, `Copy`'s exceptions and `ExileUntil`'s "until".
+  `CreateTokens`'s token, `Copy`'s exceptions and `ExileUntil`'s "until".
   A delayed trigger's or a granted ability's *own effect* resolves later,
   with steps of its own; its reads of a kind one of its own steps keeps
   before them are its own (`Effect::Triggered` starts a fresh kept list
@@ -4312,7 +4330,7 @@ the other three rows don't.
 - **Written in**, for every part only a non-resolution reader reads: A's
   fill, unchanged in what it does. Its walk now stops at every `Effect`:
   it covers the patterns, filters, amounts and conditions of about ten
-  types, and none of `Primitive`'s 58 arms or `EffectRecipient`'s 19.
+  types, and none of `EffectPrimitive`'s 58 arms or `EffectRecipient`'s 19.
 - **Objects and players** as in A: `Referred` for a delayed trigger's
   "that creature", and a written-in `OneOf` or item 106's `ToFixed` for a
   row's.
@@ -4359,12 +4377,12 @@ dependency would buy the most.
 
 **The problem.** A change's parameter is a printed value in every type that
 holds one: `ColorChange` (`types/effects.rs:2429`), `TypeChange`'s subtype
-lists, `GrantKeywordFlag(KeywordFlag, Duration)`. `ColorChange` is read by a
+lists, `GrantFlagKeyword(FlagKeyword, Duration)`. `ColorChange` is read by a
 CDA too (`engine/layers/cda.rs`), where no choice can exist.
 
 - **A. A chosen arm on each change type**: `ColorChange::SetToTheChosen`,
   `TypeChange`'s subtype lists of `PrintedOrChosen<Subtype>`,
-  `GrantKeywordFlag(PrintedOrChosen<KeywordFlag>, …)`, filled at the arm.
+  `GrantFlagKeyword(PrintedOrChosen<FlagKeyword>, …)`, filled at the arm.
   *Upkeep*: every reader of those types, the CDA's included, meets an arm
   it cannot apply ("an arm the pipeline cannot apply is worse than a
   missing one").
@@ -4374,7 +4392,7 @@ CDA too (`engine/layers/cda.rs`), where no choice can exist.
   see a choice. Each arm is one change, with its printed count:
 
   ```rust
-  Primitive::ChosenChange(ChosenChange, Duration)
+  EffectPrimitive::ChosenChange(ChosenChange, Duration)
 
   pub enum ChosenChange {
       /// "becomes the color (or colors) of your choice" (CR 105.3): about 24, Quickchange
@@ -4492,13 +4510,13 @@ Under any option (the options' shape is decision 6's; this is its A):
   "creature", "artifact", "other than a basic land"). It is an
   `ObjectFilter` whose type, subtype, supertype and color leaves, with
   `And`, `Or` and `Not`, are matched against each card's definition as
-  printed by a matcher of its own (`// AS PRINTED:`); nothing matches a
+  printed by a matcher of its own (`// ALLOW(printed, as printed):`); nothing matches a
   filter against a card outside the game today. Any other leaf (a
   controller, counters, "tapped") means nothing on a card name and is an
   error as the question is asked.
 
   ```rust
-  ValueChoice::CardName(CardNameOptions)
+  Choice::CardName(CardNameOptions)
 
   pub enum CardNameOptions {
       /// "a card name", "a nonland card name" (CR 201.4, 201.4a)
@@ -4585,7 +4603,7 @@ walks onto decision 1's visitor comes after this row.
 
 **Retrofit cost: small now, larger with each kind this row adds.** Today
 `Color` and `CreatureType` offer their whole list, and `CardType(Option<Vec<CardType>>)`
-its whole list or a printed few: 18 `ValueChoice::` sites in 5 files, and
+its whole list or a printed few: 18 `Choice::` sites in 5 files, and
 the options builder (`engine/resolve.rs:1033`–`1052`). The authoring words
 keep their signatures under every option, so no card changes, and each
 question offers what it offers today, so no decision-log fixture moves.
@@ -4621,13 +4639,13 @@ Thriving lands and the Gates) are the route's own
   holds:**
 
   ```rust
-  pub enum ValueChoice {
+  pub enum Choice {
       Color(ValueOptions<Color>),
       CreatureType(ValueOptions<CreatureType>),
       LandType(ValueOptions<LandType>),
       PlaneswalkerType(ValueOptions<PlaneswalkerType>),
       CardType(ValueOptions<CardType>),
-      Keyword(ValueOptions<KeywordFlag>),
+      Keyword(ValueOptions<FlagKeyword>),
       CardName(ValueOptions<CardName>),
       // Number, Player, Objects, Word, PileSeparation and Pile as today
   }
@@ -4647,7 +4665,7 @@ Thriving lands and the Gates) are the route's own
       Printed(Vec<T>),
       /// The values the objects a filter matches have as the question is asked:
       /// "a color of a permanent you control".
-      OfObjects(SelectionFilter),
+      OfObjects(ObjectOrPlayerFilter),
       /// The values of the catalog's cards a filter matches as printed (CR 201.4a):
       /// "a nonland card name".
       OfCatalogCards(ObjectFilter),
@@ -4667,7 +4685,7 @@ Thriving lands and the Gates) are the route's own
   narrowing is one `ValuesFrom` arm that every kind has at once, so "a
   creature type among creatures you control" needs no card to print it
   first.
-- **C. One untyped shape**, `ValueChoice::Value { kind: ChoiceKind,
+- **C. One untyped shape**, `Choice::Value { kind: ChoiceKind,
   options: ValueOptions<ChosenValue> }`. *Upkeep*: a color in a creature
   type's printed list is caught by the registry at the earliest, where B's
   types refuse it at compile time.
@@ -4711,10 +4729,10 @@ codebase? Two answers, one for each half:
   objects: `ChosenValue::Color(Color)` becomes `ChosenValue::Colors`
   (in WUBRG order), and a read of "the chosen color" takes a one-color
   answer.
-- **The land type kind** is `ValueChoice::LandType(Option<Vec<LandType>>)`,
+- **The land type kind** is `Choice::LandType(Option<Vec<LandType>>)`,
   `CardType`'s shape: `None` every land type (Vision Charm), and the five
   basic ones for "a basic land type". **The keyword kind** is
-  `ValueChoice::Keyword(Vec<KeywordFlag>)`, always the printed list. The
+  `Choice::Keyword(Vec<FlagKeyword>)`, always the printed list. The
   card name kind is decision 3's. Each answer is a `ChosenValue` arm of
   the same name (`LandType`, `Keyword`, `CardName`), and each reaches
   `Question` (`ChooseLandType`, `ChooseKeyword`, `ChooseCardName`),
@@ -4728,7 +4746,7 @@ codebase? Two answers, one for each half:
   close-out.
 - **"A creature type other than Wall"** (4: Imagecrafter, Mistform Mutant,
   Standardize, Unnatural Selection; `o:/creature type other than/`):
-  `ValueChoice::CreatureType` gains the types it leaves out,
+  `Choice::CreatureType` gains the types it leaves out,
   `CreatureType { except: Vec<CreatureType> }`, empty for every card that
   writes one today. Under decision 6's B this is `ValueOptions`'s shared
   `except`, and the land type and card name kinds hold `ValueOptions` too.
@@ -4774,7 +4792,7 @@ codebase? Two answers, one for each half:
 - **A choose step is the action "when you do" follows** (Strax): CR 603.12
   makes a reflexive trigger of an instruction "to take an action", and
   choosing a player at random is the instruction. A choose step records no
-  event (`ChooseValue`: "Nothing else happens"), so a reflexive trigger
+  event (`Choose`: "Nothing else happens"), so a reflexive trigger
   made right after one reads that step's record in the kept list: it
   triggers once if the step chose, and not if nothing could be chosen.
   One printed card (`o:/choose (a|an|one|two)[^.]*\. when you do/`).
@@ -4788,7 +4806,7 @@ codebase? Two answers, one for each half:
 | a chosen value in a replacement row | as the row is made (CR 608.2h) | the value latched; the sources it watches read live at each event (CR 611.2c) | the row's `def` | the pipeline, at each proposal | the row's `Duration` |
 | a chosen destination of a redirect | as the row is made | latched, one existence; whether it can still be dealt damage read live (CR 614.9) | `RetargetSpec::ToFixed` in the row's `def` | the pipeline, as the rewrite applies | the row's `Duration`; past CR 400.7 the row applies and does nothing |
 | a chosen value in a delayed or reflexive trigger | as it is created | the value latched; the objects matched against it read live at each event (Zombie Boa's blocker's color at the block) | `DelayedTrigger.def` | the matcher; its own resolution | its `DelayedDuration`: once, this turn (Azra Oddsmaker's "whenever … this turn") or reflexive |
-| a chosen object or player a delayed trigger names | as it is created | latched by identity (CR 603.7c) | `DelayedTrigger.referred` | the matcher (`TriggerSubject::Referred`); its resolution | its `DelayedDuration`; an object gone and back is not it (CR 400.7) |
+| a chosen object or player a delayed trigger names | as it is created | latched by identity (CR 603.7c) | `DelayedTrigger.referred` | the matcher (`TriggerSubject::Referenced`); its resolution | its `DelayedDuration`; an object gone and back is not it (CR 400.7) |
 | a chosen value in a restriction | as it is made | the value latched, the set read live | the row's `def` | `is_prohibited` | its `Duration` |
 | a change made with a chosen value | as the effect begins | the value and the set latched (CR 611.2c) | the layer row's `EffectModification` | the layer walk | its `Duration` |
 | a chosen value in a granted ability, a token's definition, a copy's exceptions | as each is made | latched | the grant's ability; the token's and the copy's values | the ability's own resolution; the layer walk (copiable values, CR 707.2) | the grant's `Duration`; the object's existence |
@@ -4800,7 +4818,7 @@ codebase? Two answers, one for each half:
 
 Audited against `engineering-practices.md#names` and grepped in
 `mtgsim/src` for the bare word and for near names (none taken):
-`Primitive::ChosenChange` and `ChosenChange`'s seven arms, its seven
+`EffectPrimitive::ChosenChange` and `ChosenChange`'s seven arms, its seven
 authoring words (decision 2), `object_filters_mut` (round 2: `walk_mut`),
 `definition_as_read_now`, `CardNameCatalog`, `CardNameOptions::{Catalog,
 Printed}`, `CardName`, `ObjectFilter::WithName`, `ChoiceKind`'s and
@@ -4808,7 +4826,7 @@ Printed}`, `CardName`, `ObjectFilter::WithName`, `ChoiceKind`'s and
 `ChooseLandType`, `ChooseKeyword`, `ChooseCardName`, `CreatureType {
 except }`, and `PreviousChoices` with its three arms. Added at round 1:
 `ValueOptions { from, except }`, `ValuesFrom::{All, Printed, OfObjects,
-OfCatalogCards}`, `ValueChoice::PlaneswalkerType` (decision 6), and
+OfCatalogCards}`, `Choice::PlaneswalkerType` (decision 6), and
 `ChosenChange`'s `RemoveKeyword`, `RemoveCreatureType` and
 `RemoveLandType` with their words `loses_the_chosen_keyword`,
 `loses_the_chosen_creature_type` and `loses_the_chosen_land_type`
@@ -4934,7 +4952,7 @@ committed before any arm runs:
   chosen value on each "can't" row; "left or right" on
   `multiplayer-rules`.
 - New items: a cost change made by a resolution
-  (`cost-architecture.md`'s shape, `Primitive::ModifyCost(def, Duration)`),
+  (`cost-architecture.md`'s shape, `EffectPrimitive::ModifyCost(def, Duration)`),
   with Cheering Fanatic and a census of the clause, proposed for
   `remaining-costs`; and The Toymaker's Trap's registration beside item
   444's read by place.

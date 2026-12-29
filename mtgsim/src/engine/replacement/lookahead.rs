@@ -2,7 +2,7 @@
 //!
 //! Computed at most once per pipeline iteration, and only when something asks
 //! — a filter-scoped `ObjectSet`, or `gather`'s source 1a reading the
-//! entering permanent's own abilities. `SourceOnly` and `Fixed` match by id
+//! entering permanent's own abilities. `ThisObjectOnly` and `Fixed` match by id
 //! and never need it. CR 616.1(1)'s "replacement effects that have already
 //! modified how it enters" is why the frame is per *iteration*: the loop
 //! rewrites the proposal between iterations, and the next gather reads the

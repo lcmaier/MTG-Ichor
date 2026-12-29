@@ -23,7 +23,7 @@ use mtgsim::test_support::{
     put_in_graveyard, put_in_hand, put_in_library, put_on_battlefield, put_spell_on_stack,
     setup_two_player_game, test_ctx, test_dp, vanilla_creature, zone,
 };
-use mtgsim::types::effects::{AmountExpr, Effect, EffectRecipient, Primitive};
+use mtgsim::types::effects::{AmountExpr, Effect, EffectRecipient, EffectPrimitive};
 use mtgsim::types::ids::{ObjectId, PlayerId};
 use mtgsim::types::zones::Zone;
 use mtgsim::decision::question::{Question, DecisionOption};
@@ -102,7 +102,7 @@ fn test_a_colossus_milled_from_a_library_stays_in_it_and_the_library_is_shuffled
     );
 }
 
-/// One mill is one event: `Primitive::Mill` proposes its N zone changes as
+/// One mill is one event: `EffectPrimitive::Mill` proposes its N zone changes as
 /// one batch (CR 701.17a's "put the top N cards"), and CR 616.1 decides each
 /// member against the same board. So a Colossus second from the top does not
 /// stop the mill — the card above it and the card below it reach the
@@ -121,7 +121,7 @@ fn test_a_mill_is_one_event_and_the_colossus_replaces_only_its_own_member() {
 
     let ctx = ResolutionContext::untargeted(source, 0, mtgsim::events::cause::GeneratedBy::Spell);
     game.resolve_effect(
-        &Effect::Atom(Primitive::Mill(AmountExpr::Fixed(3)), EffectRecipient::Controller),
+        &Effect::Instruction(EffectPrimitive::Mill(AmountExpr::Fixed(3)), EffectRecipient::Controller),
         &ctx,
         &test_dp(),
     )
@@ -179,7 +179,7 @@ fn test_a_nexus_of_fate_that_resolves_takes_an_extra_turn_and_returns_to_the_lib
     let nexus = put_spell_on_stack(&mut game, nexus_of_fate(), 0);
     // `put_spell_on_stack` stages an entry with no effect; give it the card's.
     let mut entry = game.stack_entries[&nexus].clone();
-    entry.effect = std::sync::Arc::new(Effect::Atom(Primitive::ExtraTurn, EffectRecipient::Controller));
+    entry.effect = std::sync::Arc::new(Effect::Instruction(EffectPrimitive::TakeExtraTurn, EffectRecipient::Controller));
     game.set_stack_entry(entry);
 
     game.resolve_top_of_stack(&test_dp()).unwrap();
@@ -308,7 +308,7 @@ fn test_the_candidate_set_follows_the_card_from_zone_to_zone() {
     // Into exile, where the clause functions too (`ZoneSet::ALL`) and the map
     // follows it. The move *out* of exile into a graveyard is the one board
     // this file does not have: no registered card makes it, and no
-    // `Primitive` puts an object into its owner's graveyard — Pull from
+    // `EffectPrimitive` puts an object into its owner's graveyard — Pull from
     // Eternity brings both (`codebase-state.md` main item 148).
     game.change_zone(colossus, Zone::Exile, ZoneChangeAct::Put, &test_ctx()).unwrap();
     assert_eq!(zone(&game, colossus), Zone::Exile);

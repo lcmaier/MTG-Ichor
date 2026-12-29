@@ -17,13 +17,13 @@ use crate::types::costs::Cost;
 use crate::types::effects::ObjectFilter;
 use crate::types::ids::{AbilityId, ObjectId, ObjectRef, PlayerId};
 use crate::types::triggers::Lki;
-use crate::types::keywords::KeywordFlag;
+use crate::types::keywords::FlagKeyword;
 
 /// Check if a permanent has an effective keyword ability.
 /// Routes through the layer system — accounts for granted/removed keywords.
-pub fn has_keyword(game: &GameState, id: ObjectId, keyword: KeywordFlag) -> bool {
+pub fn has_keyword(game: &GameState, id: ObjectId, keyword: FlagKeyword) -> bool {
     compute_characteristics(game, id)
-        .map(|chars| chars.keyword_flags.contains(&keyword))
+        .map(|chars| chars.flag_keywords.contains(&keyword))
         .unwrap_or(false)
 }
 
@@ -172,11 +172,11 @@ impl<'a> ObjectInformation<'a> {
 pub fn is_instant_or_has_flash(game: &GameState, card: ObjectId) -> bool {
     if no_row_reaches(game, card) {
         return game.objects.get(&card).is_some_and(|obj| {
-            obj.card_data.types.contains(&CardType::Instant) || obj.card_data.keyword_flags.contains(&KeywordFlag::Flash)
+            obj.card_data.types.contains(&CardType::Instant) || obj.card_data.flag_keywords.contains(&FlagKeyword::Flash)
         });
     }
     compute_characteristics(game, card).is_some_and(|chars| {
-        chars.types.contains(&CardType::Instant) || chars.keyword_flags.contains(&KeywordFlag::Flash)
+        chars.types.contains(&CardType::Instant) || chars.flag_keywords.contains(&FlagKeyword::Flash)
     })
 }
 
@@ -292,7 +292,7 @@ pub fn controller_or_owner(game: &GameState, id: ObjectId) -> Option<PlayerId> {
 /// point — so an opening-hand Leyline is not sick, while anything that arrived
 /// after the game began is, until its controller's first turn.
 pub fn has_summoning_sickness(game: &GameState, id: ObjectId) -> bool {
-    under_the_summoning_sickness_rule(game, id).is_some_and(|chars| !chars.keyword_flags.contains(&KeywordFlag::Haste))
+    under_the_summoning_sickness_rule(game, id).is_some_and(|chars| !chars.flag_keywords.contains(&FlagKeyword::Haste))
 }
 
 /// Whether the summoning sickness rule forbids beginning to activate an
@@ -492,14 +492,14 @@ mod tests {
             .color(Color::White)
             .mana_cost(ManaCost::build(&[ManaType::White, ManaType::White], 3))
             .power_toughness(4, 4)
-            .keyword_flag(KeywordFlag::Flying)
-            .keyword_flag(KeywordFlag::Vigilance)
+            .flag_keyword(FlagKeyword::Flying)
+            .flag_keyword(FlagKeyword::Vigilance)
             .build();
         let obj = GameObject::new(data, 0, Zone::Battlefield);
         let id = game.add_object(obj);
 
-        assert!(has_keyword(&game, id, KeywordFlag::Flying));
-        assert!(has_keyword(&game, id, KeywordFlag::Vigilance));
+        assert!(has_keyword(&game, id, FlagKeyword::Flying));
+        assert!(has_keyword(&game, id, FlagKeyword::Vigilance));
     }
 
     #[test]
@@ -514,16 +514,16 @@ mod tests {
         let obj = GameObject::new(data, 0, Zone::Battlefield);
         let id = game.add_object(obj);
 
-        assert!(!has_keyword(&game, id, KeywordFlag::Flying));
-        assert!(!has_keyword(&game, id, KeywordFlag::Haste));
-        assert!(!has_keyword(&game, id, KeywordFlag::Trample));
+        assert!(!has_keyword(&game, id, FlagKeyword::Flying));
+        assert!(!has_keyword(&game, id, FlagKeyword::Haste));
+        assert!(!has_keyword(&game, id, FlagKeyword::Trample));
     }
 
     #[test]
     fn test_has_keyword_nonexistent_object() {
         let game = GameState::new(2, 20);
         let fake_id = crate::types::ids::new_object_id();
-        assert!(!has_keyword(&game, fake_id, KeywordFlag::Flying));
+        assert!(!has_keyword(&game, fake_id, FlagKeyword::Flying));
     }
 
     #[test]

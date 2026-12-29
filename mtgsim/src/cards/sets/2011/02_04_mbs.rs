@@ -10,7 +10,7 @@ use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::state::game_state::StepType;
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
-use crate::types::effects::{AmountExpr, CharacteristicEdit, CopyException, CopyRoles, Effect, ObjectSet, PlayerRef};
+use crate::types::effects::{AmountExpr, CharacteristicChange, CopyException, CopyRoles, Effect, ObjectSet, PlayerRef};
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::triggers::{TriggerCondition, TriggerDef};
 
@@ -32,8 +32,8 @@ use crate::types::triggers::{TriggerCondition, TriggerDef};
 ///
 /// Three facilities, each first needed here: `CopyRoles::ThisObjectCopiesRecipient`
 /// for "this creature becomes a copy of [target]", "another target"
-/// (`ObjectFilter::NotSource` in a targeting filter), and
-/// `CharacteristicEdit::GainsThisAbility`.
+/// (`ObjectFilter::NotThisObject` in a targeting filter), and
+/// `CharacteristicChange::GainsThisAbility`.
 ///
 /// # In `PERFORMANCE_POOL`
 ///
@@ -52,7 +52,7 @@ pub fn cryptoplasm() -> Arc<CardData> {
     let becomes_a_copy = copy(
         target_permanent(another(creature())),
         CopyRoles::ThisObjectCopiesRecipient,
-        vec![CopyException::Modifies(CharacteristicEdit::GainsThisAbility)],
+        vec![CopyException::Modifies(CharacteristicChange::GainsThisAbility)],
     )
     // No duration printed: CR 611.2a's "until the end of the game".
     .until_end_of_game();

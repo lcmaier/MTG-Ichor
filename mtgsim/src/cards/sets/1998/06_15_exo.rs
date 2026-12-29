@@ -13,7 +13,7 @@ use crate::types::mana::{ManaCost, ManaType};
 ///
 /// > Whenever another creature enters, you gain 1 life.
 ///
-/// The matcher's card: CR 603.6a's "another" is the `NotSource` leaf, and
+/// The matcher's card: CR 603.6a's "another" is the `NotThisObject` leaf, and
 /// the batch close is what makes two creatures entering together two
 /// triggers rather than one and none.
 ///

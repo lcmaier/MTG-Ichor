@@ -7,7 +7,7 @@
 use mtgsim::cards::printings;
 use mtgsim::cards::registry::CardRegistry;
 use mtgsim::engine::priority::PriorityResult;
-use mtgsim::types::effects::{EffectRecipient, ObjectFilter, SelectionFilter, TargetCount};
+use mtgsim::types::effects::{EffectRecipient, ObjectFilter, ObjectOrPlayerFilter, TargetCount};
 use mtgsim::types::mana::ManaType;
 use mtgsim::types::zones::Zone;
 use mtgsim::decision::question::{Question, DecisionOption, PriorityAction};
@@ -196,7 +196,7 @@ fn test_volcanic_upheaval_fizzles_when_target_destroyed() {
     let dp = ScriptedDecisionProvider::new();
 
     let _upheaval_recipient = EffectRecipient::Target(
-        SelectionFilter::Permanent(ObjectFilter::ByType(mtgsim::types::card_types::CardType::Land)),
+        ObjectOrPlayerFilter::Permanent(ObjectFilter::ByType(mtgsim::types::card_types::CardType::Land)),
         TargetCount::Exactly(1),
     );
 

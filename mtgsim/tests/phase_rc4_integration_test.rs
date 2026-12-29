@@ -34,7 +34,7 @@ use mtgsim::test_support::{RecordingDecisionProvider, put_in_graveyard, put_in_h
 use mtgsim::types::card_types::{CardType, CreatureType, LandType, Subtype};
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{
-    AffectedSet, CounterType, Duration, Effect, EffectRecipient, ObjectFilter, ObjectSet, PlayerRef, Primitive, TokenDef, TypeChange,
+    AffectedSet, CounterKind, Duration, Effect, EffectRecipient, ObjectFilter, ObjectSet, PlayerRef, EffectPrimitive, TokenDefinition, TypeChange,
 };
 use mtgsim::types::ids::ObjectId;
 use mtgsim::types::mana::{ManaCost, ManaType};
@@ -106,7 +106,7 @@ fn defector() -> Arc<CardData> {
     castable_bear("Defector", ManaType::Black)
         .ability(textless_static(Effect::Replacement(Box::new(ReplacementDef::new(
             EventPattern::EnterBattlefield { cast: None },
-            ObjectSet::SourceOnly,
+            ObjectSet::ThisObjectOnly,
             Rewrite::EnterUnderControlOf(PlayerRef::Opponent),
         )))))
         .build()
@@ -118,13 +118,13 @@ fn defector_with_counters() -> Arc<CardData> {
     castable_bear("Defector with counters", ManaType::Black)
         .ability(textless_static(Effect::Replacement(Box::new(ReplacementDef::new(
             EventPattern::EnterBattlefield { cast: None },
-            ObjectSet::SourceOnly,
+            ObjectSet::ThisObjectOnly,
             Rewrite::EnterUnderControlOf(PlayerRef::Opponent),
         )))))
         .ability(textless_static(Effect::Replacement(Box::new(ReplacementDef::new(
             EventPattern::EnterBattlefield { cast: None },
-            ObjectSet::SourceOnly,
-            Rewrite::EnterWith(EnterModsTemplate::with_counters(CounterType::PlusOnePlusOne, 2)),
+            ObjectSet::ThisObjectOnly,
+            Rewrite::EnterWith(EnterModsTemplate::with_counters(CounterKind::PlusOnePlusOne, 2)),
         )))))
         .build()
 }
@@ -133,7 +133,7 @@ fn defector_with_counters() -> Arc<CardData> {
 /// Sylvok Outcast's second sentence and Darksteel Angel's third, alone.
 fn no_minus_counters_on_your_creatures() -> Restriction {
     Restriction::Event {
-        pattern: EventPattern::AddCounters { counter: Some(CounterType::MinusOneMinusOne), by: None },
+        pattern: EventPattern::AddCounters { counter: Some(CounterKind::MinusOneMinusOne), by: None },
         affected: AffectedSet::objects(ObjectSet::battlefield_filter(ObjectFilter::And(
                 Box::new(ObjectFilter::ByType(CardType::Creature)),
                 Box::new(ObjectFilter::ByController(PlayerRef::You)),
@@ -148,8 +148,8 @@ fn every_permanent(name: &str, change: TypeChange) -> Arc<CardData> {
         .mana_cost(ManaCost::build(&[ManaType::White], 0))
         .color(Color::White)
         .card_type(CardType::Enchantment)
-        .ability(textless_static(Effect::Atom(
-            Primitive::ChangeType(change, Duration::WhileSourceOnBattlefield),
+        .ability(textless_static(Effect::Instruction(
+            EffectPrimitive::ChangeType(change, Duration::WhileThisObjectOnBattlefield),
             EffectRecipient::FilteredPermanents(ObjectFilter::All),
         )))
         .build()
@@ -210,7 +210,7 @@ fn test_a_planeswalker_whose_type_a_filter_effect_removes_enters_with_no_loyalty
     let walker = cast(vanilla_planeswalker(4)).and_resolve().on(&mut game);
 
     assert_eq!(
-        game.battlefield.get(&walker).unwrap().counter_count(CounterType::Loyalty),
+        game.battlefield.get(&walker).unwrap().counter_count(CounterKind::Loyalty),
         0,
         "CR 306.5b gives the ability to a planeswalker, and on this battlefield it is not one"
     );
@@ -234,7 +234,7 @@ fn test_a_replacement_already_applied_is_read_by_the_next_ones_filter() {
     let scarecrow = reanimate(&mut game, chainbreaker(), 0);
 
     let entry = game.battlefield.get(&scarecrow).unwrap();
-    assert_eq!(entry.counter_count(CounterType::MinusOneMinusOne), 2);
+    assert_eq!(entry.counter_count(CounterKind::MinusOneMinusOne), 2);
     assert!(entry.tapped, "1/1 in the frame once its own counters are on the proposal");
 
     // A 3/3 that enters with nothing is 3/3 in the frame and enters untapped.
@@ -404,7 +404,7 @@ fn test_containment_priest_ignores_tokens() {
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, containment_priest(), 1);
 
-    let create = GameAction::CreateTokens { defs: vec![TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Goblin])], controller: 0, attacking: None };
+    let create = GameAction::CreateTokens { defs: vec![TokenDefinition::creature(1, 1, &[Color::Red], &[CreatureType::Goblin])], controller: 0, attacking: None };
     game.execute_action(create, &ActionContext::new(&test_dp())).unwrap();
 
     let tokens = game.battlefield_ids().into_iter().filter(|id| game.objects[id].is_token).count();
@@ -495,7 +495,7 @@ fn test_a_power_filter_beside_counters_is_a_real_choice() {
         .unwrap();
     assert!(dp.answer_queue_is_empty());
     let entry = game.battlefield.get(&shimmerer).unwrap();
-    assert_eq!(entry.counter_count(CounterType::PlusOnePlusOne), 3);
+    assert_eq!(entry.counter_count(CounterKind::PlusOnePlusOne), 3);
     assert!(!entry.tapped, "counters first: it was 3/3 when the tapped half looked");
 
     // Tapped first: it applies to the 0/0, then the counters.
@@ -509,7 +509,7 @@ fn test_a_power_filter_beside_counters_is_a_real_choice() {
         .unwrap();
     assert!(dp.answer_queue_is_empty());
     let entry = game.battlefield.get(&shimmerer).unwrap();
-    assert_eq!(entry.counter_count(CounterType::PlusOnePlusOne), 3);
+    assert_eq!(entry.counter_count(CounterKind::PlusOnePlusOne), 3);
     assert!(entry.tapped, "tapped first: it was 0/0 when the tapped half looked");
 }
 
@@ -530,7 +530,7 @@ fn test_a_control_changing_entry_replacement_applies_first_and_asks_nothing() {
 
     let entry = game.battlefield.get(&id).unwrap();
     assert_eq!(entry.controller, 1, "CR 616.1b: under an opponent's control");
-    assert_eq!(entry.counter_count(CounterType::PlusOnePlusOne), 2, "and the counters still came");
+    assert_eq!(entry.counter_count(CounterKind::PlusOnePlusOne), 2, "and the counters still came");
     assert_eq!(entered_this_game(&game), vec![id]);
     assert_eq!(controllers_at_entry(&game, id), vec![1]);
     // "An opponent" with one opponent: answered unasked, and recorded.
@@ -646,7 +646,7 @@ fn test_a_cant_have_counters_put_on_refuses_them_at_the_entry() {
     let scarecrow = reanimate(&mut game, chainbreaker(), 0);
 
     let entry = game.battlefield.get(&scarecrow).unwrap();
-    assert_eq!(entry.counter_count(CounterType::MinusOneMinusOne), 0, "refused, not applied and undone");
+    assert_eq!(entry.counter_count(CounterKind::MinusOneMinusOne), 0, "refused, not applied and undone");
     assert_eq!(get_effective_power(&game, scarecrow), Some(3));
     assert_eq!(controllers_at_entry(&game, scarecrow), vec![0], "the entry itself happened");
 }
@@ -663,7 +663,7 @@ fn test_an_opponents_cant_does_not_reach_your_entering_creature() {
     );
 
     let scarecrow = reanimate(&mut game, chainbreaker(), 0);
-    assert_eq!(game.battlefield.get(&scarecrow).unwrap().counter_count(CounterType::MinusOneMinusOne), 2);
+    assert_eq!(game.battlefield.get(&scarecrow).unwrap().counter_count(CounterKind::MinusOneMinusOne), 2);
 }
 
 /// CR 306.5b's loyalty is a rule's counters, and it goes through the same
@@ -678,7 +678,7 @@ fn test_the_rules_own_entry_counters_go_through_the_same_door() {
         restriction_enchantment(
             "No loyalty counters",
             Restriction::Event {
-                pattern: EventPattern::AddCounters { counter: Some(CounterType::Loyalty), by: None },
+                pattern: EventPattern::AddCounters { counter: Some(CounterKind::Loyalty), by: None },
                 affected: AffectedSet::objects(ObjectSet::battlefield_filter(ObjectFilter::All)),
                 by: None,
             },
@@ -687,7 +687,7 @@ fn test_the_rules_own_entry_counters_go_through_the_same_door() {
     );
 
     let walker = cast(vanilla_planeswalker(4)).and_resolve().on(&mut game);
-    assert_eq!(game.battlefield.get(&walker).unwrap().counter_count(CounterType::Loyalty), 0);
+    assert_eq!(game.battlefield.get(&walker).unwrap().counter_count(CounterKind::Loyalty), 0);
 }
 
 // ---------------------------------------------------------------------------

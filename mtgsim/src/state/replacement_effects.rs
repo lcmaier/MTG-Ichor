@@ -466,11 +466,11 @@ mod tests {
         let mut reg = ReplacementEffectRegistry::new();
         let src = new_object_id();
         reg.add(row(src, Duration::UntilEndOfTurn));
-        reg.add(row(src, Duration::WhileSourceOnBattlefield));
+        reg.add(row(src, Duration::WhileThisObjectOnBattlefield));
 
         assert_eq!(reg.remove_expired_at_cleanup(0, 1).len(), 1);
         assert_eq!(reg.len(), 1);
-        assert_eq!(reg.iter().next().unwrap().duration, Duration::WhileSourceOnBattlefield);
+        assert_eq!(reg.iter().next().unwrap().duration, Duration::WhileThisObjectOnBattlefield);
     }
 
     #[test]

@@ -11,7 +11,7 @@ use crate::state::game_state::StepType;
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
 use crate::types::effects::{
-    AmountExpr, Effect, ObjectSet, PlayerSet, SelectionFilter, TargetCount, TokenDef,
+    AmountExpr, Effect, ObjectSet, PlayerSet, ObjectOrPlayerFilter, TargetCount, TokenDefinition,
 };
 use crate::types::mana::{ManaCost, ManaSymbol, ManaType};
 use crate::types::replacement::{AmountRewrite, EnterModsTemplate, EventPattern, ReplacementDef, Rewrite};
@@ -224,7 +224,7 @@ pub fn meditate() -> Arc<CardData> {
 /// **Two applicable effects on one entry, from a registered pool, is what this
 /// card buys.** Root Maze plus [`idyllic_beachfront`] is exactly that: two
 /// `EnterWith(tapped)` rewrites on one land, one from a filter on another
-/// permanent and one `SourceOnly` from the land itself, so the pipeline asks
+/// permanent and one `ThisObjectOnly` from the land itself, so the pipeline asks
 /// CR 616.1's question of a real player in a real game.
 ///
 /// # Why this card out of the four
@@ -306,7 +306,7 @@ pub fn rolling_thunder() -> Arc<CardData> {
         .color(Color::Red)
         .card_type(CardType::Sorcery)
         .rules_text(text)
-        .ability(spell_ability(text, deal_damage_divided(divided_among_targeted(SelectionFilter::Any, TargetCount::AnyNumber, AmountExpr::X))))
+        .ability(spell_ability(text, deal_damage_divided(divided_among_targeted(ObjectOrPlayerFilter::Any, TargetCount::AnyNumber, AmountExpr::X))))
         .build()
 }
 
@@ -337,7 +337,7 @@ pub fn verdant_force() -> Arc<CardData> {
         .rules_text("At the beginning of each upkeep, create a 1/1 green Saproling creature token.")
         .ability(triggered_ability("At the beginning of each upkeep, create a 1/1 green Saproling creature token.", whenever(
             at_beginning_of(StepType::Upkeep, Whose::Each),
-            you().create_tokens(1, TokenDef::creature(1, 1, &[Color::Green], &[CreatureType::Saproling])),
+            you().create_tokens(1, TokenDefinition::creature(1, 1, &[Color::Green], &[CreatureType::Saproling])),
         )))
         .build()
 }

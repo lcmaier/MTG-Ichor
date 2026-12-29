@@ -101,7 +101,7 @@ writers in `src` are the engine's 28 outside `test_support/` and the unit
 tests' 38; `stack_entries`' 11 are 6 and 5; `objects`' 8 are 4 and 4, with
 `get_object_mut`'s caller beside them.
 
-Every engine walk of the three maps is already tagged `ORDER-FREE:`
+Every engine walk of the three maps is already tagged `ALLOW(unordered, order-free):`
 (`engineering-practices.md#invariant-gates`): each sorts by timestamp or epoch next, or
 reads a set, a count or an `any`, so none observes the map's order.
 
@@ -110,7 +110,7 @@ reads a set, a count or an `any`, so none observes the map's order.
 1. **Membership, 2**: `insert_battlefield_entity`, `remove_from_zone_collection`.
 2. **One permanent, one fact, by its performer, 15**: tap, untap and damage
    marked (`perform_action`); the deathtouch flag (`apply_deathtouch_flag`);
-   `Primitive::RemoveAllDamage`; counters added and removed; `attach` (2) and
+   `EffectPrimitive::RemoveAllDamage`; counters added and removed; `attach` (2) and
    `detach` (2); CR 613.7e's timestamp (`set_object_timestamp`); the entry's
    state (`perform_entry`, 3).
 3. **Combat, 6**: attackers declared (1), blockers declared (2), removal from
@@ -528,7 +528,7 @@ decision. On a deep stack it is most of the check.
 |---|---|---|---|
 | **(a) Every arrival** | `arrive_in_zone` pushes `ObjectRef`; the check takes the list at its top; each reader keeps an entry whose object is still that existence (its latest arrival) | empty at every grant of priority; one allocation at a decision during a cast, for the card's own move to the stack | `last_sba_check_epoch` and `moved_since` go; the scenario writer names the new field |
 | **(b) The arrivals either reader can match** | as (a), pushing only a token arriving off the battlefield and a commander arriving in a graveyard or exile | as (a), and empty during a cast: a nontoken card's move pushes nothing | as (a); a new reader adds its filter |
-| **(c) Read the history log since the last check** | the rows of moves newer than the check's last record | nothing new to clone | a silent move (`CAST-ROLLBACK:`) writes no row, and CR 704.5d must see a token outside the battlefield however it got there |
+| **(c) Read the history log since the last check** | the rows of moves newer than the check's last record | nothing new to clone | a silent move (`ALLOW(write, cast-rollback):`) writes no row, and CR 704.5d must see a token outside the battlefield however it got there |
 
 **Why "taken at the top" is exact.** Each check removes every token it finds
 off the battlefield: no replacement pattern and no "can't" watches
@@ -538,7 +538,7 @@ CR 704.6d's window as the code reads it today: since the start of the previous
 check, so a commander CR 704.5g moves during a check is offered at the next.
 
 **Taken: (b)** (the owner, 2026-10-21, at #266's second review). Both readers then walk only their candidates, in epoch
-order by construction, so their two `ORDER-FREE:` walks and sorts go. A debug
+order by construction, so their two `ALLOW(unordered, order-free):` walks and sorts go. A debug
 build keeps the old walk and asserts the list missed nothing. On the wipe the
 check's 7.6 µs goes. Under C the list costs one allocation and 16 bytes per
 entry, and only at a decision inside a check or a resolution that moved a token

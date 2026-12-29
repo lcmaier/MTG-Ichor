@@ -254,7 +254,7 @@ impl<'s> Loader<'s> {
             }
             return Ok(id);
         }
-        // PRE-LAYER ZONE: CR 304.4 and 307.4 are asked of a card before it is
+        // ALLOW(printed, pre-layer zone): CR 304.4 and 307.4 are asked of a card before it is
         // a permanent, and no effect can make a permanent one (CR 205.1b).
         if card.types.contains(&CardType::Instant) || card.types.contains(&CardType::Sorcery) {
             return Err(unreachable(format!("{} can't be on the battlefield: instants and sorceries can't enter it (CR 304.4, 307.4)", card.name)));
@@ -309,7 +309,7 @@ impl<'s> Loader<'s> {
     /// A stated kind replaces the count the permanent has, stamped at this
     /// line (CR 613.7c); 0 leaves none, which is how a stated kind replaces
     /// CR 306.5b's intrinsic loyalty.
-    fn set_counters(&mut self, id: ObjectId, kind: crate::types::effects::CounterType, count: u32) {
+    fn set_counters(&mut self, id: ObjectId, kind: crate::types::effects::CounterKind, count: u32) {
         let held = self.state.battlefield[&id].counter_count(kind);
         self.state.remove_counters(id, kind, held);
         if count > 0 {
@@ -604,7 +604,7 @@ impl<'s> Loader<'s> {
                 continue;
             }
             let source = self.permanent_named(&card_line.card, line)?;
-            // AS PRINTED: a count names its ability by its place on the
+            // ALLOW(printed, as printed): a count names its ability by its place on the
             // printed card, as the writer numbered it.
             let card = Arc::clone(&self.state.objects[&source].card_data);
             let reference = ObjectRef { id: source, zone_change_epoch: self.state.objects[&source].zone_change_epoch };
@@ -674,7 +674,7 @@ impl<'s> Loader<'s> {
                     if let Some((_, earlier)) = cast.iter().find(|(id, _)| *id == card) {
                         return refused(ScenarioErrorKind::Reference, format!("{} is cast by line {earlier} already", written.card));
                     }
-                    // PRE-LAYER ZONE: a card in a hand, before it is cast.
+                    // ALLOW(printed, pre-layer zone): a card in a hand, before it is cast.
                     let printed = &self.state.objects[&card].card_data;
                     if printed.types.contains(&CardType::Land) {
                         return refused(ScenarioErrorKind::Unreachable, format!("{} is a land, which is played, not cast (CR 305.1)", printed.name));

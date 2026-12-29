@@ -24,8 +24,8 @@ use mtgsim::test_support::{
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{
-    Condition, CounterType, Duration, Effect, EffectRecipient, ObjectFilter, ObjectSet, PlayerFact,
-    PlayerRef, PlayerSet, Primitive,
+    Condition, CounterKind, Duration, Effect, EffectRecipient, ObjectFilter, ObjectSet, PlayerFact,
+    PlayerRef, PlayerSet, EffectPrimitive,
 };
 use mtgsim::types::ids::{new_ability_id, ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::replacement::{EventPattern, GameActionTemplate, ReplacementDef, Rewrite};
@@ -56,8 +56,8 @@ fn granter_while_you_control_a_creature() -> Arc<CardData> {
         .power_toughness(1, 1)
         .ability(textless_static(Effect::Conditional(
             Condition::Player { players: PlayerSet::You, fact: PlayerFact::ControlsPermanent(creature()) },
-            Box::new(Effect::Atom(
-                Primitive::GrantAbility(Arc::new(granted), Duration::WhileSourceOnBattlefield),
+            Box::new(Effect::Instruction(
+                EffectPrimitive::GrantAbility(Arc::new(granted), Duration::WhileThisObjectOnBattlefield),
                 EffectRecipient::FilteredPermanents(ObjectFilter::And(
                     Box::new(creature()),
                     Box::new(ObjectFilter::ByController(PlayerRef::Opponent)),
@@ -218,7 +218,7 @@ fn a_destruction_a_shield_counter_replaced_proposes_no_move() {
     let bear = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 1);
     let source = put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 0);
     game.execute_action(
-        GameAction::AddCounters { subject: ObjectOrPlayerId::Object(bear), counter: CounterType::Shield, n: 1, by: 1 },
+        GameAction::AddCounters { subject: ObjectOrPlayerId::Object(bear), counter: CounterKind::Shield, n: 1, by: 1 },
         &test_ctx(),
     )
     .unwrap();
@@ -226,7 +226,7 @@ fn a_destruction_a_shield_counter_replaced_proposes_no_move() {
     game.execute_action(GameAction::Destroy { object: bear, cant_be_regenerated: false }, &effect_ctx(&game, source)).unwrap();
 
     assert!(game.battlefield.contains_key(&bear));
-    assert_eq!(game.battlefield[&bear].counter_count(CounterType::Shield), 0);
+    assert_eq!(game.battlefield[&bear].counter_count(CounterKind::Shield), 0);
     assert_eq!(tokens_of(&game, 0), 0);
     assert!(!game.recorded_events().events().any(|e| matches!(e, GameEvent::ZoneChange { .. })));
 }

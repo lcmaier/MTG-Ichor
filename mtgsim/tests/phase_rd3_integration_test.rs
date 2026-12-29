@@ -30,7 +30,7 @@ use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{ObjectFilter, PlayerSet};
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId};
-use mtgsim::types::keywords::KeywordFlag;
+use mtgsim::types::keywords::FlagKeyword;
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::replacement::{
     AmountRewrite, EventPattern, ReplacementDef, Rewrite, SourcePattern,
@@ -44,14 +44,14 @@ use mtgsim::decision::provider::ScriptedDecisionProvider;
 // ---------------------------------------------------------------------------
 
 /// A red creature — the color half of a `SourcePattern` needs a board.
-fn red_creature(power: i32, keywords: &[KeywordFlag]) -> Arc<CardData> {
+fn red_creature(power: i32, keywords: &[FlagKeyword]) -> Arc<CardData> {
     let mut builder = CardDataBuilder::new("Red Probe")
         .mana_cost(ManaCost::build(&[ManaType::Red], 0))
         .color(Color::Red)
         .card_type(CardType::Creature)
         .power_toughness(power, power);
     for k in keywords {
-        builder = builder.keyword_flag(*k);
+        builder = builder.flag_keyword(*k);
     }
     builder.build()
 }
@@ -346,7 +346,7 @@ fn torbran_divides_before_adding_two() {
     let mut game = setup_two_player_game();
     game.active_player = 0;
     put_on_battlefield(&mut game, torbran_thane_of_red_fell(), 0);
-    let trampler = put_on_battlefield(&mut game, red_creature(5, &[KeywordFlag::Trample]), 0);
+    let trampler = put_on_battlefield(&mut game, red_creature(5, &[FlagKeyword::Trample]), 0);
     let blocker = place_vanilla_creature(&mut game, 1, 2, 2, &[]);
     set_attacking(&mut game, trampler, 1);
     set_blocked_by(&mut game, trampler, vec![blocker]);

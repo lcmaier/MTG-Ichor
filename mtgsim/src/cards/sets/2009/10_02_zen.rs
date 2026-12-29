@@ -10,8 +10,8 @@ use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::state::game_state::StepType;
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
-use crate::types::effects::{AmountExpr, CounterType, Effect, PlayerFact, PlayerRef};
-use crate::types::keywords::KeywordFlag;
+use crate::types::effects::{AmountExpr, CounterKind, Effect, PlayerFact, PlayerRef};
+use crate::types::keywords::FlagKeyword;
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::triggers::{TriggerCondition, TriggerDef};
 
@@ -49,7 +49,7 @@ pub fn cosis_trickster() -> Arc<CardData> {
             shuffles_their_library(Whose::AnOpponents),
             Effect::Optional {
                 chooser: PlayerRef::You,
-                effect: Box::new(put_counters(this_object(), CounterType::PlusOnePlusOne, AmountExpr::Fixed(1))),
+                effect: Box::new(put_counters(this_object(), CounterKind::PlusOnePlusOne, AmountExpr::Fixed(1))),
             },
         )))
         .build()
@@ -87,8 +87,8 @@ pub fn felidar_sovereign() -> Arc<CardData> {
         .subtype(Subtype::Creature(CreatureType::Cat))
         .subtype(Subtype::Creature(CreatureType::Beast))
         .power_toughness(4, 6)
-        .keyword_flag(KeywordFlag::Vigilance)
-        .keyword_flag(KeywordFlag::Lifelink)
+        .flag_keyword(FlagKeyword::Vigilance)
+        .flag_keyword(FlagKeyword::Lifelink)
         .rules_text("Vigilance\nLifelink\nAt the beginning of your upkeep, if you have 40 or more life, you win the game.")
         .ability(triggered_ability("At the beginning of your upkeep, if you have 40 or more life, you win the game.", TriggerDef {
             condition: TriggerCondition::Event(at_beginning_of(StepType::Upkeep, Whose::Yours)),
@@ -110,9 +110,9 @@ pub fn vampire_nighthawk() -> Arc<CardData> {
         .color(Color::Black)
         .mana_cost(ManaCost::build(&[ManaType::Black, ManaType::Black], 1))
         .power_toughness(2, 3)
-        .keyword_flag(KeywordFlag::Flying)
-        .keyword_flag(KeywordFlag::Lifelink)
-        .keyword_flag(KeywordFlag::Deathtouch)
+        .flag_keyword(FlagKeyword::Flying)
+        .flag_keyword(FlagKeyword::Lifelink)
+        .flag_keyword(FlagKeyword::Deathtouch)
         .rules_text("Flying\nDeathtouch\nLifelink")
         .build()
 }

@@ -6,8 +6,8 @@ use crate::cards::authoring::{dies, host, return_to_hand, static_ability, static
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, EnchantmentType, Subtype};
 use crate::types::colors::Color;
-use crate::types::effects::{ObjectSet, SelectionFilter, TypeChange};
-use crate::types::keywords::KeywordFlag;
+use crate::types::effects::{ObjectSet, ObjectOrPlayerFilter, TypeChange};
+use crate::types::keywords::FlagKeyword;
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::replacement::{EnterModsTemplate, EventPattern, ReplacementDef, Rewrite};
 use crate::types::triggers::TriggerSubject;
@@ -48,11 +48,11 @@ pub fn angelic_destiny() -> Arc<CardData> {
         .color(Color::White)
         .card_type(CardType::Enchantment)
         .subtype(Subtype::Enchantment(EnchantmentType::Aura))
-        .enchant_filter(SelectionFilter::Creature)
+        .enchant_filter(ObjectOrPlayerFilter::Creature)
         .rules_text("Enchant creature\nEnchanted creature gets +4/+4, has flying and first strike, and is an Angel in addition to its other types.\nWhen enchanted creature dies, return this card to its owner's hand.")
         .ability(static_ability(
             anthem,
-            host().gets(4, 4).and_gains_keyword(KeywordFlag::Flying).and_gains_keyword(KeywordFlag::FirstStrike).and_becomes_types(angel),
+            host().gets(4, 4).and_gains_keyword(FlagKeyword::Flying).and_gains_keyword(FlagKeyword::FirstStrike).and_becomes_types(angel),
         ))
         .ability(triggered_ability(
             returns,
@@ -84,7 +84,7 @@ pub fn rusted_sentinel() -> Arc<CardData> {
         .rules_text(text)
         .ability(static_replacement(
             text,
-            ReplacementDef::new(EventPattern::EnterBattlefield { cast: None }, ObjectSet::SourceOnly, Rewrite::EnterWith(EnterModsTemplate::tapped())),
+            ReplacementDef::new(EventPattern::EnterBattlefield { cast: None }, ObjectSet::ThisObjectOnly, Rewrite::EnterWith(EnterModsTemplate::tapped())),
         ))
         .build()
 }

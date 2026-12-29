@@ -174,6 +174,9 @@ QUESTIONS = "mtgsim/src/decision/question.rs"
 #: citation planted from here is assembled at run time, or it would fail there.
 HASH = "#"
 
+EFFECTS = "mtgsim/src/types/effects.rs"
+#: An enum of card text, where a planted arm goes.
+CARD_TEXT_OPENER = "pub enum NamedPlayers {\n"
 GAME_STATE_OPENER = "pub struct GameState {\n"
 GAME_STATE_LITERAL = "\n        GameState {\n"
 PLAYER_OPENER = "pub struct PlayerState {\n"
@@ -187,7 +190,7 @@ READ = "fn zz_bite(obj: &GameObject) -> usize { obj.card_data.types.len() }\n"
 WALK = "fn zz_bite(game: &GameState) -> usize { game.dealt_first_strike_damage.iter().count() }\n"
 WRITE = "fn zz_bite(player: &mut PlayerState) { player.life_total = 0; }\n"
 COMPARED = "struct ZzBite(u32);\nimpl PartialEq for ZzBite {\n    fn eq(&self, other: &ZzBite) -> bool { self.0 == other.0 }\n}\n"
-ALWAYS_EQUAL = "struct ZzBite(u32);\n// COMPARED BY RULE: planted.\nimpl PartialEq for ZzBite {\n    fn eq(&self, _: &ZzBite) -> bool { true }\n}\n"
+ALWAYS_EQUAL = "struct ZzBite(u32);\n// ALLOW(compared, by rule): planted.\nimpl PartialEq for ZzBite {\n    fn eq(&self, _: &ZzBite) -> bool { true }\n}\n"
 SCAR = 'const ZZ_BITE: &str = "a message that lost          its continuation";\n'
 TWO_READS = """fn zz_bite(obj: &GameObject) -> usize {{
     {tag_above}let shown = obj.card_data.types.len();{tag_beside}
@@ -271,6 +274,12 @@ PLANTS = [
     plant(MODULES, "an item below a macro_rules! body still counts", "struct ZzBite",
           add(ENGINE_MOD, "macro_rules! zz_bite { () => { struct Inside; }; }\nstruct ZzBite;\n")),
     plant(MODULES, "the dev GUI's crate is read too", "struct ZzBite", create("devgui/src/mod.rs", "struct ZzBite;\n")),
+    plant(MODULES, "a file is over the ceiling on its own code", "zz_bite.rs holds 1,501 lines of its own code",
+          create("mtgsim/src/zz_bite.rs", "const ZZ_BITE: u32 = 0;\n" * 1501)),
+    plant(MODULES, "a file listed as still to split is no longer over the ceiling", "types/colors.rs is listed in STILL_TO_SPLIT and holds",
+          swap("plans/check_module_layout.py", "STILL_TO_SPLIT = [", 'STILL_TO_SPLIT = [\n    "mtgsim/src/types/colors.rs",')),
+    plant(MODULES, "a file listed as still to split is gone", "zz_bite.rs is listed in STILL_TO_SPLIT and is not a file",
+          swap("plans/check_module_layout.py", "STILL_TO_SPLIT = [", 'STILL_TO_SPLIT = [\n    "mtgsim/src/zz_bite.rs",')),
     # check_glossary.py
     plant(GLOSSARY, "a defined term appears nowhere in the crate", '"zz bite term" is defined but appears nowhere',
           glossary_entry("**zz bite term** — planted.")),
@@ -510,34 +519,52 @@ PLANTS = [
           add("mtgsim/src/engine/combat/steps.rs", "fn zz_bite(permanent: &mut PermanentState) { permanent.tapped = true; }\n")),
     # check_invariants.py: tags
     plant(INVARIANTS, "tags: printed does not read another check's word", "card_data.types",
-          add(LIB, "// ORDER-FREE: planted.\n" + READ)),
+          add(LIB, "// ALLOW(unordered, order-free): planted.\n" + READ)),
     plant(INVARIANTS, "tags: unordered does not read another check's word", "dealt_first_strike_damage.iter",
-          add(LIB, "// AS PRINTED: planted.\n" + WALK)),
+          add(LIB, "// ALLOW(printed, as printed): planted.\n" + WALK)),
     plant(INVARIANTS, "tags: write does not read another check's word", "life_total",
-          add(LIB, "// ORDER-FREE: planted.\n" + WRITE)),
+          add(LIB, "// ALLOW(unordered, order-free): planted.\n" + WRITE)),
+    plant(INVARIANTS, "tags: a check named without its reason is no tag", "card_data.types",
+          add(LIB, "// ALLOW(printed): planted.\n" + READ)),
+    plant(INVARIANTS, "tags: a check named with another check's reason is no tag", "card_data.types",
+          add(LIB, "// ALLOW(printed, not replaceable): planted.\n" + READ)),
     plant(INVARIANTS, "tags: a word quoted mid-sentence is a mention", "card_data.types",
-          add(LIB, "// The words PRE-LAYER ZONE: are quoted here.\n" + READ)),
+          add(LIB, "// The words ALLOW(printed, pre-layer zone): are quoted here.\n" + READ)),
     plant(INVARIANTS, "tags: a word without its colon is no tag", "card_data.types",
-          add(LIB, "// PRE-LAYER ZONE planted.\n" + READ)),
+          add(LIB, "// ALLOW(printed, pre-layer zone) planted.\n" + READ)),
     plant(INVARIANTS, "tags: a blank line ends the comment block", "card_data.types",
-          add(LIB, "// PRE-LAYER ZONE: planted.\n\n" + READ)),
+          add(LIB, "// ALLOW(printed, pre-layer zone): planted.\n\n" + READ)),
     plant(INVARIANTS, "tags: a tag inside a string is no tag", "card_data.types",
-          add(LIB, 'fn zz_bite(obj: &GameObject) -> usize { let _s = "// AS PRINTED: x"; obj.card_data.types.len() }\n')),
+          add(LIB, 'fn zz_bite(obj: &GameObject) -> usize { let _s = "// ALLOW(printed, as printed): x"; obj.card_data.types.len() }\n')),
     plant(INVARIANTS, "tags: a tag above covers one statement", "card_data.colors",
-          add(LIB, TWO_READS.format(tag_above="// AS PRINTED: planted.\n    ", tag_beside=""))),
+          add(LIB, TWO_READS.format(tag_above="// ALLOW(printed, as printed): planted.\n    ", tag_beside=""))),
     plant(INVARIANTS, "tags: a trailing tag covers its own line", "card_data.colors",
-          add(LIB, TWO_READS.format(tag_above="", tag_beside=" // AS PRINTED: planted."))),
+          add(LIB, TWO_READS.format(tag_above="", tag_beside=" // ALLOW(printed, as printed): planted."))),
     # check_invariants.py: compared and one-sided
     plant(INVARIANTS, "compared: a hand-written equality", "impl PartialEq for ZzBite", add(LIB, COMPARED)),
     plant(INVARIANTS, "compared: a hand-written order behind a path and a generic", "impl PartialOrd for ZzBite",
           add(LIB, "struct ZzBite(u32);\nimpl std::cmp::PartialOrd<ZzBite> for ZzBite {\n"
                    "    fn partial_cmp(&self, other: &ZzBite) -> Option<std::cmp::Ordering> { self.0.partial_cmp(&other.0) }\n}\n")),
     plant(INVARIANTS, "compared: another check's word is no tag for it", "impl PartialEq for ZzBite",
-          add(LIB, COMPARED.replace("impl", "// AS PRINTED: planted.\nimpl", 1))),
+          add(LIB, COMPARED.replace("impl", "// ALLOW(printed, as printed): planted.\nimpl", 1))),
     plant(INVARIANTS, "one-sided: an equality that reads neither side, tagged", "ZzBite's `eq` never reads self or `_`",
           add(LIB, ALWAYS_EQUAL)),
     plant(INVARIANTS, "one-sided: a named side the body never reads, tagged", "ZzBite's `eq` never reads `other`",
           add(LIB, ALWAYS_EQUAL.replace("_: &ZzBite) -> bool { true }", "other: &ZzBite) -> bool { self.0 == self.0 }"))),
+    # check_invariants.py: unwritten
+    plant(INVARIANTS, "unwritten: an arm of card text nothing names", "NamedPlayers::ZzBite",
+          after(EFFECTS, CARD_TEXT_OPENER, "    ZzBite,\n")),
+    plant(INVARIANTS, "unwritten: the engine naming the arm writes no card", "NamedPlayers::ZzBite",
+          after(EFFECTS, CARD_TEXT_OPENER, "    ZzBite,\n"),
+          add(LIB, "fn zz_bite() -> crate::types::effects::NamedPlayers { crate::types::effects::NamedPlayers::ZzBite }\n")),
+    plant(INVARIANTS, "unwritten: a constructor no card calls writes no card", "NamedPlayers::ZzBite",
+          after(EFFECTS, CARD_TEXT_OPENER, "    ZzBite,\n"),
+          add(EFFECTS, "impl NamedPlayers {\n    pub fn zz_bite() -> Self { Self::ZzBite }\n}\n")),
+    plant(INVARIANTS, "unwritten: another check's word is no tag for it", "NamedPlayers::ZzBite",
+          after(EFFECTS, CARD_TEXT_OPENER, "    // ALLOW(printed, as printed): planted.\n    ZzBite,\n")),
+    plant(INVARIANTS, "unwritten: a listed arm that is no longer unwritten", "UNWRITTEN lists ZzBite::Gone",
+          swap("plans/check_invariants.py", "UNWRITTEN = {", 'UNWRITTEN = {"ZzBite::Gone", ')),
+    plant(INVARIANTS, "the card-text file no longer parses into arms", "did not parse into enum arms", delete(EFFECTS)),
     # check_invariants.py: its other two failures
     plant(INVARIANTS, "a known violation that matches nothing", "take the entry off",
           swap("plans/check_invariants.py", "KNOWN = {", 'KNOWN = {("printed", "zz_bite.rs", "card_data.types"): (1, "planted"), ')),

@@ -7,13 +7,13 @@ use crate::objects::card_data::{AbilityDef, CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype, Supertype};
 use crate::types::colors::Color;
 use crate::types::effects::{Condition, Effect, ObjectFilter, ObjectSet, PlayerSet};
-use crate::types::keywords::KeywordFlag;
+use crate::types::keywords::FlagKeyword;
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::replacement::{EnterModsTemplate, EventPattern, GameActionTemplate, ReplacementDef, Rewrite, TemplateAmount};
 
 /// "Other permanents enter [with a status]" while its source is in the state
 /// `condition` names. Over every permanent, because an entering Archelos is
-/// never one of its own: source 1a admits only `ObjectSet::SourceOnly`
+/// never one of its own: source 1a admits only `ObjectSet::ThisObjectOnly`
 /// (CR 614.12's parenthesis), as Master Biomancer's "other" needs no leaf.
 fn others_enter(rules_text: &'static str, condition: Condition, template: EnterModsTemplate) -> AbilityDef {
     static_ability(rules_text, Effect::Conditional(
@@ -68,8 +68,8 @@ pub fn archelos_lagoon_mystic() -> Arc<CardData> {
             "As long as Archelos is tapped, other permanents enter tapped.\n\
              As long as Archelos is untapped, other permanents enter untapped.",
         )
-        .ability(others_enter("As long as Archelos is tapped, other permanents enter tapped.", Condition::SourceTapped, EnterModsTemplate::tapped()))
-        .ability(others_enter("As long as Archelos is untapped, other permanents enter untapped.", Condition::SourceUntapped, EnterModsTemplate::untapped()))
+        .ability(others_enter("As long as Archelos is tapped, other permanents enter tapped.", Condition::ThisObjectTapped, EnterModsTemplate::tapped()))
+        .ability(others_enter("As long as Archelos is untapped, other permanents enter untapped.", Condition::ThisObjectUntapped, EnterModsTemplate::untapped()))
         .build()
 }
 
@@ -115,7 +115,7 @@ pub fn eligeth_crossroads_augur() -> Arc<CardData> {
         .card_type(CardType::Creature)
         .subtype(Subtype::Creature(CreatureType::Sphinx))
         .power_toughness(5, 6)
-        .keyword_flag(KeywordFlag::Flying)
+        .flag_keyword(FlagKeyword::Flying)
         .rules_text("Flying\nIf you would scry a number of cards, draw that many cards instead.\nPartner")
         .ability(static_replacement(
             "If you would scry a number of cards, draw that many cards instead.",

@@ -23,8 +23,8 @@ use std::ops::BitOr;
 use crate::state::kept_choices::AnswerScope;
 use crate::types::costs::Cost;
 use crate::types::effects::{
-    AmountExpr, AnsweredBy, ChoiceKind, Condition, EffectRecipient, ObjectFilter, ObjectSet, PickCount, PlayerFact, PlayerGroup, PlayerRef,
-    Primitive, SelectionFilter, TargetCount, TurnOrderStart, ValueChoice,
+    AmountExpr, AnsweredBy, ChoiceKind, Choosers, Condition, EffectRecipient, ObjectFilter, ObjectSet, PlayerFact, Players, PlayerRef,
+    EffectPrimitive, ObjectOrPlayerFilter, TargetCount, Choice,
 };
 use crate::types::history::{HistoryCount, ObjectFact};
 
@@ -96,7 +96,7 @@ fn all<T>(nodes: impl IntoIterator<Item = T>, reads: impl Fn(T) -> ChoiceDepende
 /// The choices one instruction uses: in its verb's own words, and in what
 /// it acts on. A draw and a life loss act on each player chosen this way;
 /// every other player verb acts on one, and needs exactly one answer.
-pub fn atom_reads(primitive: &Primitive, recipient: &EffectRecipient) -> ChoiceDependencies {
+pub fn atom_reads(primitive: &EffectPrimitive, recipient: &EffectRecipient) -> ChoiceDependencies {
     let acted_on = match recipient {
         EffectRecipient::ChosenThisWay(ChoiceKind::Player) if !acts_on_each_player(primitive) => {
             recipient_reads(recipient).made_to_need_exactly_one_answer()
@@ -109,53 +109,80 @@ pub fn atom_reads(primitive: &Primitive, recipient: &EffectRecipient) -> ChoiceD
 /// Whether the verb acts on every player it is handed ("each opponent
 /// loses 1 life", "each player chosen this way draws a card"), where every
 /// other player verb takes the one.
-pub fn acts_on_each_player(primitive: &Primitive) -> bool {
-    matches!(primitive, Primitive::DrawCards(_) | Primitive::LoseLife(_))
+pub fn acts_on_each_player(primitive: &EffectPrimitive) -> bool {
+    matches!(primitive, EffectPrimitive::DrawCards(_) | EffectPrimitive::LoseLife(_))
 }
 
 /// The choices a choose step's amounts use, which it needs before it can
 /// ask: how many it chooses, and what they must add up to. What it chooses among and who chooses are
 /// the step's own to find missing (a choice that chooses nothing), where an
 /// amount never chosen leaves it no question to ask.
-pub fn amounts_a_choice_reads(value: &ValueChoice) -> ChoiceDependencies {
+pub fn amounts_a_choice_reads(value: &Choice) -> ChoiceDependencies {
     match value {
-        ValueChoice::Objects { count, total, .. } => {
+        Choice::Objects { count, total, .. } => {
             count_reads(count) | total.as_ref().map_or(ChoiceDependencies::NONE, |total| amount_reads(total.is.amount()))
         }
-        ValueChoice::Player { .. }
-        | ValueChoice::Color
-        | ValueChoice::CreatureType
-        | ValueChoice::CardType(_)
-        | ValueChoice::Number { .. }
-        | ValueChoice::Word(_)
-        | ValueChoice::PileSeparation { .. }
-        | ValueChoice::Pile { .. } => ChoiceDependencies::NONE,
+        Choice::Player { .. }
+        | Choice::Color
+        | Choice::CreatureType
+        | Choice::CardType(_)
+        | Choice::Number { .. }
+        | Choice::Word(_)
+        | Choice::PileSeparation { .. }
+        | Choice::Pile { .. } => ChoiceDependencies::NONE,
     }
+}
+
+/// What a choice reads, a choose step's or an instruction's own: what it
+/// chooses among, how many, and who chooses.
+fn choice_and_choosers_reads(value: &Choice, choosers: &Choosers) -> ChoiceDependencies {
+    let among = amounts_a_choice_reads(value)
+        | match value {
+            Choice::Objects { among, .. } | Choice::PileSeparation { among, .. } => selection_reads(among),
+            // A pile is chosen among the piles the latest separation made,
+            // so it uses that choice: with no separation made, it chooses
+            // nothing (CR 608.2b). One separation for each player it asked
+            // in turn order, so no one answer.
+            Choice::Pile { .. } => ChoiceDependencies(vec![ChoiceDependency {
+                kind: ChoiceKind::PileSeparation,
+                scope: AnswerScope::LatestChoice,
+                needs_exactly_one_answer: false,
+            }]),
+            Choice::Player { .. }
+            | Choice::Color
+            | Choice::CreatureType
+            | Choice::CardType(_)
+            | Choice::Number { .. }
+            | Choice::Word(_) => ChoiceDependencies::NONE,
+        };
+    let chooser = match &choosers.answered_by {
+        AnsweredBy::Player(chooser) => recipient_reads(chooser),
+        AnsweredBy::EachPlayerForThemselves | AnsweredBy::AtRandom => ChoiceDependencies::NONE,
+    };
+    let asked_in_turn_order = choosers.in_turn_order.as_ref().map_or(ChoiceDependencies::NONE, |in_turn_order| {
+        player_group_reads(&in_turn_order.players) | player_ref_reads(&in_turn_order.starting_with)
+    });
+    among | chooser | asked_in_turn_order
 }
 
 pub(crate) fn recipient_reads(recipient: &EffectRecipient) -> ChoiceDependencies {
     match recipient {
         EffectRecipient::TheChosen(kind) => ChoiceDependencies::on_latest_choice(*kind),
         EffectRecipient::ChosenThisWay(kind) => ChoiceDependencies::on_all_choices(*kind),
-        EffectRecipient::Target(among, count) | EffectRecipient::Choose(among, count) => selection_reads(among) | count_reads(count),
-        EffectRecipient::Group(members) => all(members, recipient_reads),
+        EffectRecipient::Target(among, count) => selection_reads(among) | count_reads(count),
+        EffectRecipient::AllOf(members) => all(members, recipient_reads),
         EffectRecipient::FilteredPermanents(among) | EffectRecipient::FilteredObjectsIn(among, _) => filter_reads(among),
         EffectRecipient::EachOf(group) => player_group_reads(group),
-        EffectRecipient::ChosenBy(choice) => {
-            recipient_reads(&choice.chooser)
-                | all(&choice.picks, |pick| match &pick.count {
-                    PickCount::Exactly(count) => filter_reads(&pick.filter) | amount_reads(count),
-                    PickCount::All => filter_reads(&pick.filter),
-                })
-        }
-        EffectRecipient::Implicit
+        EffectRecipient::Choose { choice, choosers } => choice_and_choosers_reads(choice, choosers),
+        EffectRecipient::NoneNamed
         | EffectRecipient::Controller
         | EffectRecipient::ThisObject
         | EffectRecipient::Host
-        | EffectRecipient::SameInstanceAs(_)
-        | EffectRecipient::Triggering(_)
-        | EffectRecipient::TriggeringPlayer
-        | EffectRecipient::Referred
+        | EffectRecipient::SameTargetInstanceAs(_)
+        | EffectRecipient::TriggerEventObject(_)
+        | EffectRecipient::TriggerEventPlayer
+        | EffectRecipient::Referenced
+        | EffectRecipient::MovedOrMadeThisWay
         | EffectRecipient::AttackedBy(_)
         | EffectRecipient::DefendingPlayer(_) => ChoiceDependencies::NONE,
     }
@@ -164,19 +191,19 @@ pub(crate) fn recipient_reads(recipient: &EffectRecipient) -> ChoiceDependencies
 /// The choices a group of players uses: with an answer filter ("each
 /// opponent who chose silence"), every answer chosen this way of the
 /// filter's kind.
-fn player_group_reads(group: &PlayerGroup) -> ChoiceDependencies {
+fn player_group_reads(group: &Players) -> ChoiceDependencies {
     group.answer_filter.map_or(ChoiceDependencies::NONE, |filter| ChoiceDependencies::on_all_choices(filter.kind()))
 }
 
-fn selection_reads(among: &SelectionFilter) -> ChoiceDependencies {
+fn selection_reads(among: &ObjectOrPlayerFilter) -> ChoiceDependencies {
     match among {
-        SelectionFilter::Permanent(filter) => filter_reads(filter),
-        SelectionFilter::Another(inner) => selection_reads(inner),
-        SelectionFilter::Creature
-        | SelectionFilter::Player(_)
-        | SelectionFilter::Any
-        | SelectionFilter::Spell
-        | SelectionFilter::DamageSource => ChoiceDependencies::NONE,
+        ObjectOrPlayerFilter::Permanent(filter) => filter_reads(filter),
+        ObjectOrPlayerFilter::Another(inner) => selection_reads(inner),
+        ObjectOrPlayerFilter::Creature
+        | ObjectOrPlayerFilter::Player(_)
+        | ObjectOrPlayerFilter::Any
+        | ObjectOrPlayerFilter::Spell
+        | ObjectOrPlayerFilter::DamageSource => ChoiceDependencies::NONE,
     }
 }
 
@@ -205,7 +232,7 @@ fn filter_reads(filter: &ObjectFilter) -> ChoiceDependencies {
         | ObjectFilter::ByColor(_)
         | ObjectFilter::WithCounters { .. }
         | ObjectFilter::Token
-        | ObjectFilter::NotSource
+        | ObjectFilter::NotThisObject
         | ObjectFilter::OneOf(_) => ChoiceDependencies::NONE,
     }
 }
@@ -213,7 +240,7 @@ fn filter_reads(filter: &ObjectFilter) -> ChoiceDependencies {
 pub(crate) fn object_set_reads(set: &ObjectSet) -> ChoiceDependencies {
     match set {
         ObjectSet::Filter { filter, .. } => filter_reads(filter),
-        ObjectSet::SourceOnly | ObjectSet::Host | ObjectSet::Fixed(_) => ChoiceDependencies::NONE,
+        ObjectSet::ThisObjectOnly | ObjectSet::Host | ObjectSet::Fixed(_) => ChoiceDependencies::NONE,
     }
 }
 
@@ -239,21 +266,22 @@ pub(crate) fn amount_reads(amount: &AmountExpr) -> ChoiceDependencies {
         | AmountExpr::DamagePrevented
         | AmountExpr::StartingLifeTotal
         | AmountExpr::ValueOf(..)
-        | AmountExpr::SourcePower
-        | AmountExpr::SourceCounters(_)
-        | AmountExpr::TriggeringAmount
-        | AmountExpr::TriggeringPower(_)
-        | AmountExpr::TriggeringToughness(_) => ChoiceDependencies::NONE,
+        | AmountExpr::ThisObjectsPower
+        | AmountExpr::ThisObjectsCounters(_)
+        | AmountExpr::TriggerEventAmount
+        | AmountExpr::TriggerEventPower(_)
+        | AmountExpr::TriggerEventToughness(_) => ChoiceDependencies::NONE,
     }
 }
 
 pub fn player_ref_reads(player: &PlayerRef) -> ChoiceDependencies {
     match player {
-        PlayerRef::NamedBy(recipient) => recipient_reads(recipient).made_to_need_exactly_one_answer(),
+        PlayerRef::NamedBy(recipient) | PlayerRef::ControllerOf(recipient) => recipient_reads(recipient).made_to_need_exactly_one_answer(),
         PlayerRef::You
         | PlayerRef::Opponent
         | PlayerRef::Owner
         | PlayerRef::Player(_)
+        | PlayerRef::ActivePlayer
         | PlayerRef::DefendingPlayer(_)
         | PlayerRef::AnyDefendingPlayer
         | PlayerRef::AnyPlayer
@@ -268,15 +296,12 @@ pub fn condition_reads(condition: &Condition) -> ChoiceDependencies {
         Condition::PlayerIsAmong(player, group) => player_ref_reads(player) | player_group_reads(group),
         Condition::EachPlayerChose(group, filter) => player_group_reads(group) | ChoiceDependencies::on_all_choices(filter.kind()),
         Condition::GetsMoreVotes(_) => ChoiceDependencies::on_all_choices(ChoiceKind::Word),
-        Condition::All(clauses) => all(clauses, condition_reads),
-        Condition::Not(clause) => condition_reads(clause),
-        Condition::ThisTurn(history, _)
-        | Condition::LastTurn(history, _)
-        | Condition::SinceYourLastTurn(history, _)
-        | Condition::ThisGame(history, _) => history_count_reads(history),
+        Condition::AllOf(conditions) => all(conditions, condition_reads),
+        Condition::Not(condition) => condition_reads(condition),
+        Condition::History(_, history, _) => history_count_reads(history),
         Condition::SpellWasKicked
-        | Condition::SourceUntapped
-        | Condition::SourceTapped
+        | Condition::ThisObjectUntapped
+        | Condition::ThisObjectTapped
         | Condition::CounterCount { .. }
         | Condition::CounterCountReached { .. }
         | Condition::ResolvedThisTurn(_)
@@ -327,107 +352,75 @@ fn cost_reads(cost: &Cost) -> ChoiceDependencies {
     }
 }
 
-fn primitive_reads(primitive: &Primitive) -> ChoiceDependencies {
+fn primitive_reads(primitive: &EffectPrimitive) -> ChoiceDependencies {
     match primitive {
         // What it chooses among, and who chooses. Excluding previous choices
         // is no read: what it excludes is whatever was chosen before, which
         // may be nothing.
-        Primitive::ChooseValue { value, how, .. } => {
-            let among = amounts_a_choice_reads(value)
-                | match value {
-                    ValueChoice::Objects { among, .. } | ValueChoice::PileSeparation { among, .. } => selection_reads(among),
-                    // A pile is chosen among the piles the latest
-                    // separation made, so it uses that choice: with no
-                    // separation made, it chooses nothing (CR 608.2b).
-                    // One separation for each player it asked in turn
-                    // order, so no one answer.
-                    ValueChoice::Pile { .. } => ChoiceDependencies(vec![ChoiceDependency {
-                        kind: ChoiceKind::PileSeparation,
-                        scope: AnswerScope::LatestChoice,
-                        needs_exactly_one_answer: false,
-                    }]),
-                    ValueChoice::Player { .. }
-                    | ValueChoice::Color
-                    | ValueChoice::CreatureType
-                    | ValueChoice::CardType(_)
-                    | ValueChoice::Number { .. }
-                    | ValueChoice::Word(_) => ChoiceDependencies::NONE,
-                };
-            let chooser = match &how.answered_by {
-                AnsweredBy::Player(chooser) => recipient_reads(chooser),
-                AnsweredBy::EachPlayerForThemselves | AnsweredBy::AtRandom => ChoiceDependencies::NONE,
-            };
-            let asked_in_turn_order = how.in_turn_order.as_ref().map_or(ChoiceDependencies::NONE, |in_turn_order| {
-                let start = match &in_turn_order.starting_with {
-                    TurnOrderStart::ActivePlayer => ChoiceDependencies::NONE,
-                    TurnOrderStart::Named(named) => recipient_reads(named),
-                };
-                player_group_reads(&in_turn_order.players) | start
-            });
-            among | chooser | asked_in_turn_order
-        }
+        EffectPrimitive::Choose { choice, choosers, .. } => choice_and_choosers_reads(choice, choosers),
+        // Who sacrifices: "that player" a choose step named.
+        EffectPrimitive::Sacrifice { sacrificed_by } => recipient_reads(sacrificed_by),
         // "Those numbers": every answer chosen this way.
-        Primitive::RevealChoices(kind) => ChoiceDependencies::on_all_choices(*kind),
-        Primitive::Pay { others, .. } => all(others, cost_reads),
+        EffectPrimitive::RevealChoices(kind) => ChoiceDependencies::on_all_choices(*kind),
+        EffectPrimitive::Pay { others, .. } => all(others, cost_reads),
         // "Add that much {R}": each color's amount.
-        Primitive::ProduceMana(output) => all(&output.mana, |(_, amount)| amount_reads(amount)),
-        Primitive::Mill(amount)
-        | Primitive::PutTopCardsIntoHand(amount)
-        | Primitive::Discard(amount, _)
-        | Primitive::GainLife(amount)
-        | Primitive::LoseLife(amount)
-        | Primitive::SetLifeTotal(amount)
-        | Primitive::DrawCards(amount)
-        | Primitive::Scry(amount)
-        | Primitive::Surveil(amount)
-        | Primitive::RemoveCounters(_, amount)
-        | Primitive::CreateToken(_, amount)
-        | Primitive::DealDamage { amount, .. } => amount_reads(amount),
-        Primitive::AddCounters { amount, by, .. } | Primitive::GetCounters { amount, by, .. } => amount_reads(amount) | player_ref_reads(by),
-        Primitive::SetPowerToughness(power, toughness, _) | Primitive::ModifyPowerToughness(power, toughness, _) => {
+        EffectPrimitive::ProduceMana(output) => all(&output.mana, |(_, amount)| amount_reads(amount)),
+        EffectPrimitive::Mill(amount)
+        | EffectPrimitive::PutTopCardsIntoHand(amount)
+        | EffectPrimitive::Discard(amount, _)
+        | EffectPrimitive::GainLife(amount)
+        | EffectPrimitive::LoseLife(amount)
+        | EffectPrimitive::SetLifeTotal(amount)
+        | EffectPrimitive::DrawCards(amount)
+        | EffectPrimitive::Scry(amount)
+        | EffectPrimitive::Surveil(amount)
+        | EffectPrimitive::RemoveCounters(_, amount)
+        | EffectPrimitive::CreateTokens(_, amount)
+        | EffectPrimitive::DealDamage { amount, .. } => amount_reads(amount),
+        EffectPrimitive::AddCounters { amount, put_by, .. } | EffectPrimitive::GetCounters { amount, put_by, .. } => amount_reads(amount) | player_ref_reads(put_by),
+        EffectPrimitive::SetPowerToughness(power, toughness, _) | EffectPrimitive::ModifyPowerToughness(power, toughness, _) => {
             amount_reads(power) | amount_reads(toughness)
         }
-        Primitive::GainControl { to, .. } => player_ref_reads(to),
+        EffectPrimitive::GainControl { new_controller, .. } => player_ref_reads(new_controller),
         // "Until that enchantment leaves": the object it names beside the
         // one it exiles. The event it waits for is a definition of its own.
-        Primitive::ExileUntil { refers_to, .. } => refers_to.as_ref().map_or(ChoiceDependencies::NONE, recipient_reads),
+        EffectPrimitive::ExileUntil { refers_to, .. } => refers_to.as_ref().map_or(ChoiceDependencies::NONE, recipient_reads),
         // A definition it creates outlasts the resolution (the module's
         // note); the rest name nothing chosen in their own words.
-        Primitive::GrantAbility(..)
-        | Primitive::CreateReplacement(..)
-        | Primitive::Restrict(..)
-        | Primitive::Copy { .. }
-        | Primitive::CreateDelayedTrigger(_)
-        | Primitive::Destroy { .. }
-        | Primitive::Exile
-        | Primitive::Sacrifice
-        | Primitive::ReturnToHand
-        | Primitive::ReturnToBattlefield { .. }
-        | Primitive::PutOnTopOfLibrary
-        | Primitive::PutOnBottomOfLibrary
-        | Primitive::ShuffleIntoLibrary
-        | Primitive::ShuffleLibrary
-        | Primitive::LoseGame
-        | Primitive::WinGame
-        | Primitive::ExtraTurn
-        | Primitive::ExtraPhases { .. }
-        | Primitive::Regenerate
-        | Primitive::RemoveFromCombat
-        | Primitive::BecomeBlocked
-        | Primitive::RemoveAllDamage
-        | Primitive::Tap
-        | Primitive::Untap
-        | Primitive::CounterSpell
-        | Primitive::CounterAbility
-        | Primitive::Counter
-        | Primitive::Attach
-        | Primitive::Fight
-        | Primitive::SwitchPowerToughness(_)
-        | Primitive::GrantKeywordFlag(..)
-        | Primitive::RemoveKeywordFlag(..)
-        | Primitive::LoseAbility(..)
-        | Primitive::LoseAllAbilities(_)
-        | Primitive::ChangeColor(..)
-        | Primitive::ChangeType(..) => ChoiceDependencies::NONE,
+        EffectPrimitive::GrantAbility(..)
+        | EffectPrimitive::CreateReplacement(..)
+        | EffectPrimitive::Restrict(..)
+        | EffectPrimitive::Copy { .. }
+        | EffectPrimitive::CreateDelayedTrigger(_)
+        | EffectPrimitive::Destroy { .. }
+        | EffectPrimitive::Exile
+        | EffectPrimitive::ReturnToHand
+        | EffectPrimitive::ReturnToBattlefield { .. }
+        | EffectPrimitive::PutOnTopOfLibrary
+        | EffectPrimitive::PutOnBottomOfLibrary
+        | EffectPrimitive::ShuffleIntoLibrary
+        | EffectPrimitive::ShuffleLibrary
+        | EffectPrimitive::LoseGame
+        | EffectPrimitive::WinGame
+        | EffectPrimitive::TakeExtraTurn
+        | EffectPrimitive::AddPhases { .. }
+        | EffectPrimitive::Regenerate
+        | EffectPrimitive::RemoveFromCombat
+        | EffectPrimitive::BecomeBlocked
+        | EffectPrimitive::RemoveAllDamage
+        | EffectPrimitive::Tap
+        | EffectPrimitive::Untap
+        | EffectPrimitive::CounterSpell
+        | EffectPrimitive::CounterAbility
+        | EffectPrimitive::CounterSpellOrAbility
+        | EffectPrimitive::Attach
+        | EffectPrimitive::Fight
+        | EffectPrimitive::SwitchPowerToughness(_)
+        | EffectPrimitive::GrantFlagKeyword(..)
+        | EffectPrimitive::LoseFlagKeyword(..)
+        | EffectPrimitive::LoseAbility(..)
+        | EffectPrimitive::LoseAllAbilities(_)
+        | EffectPrimitive::ChangeColor(..)
+        | EffectPrimitive::ChangeType(..) => ChoiceDependencies::NONE,
     }
 }

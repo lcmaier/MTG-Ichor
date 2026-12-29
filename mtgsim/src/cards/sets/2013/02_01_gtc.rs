@@ -6,7 +6,7 @@ use crate::cards::authoring::{cant, creature, deal_damage, spell_ability, static
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
-use crate::types::effects::{AffectedSet, AmountExpr, CharacteristicEdit, CounterType, Effect, ObjectFilter, ObjectSet, PlayerSet, TypeChange};
+use crate::types::effects::{AffectedSet, AmountExpr, CharacteristicChange, CounterKind, Effect, ObjectFilter, ObjectSet, PlayerSet, TypeChange};
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::replacement::{EnterModsTemplate, EventPattern, ReplacementDef, Rewrite};
 use crate::types::restriction::{ReplacementKindFilter, Restriction};
@@ -38,7 +38,7 @@ use crate::types::restriction::{ReplacementKindFilter, Restriction};
 ///
 /// **"Other" needs no filter leaf.** A Biomancer's own ability cannot apply to
 /// a Biomancer that is entering: gather source 1 sweeps the battlefield, where
-/// the entering object is not, and source 1a admits only `ObjectSet::SourceOnly`
+/// the entering object is not, and source 1a admits only `ObjectSet::ThisObjectOnly`
 /// (CR 614.12's parenthesis). Two Biomancers entering as one event give each
 /// other nothing for the same reason, which is §5b's other worked example.
 ///
@@ -47,7 +47,7 @@ use crate::types::restriction::{ReplacementKindFilter, Restriction};
 /// "As a Mutant in addition to its other types" is CR 614.1c's other half: not
 /// state the creature enters with, like the counters, but a characteristic
 /// its entry fixes (`replacement-architecture.md` §3.5). It is
-/// a `CharacteristicEdit` on the same template, and the creature carries it
+/// a `CharacteristicChange` on the same template, and the creature carries it
 /// as `PermanentState::entered_as`, applied at layer 4 at the creature's own
 /// timestamp: a later Layer 4 effect applies over it, it is not copied
 /// (CR 707.2's last sentence), and it stays after the Biomancer leaves, since
@@ -79,8 +79,8 @@ pub fn master_biomancer() -> Arc<CardData> {
                 EventPattern::EnterBattlefield { cast: None },
                 ObjectSet::battlefield_filter(creature().and(you_control())),
                 Rewrite::EnterWith(EnterModsTemplate {
-                    edits: vec![CharacteristicEdit::Types(TypeChange::adding(&[], &[], &[Subtype::Creature(CreatureType::Mutant)]))],
-                    ..EnterModsTemplate::with_counter_amount(CounterType::PlusOnePlusOne, AmountExpr::SourcePower)
+                    edits: vec![CharacteristicChange::Types(TypeChange::adding(&[], &[], &[Subtype::Creature(CreatureType::Mutant)]))],
+                    ..EnterModsTemplate::with_counter_amount(CounterKind::PlusOnePlusOne, AmountExpr::ThisObjectsPower)
                 }),
             ),
         ))

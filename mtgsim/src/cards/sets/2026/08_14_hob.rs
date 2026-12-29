@@ -7,7 +7,7 @@ use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype, Supertype};
 use crate::types::colors::Color;
 use crate::types::effects::PlayerSet;
-use crate::types::keywords::KeywordFlag;
+use crate::types::keywords::FlagKeyword;
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::replacement::{AmountRewrite, EventPattern, ReplacementDef, Rewrite};
 use crate::types::zones::DrawFilter;
@@ -58,8 +58,8 @@ pub fn bard_king_of_dale() -> Arc<CardData> {
         .subtype(Subtype::Creature(CreatureType::Noble))
         .subtype(Subtype::Creature(CreatureType::Archer))
         .power_toughness(3, 5)
-        .keyword_flag(KeywordFlag::Reach)
-        .keyword_flag(KeywordFlag::Vigilance)
+        .flag_keyword(FlagKeyword::Reach)
+        .flag_keyword(FlagKeyword::Vigilance)
         .rules_text(
             "Reach, vigilance\nIf you would draw a card except the first one you draw in each \
              of your draw steps, draw two cards instead.\nIf one or more tokens would be \

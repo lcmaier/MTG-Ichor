@@ -7,8 +7,8 @@ use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
 use crate::types::costs::{AdditionalCost, Cost};
-use crate::types::effects::{CounterType, ObjectSet};
-use crate::types::keywords::KeywordFlag;
+use crate::types::effects::{CounterKind, ObjectSet};
+use crate::types::keywords::FlagKeyword;
 use crate::types::mana::{ManaCost, ManaSymbol, ManaType};
 use crate::types::replacement::{AuxiliaryMove, EventPattern, PerChosen, ReplacementDef, Rewrite};
 use crate::types::zones::{Zone, ZoneChangeAct};
@@ -71,7 +71,7 @@ pub fn rhox_war_monk() -> Arc<CardData> {
             ManaSymbol::Colored(ManaType::Blue),
         ] })
         .power_toughness(3, 4)
-        .keyword_flag(KeywordFlag::Lifelink)
+        .flag_keyword(FlagKeyword::Lifelink)
         .rules_text("Lifelink")
         .build()
 }
@@ -143,7 +143,7 @@ pub fn thunder_thrash_elder() -> Arc<CardData> {
                 // CR 614.12's first sentence — it affects only this permanent,
                 // so it is found on the entering object itself (gather source
                 // 1a) and needs no board sweep.
-                ObjectSet::SourceOnly,
+                ObjectSet::ThisObjectOnly,
                 Rewrite::EnterAfterMoving(AuxiliaryMove {
                     from: Zone::Battlefield,
                     // "Creatures" is every creature *you control*: CR 701.21a
@@ -158,7 +158,7 @@ pub fn thunder_thrash_elder() -> Arc<CardData> {
                     // lives. Marking the def `optional` instead would ask twice
                     // and let a decline spend CR 614.5's one opportunity.
                     up_to: None,
-                    per_chosen: Some((CounterType::PlusOnePlusOne, PerChosen::Fixed(3))),
+                    per_chosen: Some((CounterKind::PlusOnePlusOne, PerChosen::Fixed(3))),
                 }),
             ),
         ))

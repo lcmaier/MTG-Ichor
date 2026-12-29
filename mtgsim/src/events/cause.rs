@@ -13,7 +13,7 @@
 //! its own variant, as a new mover arrives with its act.
 
 use crate::events::event::ResolutionStamp;
-use crate::types::effects::CounterType;
+use crate::types::effects::CounterKind;
 use crate::types::ids::{ObjectId, PlayerId};
 
 /// What caused an event.
@@ -129,7 +129,7 @@ pub enum GeneratedBy {
     /// CR 122.1c/d/h: shield, stun and finality counters create replacement
     /// and prevention effects. The shield's prevention half has a rider (it
     /// removes the counter), and no spell or ability generated it.
-    Counters(CounterType),
+    Counters(CounterKind),
 }
 
 /// A special action (CR 116.2). One variant per special action the engine

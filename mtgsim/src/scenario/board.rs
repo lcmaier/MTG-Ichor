@@ -2,7 +2,7 @@
 //! line, before anything is checked against a registry or the rules.
 
 use crate::state::game_state::{Phase, PhaseType};
-use crate::types::effects::CounterType;
+use crate::types::effects::CounterKind;
 use crate::types::history::{HistorySpan, TurnFact};
 use crate::types::ids::PlayerId;
 
@@ -54,7 +54,7 @@ pub struct LineNumbered<T> {
 #[derive(Debug, Clone, PartialEq)]
 pub enum PlayerWord {
     Life { player: PlayerId, life: i64 },
-    Counter { player: PlayerId, kind: CounterType, count: u32 },
+    Counter { player: PlayerId, kind: CounterKind, count: u32 },
     LandsPlayed { player: PlayerId, count: u32 },
     LeftTheGame { player: PlayerId },
     CommanderDamage { player: PlayerId, damage: u32, from: NamedCard },
@@ -140,7 +140,7 @@ pub enum CardWord {
     /// The turn control last changed, where that is after it arrived, which
     /// restarts CR 302.6's clock.
     ControlSince(u32),
-    Counter(CounterType, u32),
+    Counter(CounterKind, u32),
     Damage(u32),
     DealtFirstStrikeDamage,
     Blocked,

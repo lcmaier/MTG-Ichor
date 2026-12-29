@@ -13,7 +13,7 @@ use crate::types::mana::ManaCost;
 /// dead abilities wearing a real name. Printed loyalty 3, no abilities at all,
 /// `{2}` so any deck can cast it.
 ///
-/// Three is chosen rather than five: `SelectionFilter::Any` enumerates
+/// Three is chosen rather than five: `ObjectOrPlayerFilter::Any` enumerates
 /// planeswalkers, so a random agent's Lightning Bolt finds this one, and three
 /// damage takes it to exactly zero — which is what makes **CR 704.5i**
 /// reachable from a fuzz game.

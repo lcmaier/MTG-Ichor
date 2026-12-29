@@ -3,14 +3,14 @@
 use std::sync::Arc;
 
 use crate::cards::authoring::{
-    creature, each, put_counters, static_ability, triggered_ability, triggering_object, whenever, you_control,
+    creature, each, put_counters, static_ability, triggered_ability, trigger_event_object, whenever, you_control,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::CardType;
 use crate::types::colors::Color;
-use crate::types::effects::{CounterType, ObjectFilter};
+use crate::types::effects::{CounterKind, ObjectFilter};
 use crate::types::history::CountIs;
-use crate::types::keywords::KeywordFlag;
+use crate::types::keywords::FlagKeyword;
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::triggers::{DamageRecipient, EventRole, Multiplicity, TriggerEvent, TriggerSubject};
 
@@ -45,7 +45,7 @@ pub fn sphere_grid() -> Arc<CardData> {
     let creature_you_control = creature().and(you_control());
     let with_a_counter = creature_you_control
         .clone()
-        .and(ObjectFilter::WithCounters { kind: Some(CounterType::PlusOnePlusOne), count: CountIs::AtLeast(1) });
+        .and(ObjectFilter::WithCounters { kind: Some(CounterKind::PlusOnePlusOne), count: CountIs::AtLeast(1) });
     let deals_combat_damage_to_a_player = TriggerEvent::DamageDealt {
         source: TriggerSubject::Filter(creature_you_control),
         recipient: DamageRecipient::Player(None),
@@ -53,7 +53,7 @@ pub fn sphere_grid() -> Arc<CardData> {
         excess: false,
         multiplicity: Multiplicity::PerOccurrence,
     };
-    let counter_on_that_creature = put_counters(triggering_object(EventRole::DamageSource), CounterType::PlusOnePlusOne, 1);
+    let counter_on_that_creature = put_counters(trigger_event_object(EventRole::DamageSource), CounterKind::PlusOnePlusOne, 1);
     CardDataBuilder::new("Sphere Grid")
         .mana_cost(ManaCost::build(&[ManaType::Green], 1))
         .color(Color::Green)
@@ -62,7 +62,7 @@ pub fn sphere_grid() -> Arc<CardData> {
         .ability(triggered_ability(trigger_text, whenever(deals_combat_damage_to_a_player, counter_on_that_creature)))
         .ability(static_ability(
             unlock_text,
-            each(with_a_counter).gains_keyword(KeywordFlag::Reach).and_gains_keyword(KeywordFlag::Trample),
+            each(with_a_counter).gains_keyword(FlagKeyword::Reach).and_gains_keyword(FlagKeyword::Trample),
         ))
         .build()
 }

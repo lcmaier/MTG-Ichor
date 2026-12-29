@@ -17,7 +17,7 @@ use mtgsim::test_support::{
     creature_with_abilities, put_in_graveyard, put_in_hand, put_on_battlefield, test_dp, drawn_by, triggered, game_with_stocked_libraries, take_the_draw_step, jump_to_upkeep, resolve_as, resolve_words_of_worship,
 };
 use mtgsim::types::history::TurnFact;
-use mtgsim::types::effects::{AmountExpr, Effect, EffectRecipient, PlayerRef, Primitive};
+use mtgsim::types::effects::{AmountExpr, Effect, EffectRecipient, PlayerRef, EffectPrimitive};
 use mtgsim::types::ids::{new_ability_id, PlayerId};
 use mtgsim::types::triggers::{Multiplicity, TriggerEvent};
 use mtgsim::types::zones::DrawFilter;
@@ -40,7 +40,7 @@ fn resolve_opt(game: &mut GameState, caster: PlayerId) {
 /// "Draw `n` cards" for `player`, one instruction.
 fn draw(game: &mut GameState, player: PlayerId, n: u64) {
     let source = put_in_hand(game, CardDataBuilder::new("Fixture: a draw").build(), player);
-    resolve_as(game, source, player, &Effect::Atom(Primitive::DrawCards(AmountExpr::Fixed(n)), EffectRecipient::Controller), Vec::new(), &test_dp());
+    resolve_as(game, source, player, &Effect::Instruction(EffectPrimitive::DrawCards(AmountExpr::Fixed(n)), EffectRecipient::Controller), Vec::new(), &test_dp());
 }
 
 /// A creature whose one ability triggers "whenever `who` draws" the card at

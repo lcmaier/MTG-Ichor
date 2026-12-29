@@ -362,7 +362,7 @@ mod tests {
     use crate::objects::object::GameObject;
     use crate::state::game_state::{GameState, StackEntry};
     use crate::types::card_types::CardType;
-    use crate::types::effects::{AmountExpr, Effect, Primitive, EffectRecipient, PlayerSet, SelectionFilter, TargetCount};
+    use crate::types::effects::{AmountExpr, Effect, EffectPrimitive, EffectRecipient, PlayerSet, ObjectOrPlayerFilter, TargetCount};
     use crate::types::mana::{ManaCost, ManaSpent, ManaType};
     use crate::types::zones::Zone;
     use crate::test_support::{aura_enchanting_a_creature as make_aura, test_dp};
@@ -375,9 +375,9 @@ mod tests {
             .mana_cost(ManaCost::build(&[ManaType::Blue], 0))
             .ability(spell_ability(
                 "",
-                Effect::Atom(
-                    Primitive::DrawCards(AmountExpr::Fixed(3)),
-                    EffectRecipient::Target(SelectionFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
+                Effect::Instruction(
+                    EffectPrimitive::DrawCards(AmountExpr::Fixed(3)),
+                    EffectRecipient::Target(ObjectOrPlayerFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
                 ),
             ).with_id(crate::types::ids::new_ability_id()))
             .build()
@@ -390,7 +390,7 @@ mod tests {
         controller: usize,
         targets: Vec<ObjectOrPlayerId>,
     ) -> crate::types::ids::ObjectId {
-        // PRE-LAYER ZONE: printed abilities, on the card being put on the stack --
+        // ALLOW(printed, pre-layer zone): printed abilities, on the card being put on the stack --
         // the same exemption engine/cast.rs runs under.
         let effect = crate::objects::card_data::spell_effect(&card_data.abilities).unwrap();
         let recipient = card_data

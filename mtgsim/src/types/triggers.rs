@@ -22,7 +22,7 @@ use crate::events::event::{CreatedAt, EventRecord, EventId, GameEvent, LifeChang
 use crate::objects::card_data::{AbilityText, CardData};
 use crate::state::battlefield::{AttackTarget, CostChoices, PermanentState};
 use crate::state::game_state::{AbilityRef, GameState, PhaseType, StackEntry, StepType};
-use crate::types::effects::{Condition, CounterType, Effect, EffectRecipient, ObjectFilter, PlayerRef, TokenDef};
+use crate::types::effects::{Condition, CounterKind, Effect, EffectRecipient, ObjectFilter, PlayerRef, TokenDefinition};
 use crate::types::ids::{AbilityId, DelayedTriggerId, ExtraTurnId, ObjectId, ObjectOrPlayer, ObjectRef, PlayerId};
 use crate::types::history::TurnFact;
 use crate::types::mana::ManaType;
@@ -38,7 +38,7 @@ pub struct TriggerDef {
     pub intervening_if: Option<Condition>,
     /// The two once-per-turn gates and "for the first time each turn" (§3.5).
     pub limit: Option<TriggerLimit>,
-    /// Its targets are `Effect::instances` of this tree, announced at
+    /// Its targets are `Effect::target_instances` of this tree, announced at
     /// placement (603.3d); its bound facts read [`TriggerBinding`].
     pub effect: Effect,
 }
@@ -234,13 +234,13 @@ pub enum TriggerSubject {
     /// "Enchanted land", "equipped creature": the source's host (CR 303.4m).
     Host,
     /// "A creature", "another creature you control". "Another" is
-    /// `And(filter, NotSource)`; `NotSource` excludes the ability's own source.
+    /// `And(filter, NotThisObject)`; `NotThisObject` excludes the ability's own source.
     Filter(ObjectFilter),
     Any,
     /// CR 603.7c — "when that token dies": an object a delayed triggered
     /// ability refers to ([`Referred`]), each existence's own departure and no
     /// later object's (CR 400.7).
-    Referred,
+    Referenced,
 }
 
 impl TriggerSubject {
@@ -248,7 +248,7 @@ impl TriggerSubject {
     /// or the object a delayed trigger refers to.
     pub fn names_one_object(&self) -> bool {
         match self {
-            TriggerSubject::ThisObject | TriggerSubject::Host | TriggerSubject::Referred => true,
+            TriggerSubject::ThisObject | TriggerSubject::Host | TriggerSubject::Referenced => true,
             TriggerSubject::Filter(_) | TriggerSubject::Any => false,
         }
     }
@@ -886,7 +886,7 @@ pub enum TriggerEvent {
     /// words a Saga's chapter.
     CountersPutOn {
         subject: ObjectOrPlayerSubject,
-        counter_type: Option<CounterType>,
+        counter_type: Option<CounterKind>,
         by: Option<PlayerRef>,
         multiplicity: Multiplicity,
     },
@@ -896,7 +896,7 @@ pub enum TriggerEvent {
     /// a rule's removal matches no `by`.
     CountersRemovedFrom {
         subject: ObjectOrPlayerSubject,
-        counter_type: Option<CounterType>,
+        counter_type: Option<CounterKind>,
         by: Option<PlayerRef>,
         multiplicity: Multiplicity,
     },
@@ -937,7 +937,7 @@ pub enum TriggerEvent {
     /// names its definition, so a creation a replacement changed to another
     /// is not "that action" (Ajani, Nacatl Avenger's eighth ruling). A copy
     /// of a permanent spell is no creation (CR 111.13) and writes no record.
-    CreatesToken { owner: Option<PlayerRef>, definition: Option<Box<TokenDef>>, multiplicity: Multiplicity },
+    CreatesToken { owner: Option<PlayerRef>, definition: Option<Box<TokenDefinition>>, multiplicity: Multiplicity },
     /// "Whenever you scry" (CR 701.22): one record per scry, and none for a
     /// scry 0 (CR 701.22b). "The number of cards looked at while scrying this
     /// way" is the record's `looked_at` (Elrond, Master of Healing's first
@@ -1263,7 +1263,7 @@ impl TriggerEvent {
     /// 603.7c): "when that token dies". The creating resolution remembers
     /// the objects for this field alone.
     pub fn watches_referred(&self) -> bool {
-        self.subject() == Some(&TriggerSubject::Referred)
+        self.subject() == Some(&TriggerSubject::Referenced)
     }
 
     /// Whether any field of the arm, its subject or another, names an
@@ -1304,7 +1304,7 @@ impl TriggerEvent {
             | TriggerEvent::CreatesToken { .. }
             | TriggerEvent::Scries { .. } => [None, None],
         };
-        fields.into_iter().flatten().any(|subject| *subject == TriggerSubject::Referred)
+        fields.into_iter().flatten().any(|subject| *subject == TriggerSubject::Referenced)
     }
 
     /// How the arm counts its occurrences (CR 603.2c): its multiplicity
@@ -1886,7 +1886,7 @@ pub enum TriggerTurn {
     Extra(ExtraTurnId),
 }
 
-/// What `Primitive::CreateDelayedTrigger` creates (CR 603.7), as a card
+/// What `EffectPrimitive::CreateDelayedTrigger` creates (CR 603.7), as a card
 /// prints it. Its source, controller, X and turn belong to the moment it is
 /// created, and the resolution fills them in (`triggers-architecture.md`
 /// §3.9).
@@ -1942,7 +1942,7 @@ pub struct DelayedTrigger {
     /// Its template's words.
     pub rules_text: AbilityText,
     /// CR 603.7c — the objects and players its "that card", "it" and "that
-    /// token" mean: what its creator remembered (`Effect::Remember`).
+    /// token" mean: what the instruction that made it named.
     pub referred: Referred,
 }
 
@@ -1974,8 +1974,9 @@ pub struct DelayedProvenance {
 }
 
 /// CR 603.7c — what a delayed triggered ability refers to: the objects and
-/// players the instruction its creator remembered acted on
-/// (`Effect::Remember`), each object as that instruction left it. The ability
+/// players the instruction that made it named
+/// (`EffectPrimitive::CreateDelayedTrigger`'s recipient), each object as it
+/// was then. The ability
 /// "still affects it even if the object changes characteristics", and not
 /// once it has left and returned (CR 400.7).
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -2047,8 +2048,8 @@ struct PermanentFacts {
     tapped: bool,
     entered_turn: u32,
     attacking: Option<AttackTarget>,
-    /// By kind, in `CounterType`'s order.
-    counters: Vec<(CounterType, u32)>,
+    /// By kind, in `CounterKind`'s order.
+    counters: Vec<(CounterKind, u32)>,
     attached_to: Option<ObjectId>,
     attached_by: Vec<ObjectId>,
 }
@@ -2067,8 +2068,8 @@ impl Lki {
         entry: Option<&StackEntry>,
     ) -> Lki {
         let permanent = permanent.map(|entry| {
-            // ORDER-FREE: sorted next.
-            let mut counters: Vec<(CounterType, u32)> =
+            // ALLOW(unordered, order-free): sorted next.
+            let mut counters: Vec<(CounterKind, u32)> =
                 entry.counters().iter().map(|(&kind, stack)| (kind, stack.count)).filter(|&(_, n)| n > 0).collect();
             counters.sort_unstable_by_key(|&(kind, _)| kind);
             PermanentFacts {
@@ -2088,7 +2089,7 @@ impl Lki {
     /// reading adds to the frames it counts (`HistoryLog::row_bytes_held`).
     pub fn bytes_beside_its_frame(&self) -> usize {
         let permanent = self.0.permanent.as_ref().map_or(0, |p| {
-            p.counters.capacity() * std::mem::size_of::<(CounterType, u32)>()
+            p.counters.capacity() * std::mem::size_of::<(CounterKind, u32)>()
                 + p.attached_by.capacity() * std::mem::size_of::<ObjectId>()
         });
         std::mem::size_of::<LkiBody>() + 2 * std::mem::size_of::<usize>() + permanent
@@ -2129,13 +2130,13 @@ impl Lki {
 
     /// How many `kind` counters it had (CR 122.8, 122.9), none for an object
     /// that was not a permanent.
-    pub fn counters(&self, kind: CounterType) -> u32 {
+    pub fn counters(&self, kind: CounterKind) -> u32 {
         let Some(permanent) = &self.0.permanent else { return 0 };
         permanent.counters.iter().find(|(k, _)| *k == kind).map_or(0, |&(_, n)| n)
     }
 
     /// How many counters of `kind` it had, or of every kind for `None`.
-    pub fn counters_of(&self, kind: Option<CounterType>) -> u32 {
+    pub fn counters_of(&self, kind: Option<CounterKind>) -> u32 {
         match (kind, &self.0.permanent) {
             (Some(kind), _) => self.counters(kind),
             (None, Some(permanent)) => permanent.counters.iter().map(|&(_, n)| n).sum(),
@@ -2225,7 +2226,7 @@ pub(crate) mod samples {
     use crate::state::game_state::AbilityRef;
     use crate::types::card_types::CreatureType;
     use crate::types::colors::Color;
-    use crate::types::effects::TokenDef;
+    use crate::types::effects::TokenDefinition;
     use crate::types::ids::{AbilityId, ObjectRef};
 
     /// A frame for the records that carry one: a 2/2 as it was on the
@@ -2306,7 +2307,7 @@ pub(crate) mod samples {
                 token: identity.source,
                 owner: 0,
                 zone: Zone::Battlefield,
-                definition: Arc::new(TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Goblin])),
+                definition: Arc::new(TokenDefinition::creature(1, 1, &[Color::Red], &[CreatureType::Goblin])),
             }),
             ("Targeted", GameEvent::Targeted {
                 target: crate::types::ids::ObjectOrPlayer::Object(identity.source),
@@ -2322,14 +2323,14 @@ pub(crate) mod samples {
             ("ControlChanged", GameEvent::ControlChanged { to: 1, lki }),
             ("CountersPutOn", GameEvent::CountersPutOn {
                 subject: ObjectOrPlayer::Object(identity.source),
-                counter_type: CounterType::PlusOnePlusOne,
+                counter_type: CounterKind::PlusOnePlusOne,
                 n: 1,
                 by: 0,
                 now: 1,
             }),
             ("CountersRemovedFrom", GameEvent::CountersRemovedFrom {
                 subject: ObjectOrPlayer::Object(identity.source),
-                counter_type: CounterType::PlusOnePlusOne,
+                counter_type: CounterKind::PlusOnePlusOne,
                 n: 1,
                 by: Some(0),
                 now: 0,

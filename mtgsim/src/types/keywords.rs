@@ -31,12 +31,12 @@
 /// Culling Drone's card as a characteristic-defining [`AbilityDef`] on
 /// `CardData::abilities`, not as a variant here. That is quadrant ③, and it
 /// is what the rest of ③ and ④ should look like. `EffectModification::
-/// GrantAbility` is the Layer 6 channel for them; `GrantKeywordFlag` is the
+/// GrantAbility` is the Layer 6 channel for them; `GrantFlagKeyword` is the
 /// channel for this enum. Equip (CR 702.6a) is an *activated* ability whose
 /// cost is the ability, and CR 702.6d lets a permanent have several; enchant
 /// (CR 702.5a) is `CardData::enchant_filter`; ward (CR 702.21a) is a
 /// *triggered* ability. None of them is a variant here, because a fieldless
-/// variant cannot hold what they are made of, and `GrantKeywordFlag(Ward)`
+/// variant cannot hold what they are made of, and `GrantFlagKeyword(Ward)`
 /// would look like a way to write something it cannot express.
 ///
 /// # Still open
@@ -55,7 +55,7 @@
 ///
 /// See `codebase-state.md` Deferred Migrations item 10.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum KeywordFlag {
+pub enum FlagKeyword {
     Deathtouch,
     Defender,
     DoubleStrike,

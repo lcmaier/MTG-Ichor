@@ -173,7 +173,7 @@ impl ModesChosen {
     /// turn's alone.
     pub fn no_longer_offered(&self, now: u32) -> &[ModeIndex] {
         match self.scope {
-            ChosenBefore::WhileItExists => &self.modes,
+            ChosenBefore::WhileTheObjectExists => &self.modes,
             ChosenBefore::ThisTurn if self.turn == now => &self.modes,
             ChosenBefore::ThisTurn => &[],
         }

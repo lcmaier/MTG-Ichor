@@ -13,8 +13,8 @@ use crate::state::game_state::PhaseType;
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
 use crate::types::costs::Cost;
-use crate::types::effects::{ChoiceKind, CounterType, Effect, ExtraPhasesAfter, ObjectFilter, ObjectSet, PlayerSet};
-use crate::types::keywords::KeywordFlag;
+use crate::types::effects::{ChoiceKind, CounterKind, Effect, ExtraPhasesAfter, ObjectFilter, ObjectSet, PlayerSet};
+use crate::types::keywords::FlagKeyword;
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::replacement::{AmountRewrite, EventPattern, GameActionTemplate, ReplacementDef, Rewrite, TemplateAmount};
 use crate::types::triggers::TriggerSubject;
@@ -36,7 +36,7 @@ use crate::types::triggers::TriggerSubject;
 /// has been enforced since Bonesplitter's equip (`cast.rs:345`), and its untap
 /// is the recipient arm RE-10 added.
 ///
-/// **The two phases are one `Primitive::ExtraPhases`, not two.** "An additional
+/// **The two phases are one `EffectPrimitive::AddPhases`, not two.** "An additional
 /// combat phase followed by an additional main phase" is one resolution
 /// creating a run, and their printed order has to be the order they are
 /// spliced rather than an accident of which splice ran second — which is also
@@ -257,7 +257,7 @@ pub fn menacing_ogre() -> Arc<CardData> {
         each_player().choose_a_number_at_least(0).secretly(),
         reveal_choices(ChoiceKind::Number),
         each_player_who_chose(the_highest_number()).lose_life(the_highest_number_chosen()),
-        Effect::Conditional(you_chose(the_highest_number()), Box::new(put_counters(this_object(), CounterType::PlusOnePlusOne, 2))),
+        Effect::Conditional(you_chose(the_highest_number()), Box::new(put_counters(this_object(), CounterKind::PlusOnePlusOne, 2))),
     ]);
     CardDataBuilder::new("Menacing Ogre")
         .mana_cost(ManaCost::build(&[ManaType::Red, ManaType::Red], 3))
@@ -265,8 +265,8 @@ pub fn menacing_ogre() -> Arc<CardData> {
         .card_type(CardType::Creature)
         .subtype(Subtype::Creature(CreatureType::Ogre))
         .power_toughness(3, 3)
-        .keyword_flag(KeywordFlag::Trample)
-        .keyword_flag(KeywordFlag::Haste)
+        .flag_keyword(FlagKeyword::Trample)
+        .flag_keyword(FlagKeyword::Haste)
         .rules_text(
             "Trample, haste\nWhen this creature enters, each player secretly chooses a number. Then those numbers are revealed. \
              Each player with the highest number loses that much life. If you are one of those players, put two +1/+1 counters \

@@ -154,11 +154,15 @@ impl GameState {
                             get_effective_controller(self, effect.source)
                         }
                     },
-                    PlayerRef::Owner
+                    // Control that follows the turn is given to no one
+                    // player, and the departed player takes no more turns.
+                    PlayerRef::ActivePlayer
+                    | PlayerRef::Owner
                     | PlayerRef::Opponent
                     | PlayerRef::DefendingPlayer(_)
                     | PlayerRef::AnyDefendingPlayer
                     | PlayerRef::NamedBy(_)
+                    | PlayerRef::ControllerOf(_)
                     | PlayerRef::AnyPlayer
                     | PlayerRef::Named(_) => None,
                 };

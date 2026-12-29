@@ -32,7 +32,7 @@ use mtgsim::types::card_types::CardType;
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{
     AffectedSet, ObjectSet, AmountExpr, Duration, Effect, EffectRecipient, ObjectFilter, PlayerSet,
-    Primitive, SelectionFilter, TargetCount,
+    EffectPrimitive, ObjectOrPlayerFilter, TargetCount,
 };
 use mtgsim::types::ids::{new_ability_id, ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::mana::{ManaCost, ManaType};
@@ -150,8 +150,8 @@ fn a_static_players_cant_gain_life_refuses_the_gain_while_its_source_is_there() 
     let source = probe(&mut game, 0);
     let before = life_total(&game, 1);
 
-    let gain = Effect::Atom(
-        Primitive::GainLife(AmountExpr::Fixed(4)),
+    let gain = Effect::Instruction(
+        EffectPrimitive::GainLife(AmountExpr::Fixed(4)),
         EffectRecipient::Controller,
     );
     let ctx = ResolutionContext::untargeted(source, 1, mtgsim::events::cause::GeneratedBy::Spell);
@@ -402,7 +402,7 @@ fn a_once_redirect_to_a_player_who_has_left_the_game_keeps_its_row() {
 }
 
 /// "… and **other permanents you control**" — the object half, and the first
-/// card in the crate whose affected set needs `ObjectFilter::NotSource`.
+/// card in the crate whose affected set needs `ObjectFilter::NotThisObject`.
 #[test]
 fn palisade_giant_takes_the_damage_aimed_at_your_other_permanents() {
     let mut game = setup_two_player_game();
@@ -497,9 +497,9 @@ fn a_riders_prevented_amount_is_zero_under_unpreventable_damage() {
             Rewrite::Amount(AmountRewrite::PreventRemaining),
         )
         .next_damage(3)
-        .with_then(Effect::Atom(
-            Primitive::GainLife(AmountExpr::DamagePrevented),
-            EffectRecipient::Target(SelectionFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
+        .with_then(Effect::Instruction(
+            EffectPrimitive::GainLife(AmountExpr::DamagePrevented),
+            EffectRecipient::Target(ObjectOrPlayerFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
         )),
     );
     let ctx = test_ctx();
@@ -688,7 +688,7 @@ fn under_a_cant_be_prevented_row_the_angel_still_mills_and_reverse_damage_gains_
 fn pinpoint_avalanche_into_a_shield_counter_deals_the_damage_and_removes_the_counter() {
     let mut game = setup_two_player_game();
     let target = place_vanilla_creature(&mut game, 1, 5, 5, &[]);
-    game.add_counters(target, mtgsim::types::effects::CounterType::Shield, 1);
+    game.add_counters(target, mtgsim::types::effects::CounterKind::Shield, 1);
 
     resolve_uncast_from_hand(
         &mut game,
@@ -699,7 +699,7 @@ fn pinpoint_avalanche_into_a_shield_counter_deals_the_damage_and_removes_the_cou
 
     assert_eq!(damage_marked_on(&game, target), 4, "the damage can't be prevented");
     assert_eq!(
-        game.battlefield[&target].counter_count(mtgsim::types::effects::CounterType::Shield),
+        game.battlefield[&target].counter_count(mtgsim::types::effects::CounterKind::Shield),
         0,
         "and the rider removed the counter anyway"
     );
@@ -711,7 +711,7 @@ fn pinpoint_avalanche_into_a_shield_counter_deals_the_damage_and_removes_the_cou
 fn a_shield_counter_still_prevents_preventable_damage() {
     let mut game = setup_two_player_game();
     let target = place_vanilla_creature(&mut game, 1, 5, 5, &[]);
-    game.add_counters(target, mtgsim::types::effects::CounterType::Shield, 1);
+    game.add_counters(target, mtgsim::types::effects::CounterKind::Shield, 1);
     let source = probe(&mut game, 0);
     let ctx = test_ctx();
 
@@ -719,7 +719,7 @@ fn a_shield_counter_still_prevents_preventable_damage() {
 
     assert_eq!(damage_marked_on(&game, target), 0);
     assert_eq!(
-        game.battlefield[&target].counter_count(mtgsim::types::effects::CounterType::Shield),
+        game.battlefield[&target].counter_count(mtgsim::types::effects::CounterKind::Shield),
         0
     );
 }
@@ -735,7 +735,7 @@ fn a_shield_counter_still_prevents_preventable_damage() {
 fn a_redirect_hands_the_event_to_the_destinations_own_shield_counter() {
     let mut game = setup_two_player_game();
     let host = place_vanilla_creature(&mut game, 0, 2, 6, &[]);
-    game.add_counters(host, mtgsim::types::effects::CounterType::Shield, 1);
+    game.add_counters(host, mtgsim::types::effects::CounterKind::Shield, 1);
     let aura = put_on_battlefield(&mut game, pariah(), 0);
     assert!(game.attach(aura, host));
     let source = probe(&mut game, 1);
@@ -747,7 +747,7 @@ fn a_redirect_hands_the_event_to_the_destinations_own_shield_counter() {
     assert_eq!(life_total(&game, 0), 20, "redirected off the player");
     assert_eq!(damage_marked_on(&game, host), 0, "and prevented on the creature");
     assert_eq!(
-        game.battlefield[&host].counter_count(mtgsim::types::effects::CounterType::Shield),
+        game.battlefield[&host].counter_count(mtgsim::types::effects::CounterKind::Shield),
         0,
         "the counter was spent by the prevention it created"
     );
@@ -767,7 +767,7 @@ fn a_redirect_carries_the_unpreventable_flag_onto_the_destination() {
     let host = place_vanilla_creature(&mut game, 0, 2, 6, &[]);
     let aura = put_on_battlefield(&mut game, pariah(), 0);
     assert!(game.attach(aura, host));
-    game.add_counters(host, mtgsim::types::effects::CounterType::Shield, 1);
+    game.add_counters(host, mtgsim::types::effects::CounterKind::Shield, 1);
     let source = probe(&mut game, 1);
     let dp = RecordingDecisionProvider::picking(0);
     let ctx = ActionContext::new(&dp);
@@ -777,7 +777,7 @@ fn a_redirect_carries_the_unpreventable_flag_onto_the_destination() {
     assert_eq!(life_total(&game, 0), 20, "redirected off the player");
     assert_eq!(damage_marked_on(&game, host), 3, "and the shield counter prevented none of it");
     assert_eq!(
-        game.battlefield[&host].counter_count(mtgsim::types::effects::CounterType::Shield),
+        game.battlefield[&host].counter_count(mtgsim::types::effects::CounterKind::Shield),
         0,
         "CR 615.12's middle sentence — the rider ran anyway"
     );

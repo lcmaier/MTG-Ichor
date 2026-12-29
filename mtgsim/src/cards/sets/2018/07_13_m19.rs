@@ -24,7 +24,7 @@ use crate::types::mana::{ManaCost, ManaType};
 ///
 /// **Registered, not pooled**, for the reason Time Walk is not: an extra
 /// turn moves `Avg turns/game` by design, which is a worse baseline rather
-/// than a wider one. `Primitive::ExtraTurn` is that card's, unchanged.
+/// than a wider one. `EffectPrimitive::TakeExtraTurn` is that card's, unchanged.
 ///
 /// "Reveal Nexus of Fate" is not modeled: the engine has no per-viewer
 /// visibility to reveal against (`backlog.md` §2.9), so the reveal is the

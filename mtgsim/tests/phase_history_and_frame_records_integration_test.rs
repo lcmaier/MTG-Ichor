@@ -20,7 +20,7 @@ use mtgsim::test_support::{
 use mtgsim::types::card_types::{CardType, CreatureType};
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{
-    AmountExpr, ColorChange, Duration, Effect, EffectRecipient, ObjectFilter, PlayerSet, Primitive, SelectionFilter, TargetCount, TokenDef,
+    AmountExpr, ColorChange, Duration, Effect, EffectRecipient, ObjectFilter, PlayerSet, EffectPrimitive, ObjectOrPlayerFilter, TargetCount, TokenDefinition,
 };
 use mtgsim::types::history::{HistoryCount, HistorySpan, ObjectFact, TurnFact};
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
@@ -152,7 +152,7 @@ fn fixture_exiles_tithe() -> std::sync::Arc<mtgsim::objects::card_data::CardData
         owner: None,
         multiplicity: Multiplicity::PerOccurrence,
     };
-    let gain = Effect::Atom(Primitive::GainLife(AmountExpr::TriggeringPower(EventRole::Object)), EffectRecipient::Controller);
+    let gain = Effect::Instruction(EffectPrimitive::GainLife(AmountExpr::TriggerEventPower(EventRole::Object)), EffectRecipient::Controller);
     CardDataBuilder::new("Fixture Exile's Tithe")
         .card_type(CardType::Enchantment)
         .ability(triggered_ability("", whenever(exiled_from_hand, gain)))
@@ -216,7 +216,7 @@ fn one_drop(name: &'static str, card_type: CardType) -> std::sync::Arc<CardData>
         _ => builder
             .ability(spell_ability(
                 "You gain 0 life.",
-                Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(0)), EffectRecipient::Controller),
+                Effect::Instruction(EffectPrimitive::GainLife(AmountExpr::Fixed(0)), EffectRecipient::Controller),
             ))
             .build(),
     }
@@ -257,8 +257,8 @@ fn the_first_spell_of_a_kind_each_turn_counts_only_that_kind() {
 fn fixture_mourning_ink(fact: ObjectFact) -> std::sync::Arc<CardData> {
     CardDataBuilder::new("Fixture Mourning Ink")
         .card_type(CardType::Enchantment)
-        .ability(textless_static(Effect::Atom(
-            Primitive::ChangeColor(ColorChange::Add(Color::Black), Duration::WhileSourceOnBattlefield),
+        .ability(textless_static(Effect::Instruction(
+            EffectPrimitive::ChangeColor(ColorChange::Add(Color::Black), Duration::WhileThisObjectOnBattlefield),
             EffectRecipient::FilteredObjectsIn(ObjectFilter::ThisTurn(fact), ZoneSet::GRAVEYARD),
         )))
         .build()
@@ -345,8 +345,8 @@ fn fixture_count_of_the_dead(name: &'static str, of: ObjectFilter) -> std::sync:
         .card_type(CardType::Instant)
         .ability(spell_ability(
             "",
-            Effect::Atom(
-                Primitive::GainLife(AmountExpr::History(HistorySpan::ThisTurn, Box::new(died))),
+            Effect::Instruction(
+                EffectPrimitive::GainLife(AmountExpr::History(HistorySpan::ThisTurn, Box::new(died))),
                 EffectRecipient::Controller,
             ),
         ))
@@ -357,7 +357,7 @@ fn fixture_count_of_the_dead(name: &'static str, of: ObjectFilter) -> std::sync:
 fn a_creature_and_a_token_died() -> GameState {
     let mut game = setup_two_player_game();
     let bears = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
-    let create = GameAction::CreateTokens { defs: vec![TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Goblin])], controller: 0, attacking: None };
+    let create = GameAction::CreateTokens { defs: vec![TokenDefinition::creature(1, 1, &[Color::Red], &[CreatureType::Goblin])], controller: 0, attacking: None };
     game.execute_action(create, &test_ctx()).unwrap();
     let goblin = *game.battlefield_ids().iter().find(|&&id| game.objects[&id].is_token).expect("the Goblin");
     game.execute_actions(vec![GameAction::Destroy { object: bears, cant_be_regenerated: false }, GameAction::Destroy { object: goblin, cant_be_regenerated: false }], &test_ctx()).unwrap();
@@ -390,7 +390,7 @@ fn a_count_of_tokens_that_died_reads_the_token_the_store_has_lost() {
 
 /// "Whenever `event`, you gain `life` life."
 fn fixture_watcher(name: &'static str, event: impl Into<TriggerEvent>, life: u64) -> std::sync::Arc<CardData> {
-    let gain = Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(life)), EffectRecipient::Controller);
+    let gain = Effect::Instruction(EffectPrimitive::GainLife(AmountExpr::Fixed(life)), EffectRecipient::Controller);
     CardDataBuilder::new(name).card_type(CardType::Enchantment).ability(triggered_ability("", whenever(event, gain))).build()
 }
 
@@ -407,7 +407,7 @@ fn becomes_blocked_by_an_effect(game: &mut GameState, attacker: ObjectId) {
         replaced_event: None,
         trigger: None,
     };
-    let effect = Effect::Atom(Primitive::BecomeBlocked, EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)));
+    let effect = Effect::Instruction(EffectPrimitive::BecomeBlocked, EffectRecipient::Target(ObjectOrPlayerFilter::Creature, TargetCount::Exactly(1)));
     game.resolve_effect(&effect, &ctx, &test_dp()).unwrap();
     game.perform_sba_and_triggers(&test_dp()).unwrap();
     while !game.stack.is_empty() {

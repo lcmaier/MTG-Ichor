@@ -32,11 +32,11 @@ use mtgsim::test_support::{
     put_on_battlefield_this_turn, test_ctx, vanilla_creature, AtEachPrompt, cast,
 };
 use mtgsim::cards::printings::forest;
-use mtgsim::types::keywords::KeywordFlag;
+use mtgsim::types::keywords::FlagKeyword;
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{
-    AnsweredBy, ChosenHow, CounterType, Effect, PlayerGroup, PlayerSet, PlayersInTurnOrder, TargetCount, TurnOrderStart,
+    AnsweredBy, Choosers, CounterKind, Effect, Players, PlayerSet, PlayerRef, PlayersInTurnOrder, TargetCount,
 };
 use mtgsim::types::mana::ManaType;
 use mtgsim::types::ids::{ObjectId, PlayerId};
@@ -102,8 +102,8 @@ fn starting_with_you_asks_you_first_on_another_players_turn() {
 fn starting_from_a_player_outside_its_group_asks_the_next_one_in_it_first() {
     let mut game = game_of_seats_at_the_turn_of(4, 2);
     let in_turn_order =
-        PlayersInTurnOrder { players: PlayerGroup::set(PlayerSet::Opponents), starting_with: TurnOrderStart::Named(you()), is_a_vote: false };
-    let each_opponent_from_you = ChosenHow { in_turn_order: Some(in_turn_order), answered_by: AnsweredBy::EachPlayerForThemselves };
+        PlayersInTurnOrder { players: Players::set(PlayerSet::Opponents), starting_with: PlayerRef::You, is_a_vote: false };
+    let each_opponent_from_you = Choosers { in_turn_order: Some(in_turn_order), answered_by: AnsweredBy::EachPlayerForThemselves };
     let card = blue_instant("Colors After You", "Starting with you, each opponent chooses a color.", each_opponent_from_you.choose_a_color());
     cast(card).paying_with(&[(ManaType::Blue, 1)]).on(&mut game);
 
@@ -512,7 +512,7 @@ fn councils_judgment_exiles_the_permanent_with_the_most_votes() {
 #[test]
 fn councils_judgment_votes_only_as_it_resolves() {
     let mut game = game_of_seats_at_the_turn_of(2, 0);
-    let voted_for = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[KeywordFlag::Hexproof]), 1);
+    let voted_for = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[FlagKeyword::Hexproof]), 1);
     let other = put_on_battlefield(&mut game, grizzly_bears(), 1);
     let casting = cast_watched(&mut game, councils_judgment(), &[(ManaType::White, 3)]);
     assert!(kinds_asked(&casting).is_empty(), "nothing is asked as it is cast: {:?}", kinds_asked(&casting));
@@ -663,7 +663,7 @@ fn lieutenants_of_the_guard_counts_each_vote_for_each_word() {
     assert_eq!(votes(&asked).iter().map(|(player, _)| *player).collect::<Vec<_>>(), [0, 1, 2, 3]);
     assert_eq!(*asked.picks_allowed.borrow(), [(1, 1); 4], "one vote each, and none declined");
     assert_eq!(kinds_asked(&asked), ["Vote"; 4], "the votes and nothing else");
-    assert_eq!(game.battlefield[&lieutenants].counter_count(CounterType::PlusOnePlusOne), 2);
+    assert_eq!(game.battlefield[&lieutenants].counter_count(CounterKind::PlusOnePlusOne), 2);
     assert_eq!(soldiers(&game), 2);
     let events = game.recorded_events();
     let first = |what: fn(&GameEvent) -> bool| events.records().iter().position(|record| what(&record.event));
@@ -710,7 +710,7 @@ fn lieutenants_of_the_guard_entering_on_another_players_turn_votes_from_its_cont
     let (seat, asked) = Watching::new(voting_words(&["strength", "strength", "numbers", "numbers"]));
     game.resolve_top_of_stack(&seat).expect("the trigger resolves");
     assert_eq!(votes(&asked).iter().map(|(player, _)| *player).collect::<Vec<_>>(), [2, 3, 0, 1], "from its controller's seat");
-    assert_eq!(game.battlefield[&lieutenants].counter_count(CounterType::PlusOnePlusOne), 2);
+    assert_eq!(game.battlefield[&lieutenants].counter_count(CounterKind::PlusOnePlusOne), 2);
 }
 
 /// The two secret votes, revealed, and each word's votes counted: player 0

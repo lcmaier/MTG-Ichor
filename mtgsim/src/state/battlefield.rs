@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use crate::engine::layers::types::{EffectiveCharacteristics, Timestamp};
 use crate::types::ids::{ObjectId, ObjectOrPlayer, PlayerId};
-use crate::types::effects::CounterType;
+use crate::types::effects::CounterKind;
 
 /// The counters of one kind on a permanent, with the timestamp CR 613.7c gives
 /// them.
@@ -36,7 +36,7 @@ pub struct CounterStack {
 /// So "move all counters onto another creature" cannot be written as a field
 /// assignment that skips the index, the epoch and CR 614's pipeline at once.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Counters(HashMap<CounterType, CounterStack>);
+pub struct Counters(HashMap<CounterKind, CounterStack>);
 
 impl Counters {
     /// A permanent with no counters, as every permanent enters before its
@@ -47,15 +47,15 @@ impl Counters {
 }
 
 impl std::ops::Deref for Counters {
-    type Target = HashMap<CounterType, CounterStack>;
-    fn deref(&self) -> &HashMap<CounterType, CounterStack> {
+    type Target = HashMap<CounterKind, CounterStack>;
+    fn deref(&self) -> &HashMap<CounterKind, CounterStack> {
         &self.0
     }
 }
 
 impl<'a> IntoIterator for &'a Counters {
-    type Item = (&'a CounterType, &'a CounterStack);
-    type IntoIter = std::collections::hash_map::Iter<'a, CounterType, CounterStack>;
+    type Item = (&'a CounterKind, &'a CounterStack);
+    type IntoIter = std::collections::hash_map::Iter<'a, CounterKind, CounterStack>;
     fn into_iter(self) -> Self::IntoIter {
         self.0.iter()
     }
@@ -187,7 +187,7 @@ pub struct EnteredAs {
     pub copy: Option<std::sync::Arc<crate::engine::layers::copy::CopiableValues>>,
     /// CR 614.1c — each edit at its own layer, not copiable (CR 707.2's last
     /// sentence).
-    pub edits: Option<std::sync::Arc<[crate::types::effects::CharacteristicEdit]>>,
+    pub edits: Option<std::sync::Arc<[crate::types::effects::CharacteristicChange]>>,
 }
 
 impl EnteredAs {
@@ -430,7 +430,7 @@ impl PermanentState {
     /// identical to that of the new counter" — is the `entry.timestamp =`
     /// below, and it is also why one timestamp per *kind* is exact rather than
     /// a simplification: counters of one kind can never disagree.
-    pub(in crate::state) fn add_counters(&mut self, counter_type: CounterType, n: u32, timestamp: Timestamp) {
+    pub(in crate::state) fn add_counters(&mut self, counter_type: CounterKind, n: u32, timestamp: Timestamp) {
         let entry = self
             .counters
             .0
@@ -442,7 +442,7 @@ impl PermanentState {
     }
 
     /// Remove up to `n` counters of the given type. Returns the number actually removed.
-    pub(in crate::state) fn remove_counters(&mut self, counter_type: CounterType, n: u32) -> u32 {
+    pub(in crate::state) fn remove_counters(&mut self, counter_type: CounterKind, n: u32) -> u32 {
         let Some(entry) = self.counters.0.get_mut(&counter_type) else {
             return 0;
         };
@@ -458,26 +458,26 @@ impl PermanentState {
     /// 122.1c/d/h), which is what files it in
     /// `GameState::replacement_counter_holders`.
     pub fn holds_a_replacement_counter(&self) -> bool {
-        // ORDER-FREE: whether any does.
+        // ALLOW(unordered, order-free): whether any does.
         self.counters.keys().any(|kind| kind.makes_a_replacement())
     }
 
     /// Returns the number of counters of the given type (0 if none).
-    pub fn counter_count(&self, counter_type: CounterType) -> u32 {
+    pub fn counter_count(&self, counter_type: CounterKind) -> u32 {
         self.counters.get(&counter_type).map(|s| s.count).unwrap_or(0)
     }
 
     /// How many counters of `kind` it has, or of every kind for `None`.
-    pub fn counters_of(&self, kind: Option<CounterType>) -> u32 {
+    pub fn counters_of(&self, kind: Option<CounterKind>) -> u32 {
         match kind {
             Some(kind) => self.counter_count(kind),
-            // ORDER-FREE: a sum.
+            // ALLOW(unordered, order-free): a sum.
             None => self.counters.values().map(|stack| stack.count).sum(),
         }
     }
 
     /// The CR 613.7c timestamp shared by every counter of this kind, if any.
-    pub fn counter_timestamp(&self, counter_type: CounterType) -> Option<Timestamp> {
+    pub fn counter_timestamp(&self, counter_type: CounterKind) -> Option<Timestamp> {
         self.counters.get(&counter_type).map(|s| s.timestamp)
     }
 
@@ -495,68 +495,68 @@ mod tests {
     #[test]
     fn test_add_counters() {
         let mut e = make_permanent_state();
-        e.add_counters(CounterType::PlusOnePlusOne, 3, 1);
-        assert_eq!(e.counter_count(CounterType::PlusOnePlusOne), 3);
-        e.add_counters(CounterType::PlusOnePlusOne, 2, 2);
-        assert_eq!(e.counter_count(CounterType::PlusOnePlusOne), 5);
+        e.add_counters(CounterKind::PlusOnePlusOne, 3, 1);
+        assert_eq!(e.counter_count(CounterKind::PlusOnePlusOne), 3);
+        e.add_counters(CounterKind::PlusOnePlusOne, 2, 2);
+        assert_eq!(e.counter_count(CounterKind::PlusOnePlusOne), 5);
     }
 
     /// A count a scenario set at the most, then a counter put on in play.
     #[test]
     fn test_counters_past_what_a_count_holds_stay_at_the_most() {
         let mut e = make_permanent_state();
-        e.add_counters(CounterType::Charge, u32::MAX, 1);
-        e.add_counters(CounterType::Charge, 1, 2);
-        assert_eq!(e.counter_count(CounterType::Charge), u32::MAX);
-        assert_eq!(e.counters[&CounterType::Charge].timestamp, 2, "CR 613.7c: the put still stamps the kind");
+        e.add_counters(CounterKind::Charge, u32::MAX, 1);
+        e.add_counters(CounterKind::Charge, 1, 2);
+        assert_eq!(e.counter_count(CounterKind::Charge), u32::MAX);
+        assert_eq!(e.counters[&CounterKind::Charge].timestamp, 2, "CR 613.7c: the put still stamps the kind");
     }
 
     #[test]
     fn test_remove_counters() {
         let mut e = make_permanent_state();
-        e.add_counters(CounterType::PlusOnePlusOne, 3, 3);
+        e.add_counters(CounterKind::PlusOnePlusOne, 3, 3);
 
-        let removed = e.remove_counters(CounterType::PlusOnePlusOne, 2);
+        let removed = e.remove_counters(CounterKind::PlusOnePlusOne, 2);
         assert_eq!(removed, 2);
-        assert_eq!(e.counter_count(CounterType::PlusOnePlusOne), 1);
+        assert_eq!(e.counter_count(CounterKind::PlusOnePlusOne), 1);
 
         // Remove more than available — clamped at 0
-        let removed = e.remove_counters(CounterType::PlusOnePlusOne, 5);
+        let removed = e.remove_counters(CounterKind::PlusOnePlusOne, 5);
         assert_eq!(removed, 1);
-        assert_eq!(e.counter_count(CounterType::PlusOnePlusOne), 0);
+        assert_eq!(e.counter_count(CounterKind::PlusOnePlusOne), 0);
 
         // Remove from empty — returns 0
-        let removed = e.remove_counters(CounterType::PlusOnePlusOne, 1);
+        let removed = e.remove_counters(CounterKind::PlusOnePlusOne, 1);
         assert_eq!(removed, 0);
     }
 
     #[test]
     fn test_counter_count_default_zero() {
         let e = make_permanent_state();
-        assert_eq!(e.counter_count(CounterType::PlusOnePlusOne), 0);
-        assert_eq!(e.counter_count(CounterType::Flying), 0);
-        assert_eq!(e.counter_count(CounterType::Loyalty), 0);
+        assert_eq!(e.counter_count(CounterKind::PlusOnePlusOne), 0);
+        assert_eq!(e.counter_count(CounterKind::Flying), 0);
+        assert_eq!(e.counter_count(CounterKind::Loyalty), 0);
     }
 
     #[test]
-    fn test_multiple_counter_types() {
+    fn test_multiple_counter_kinds() {
         let mut e = make_permanent_state();
-        e.add_counters(CounterType::PlusOnePlusOne, 2, 4);
-        e.add_counters(CounterType::MinusOneMinusOne, 1, 5);
-        e.add_counters(CounterType::Flying, 1, 6);
-        e.add_counters(CounterType::Charge, 5, 7);
+        e.add_counters(CounterKind::PlusOnePlusOne, 2, 4);
+        e.add_counters(CounterKind::MinusOneMinusOne, 1, 5);
+        e.add_counters(CounterKind::Flying, 1, 6);
+        e.add_counters(CounterKind::Charge, 5, 7);
 
-        assert_eq!(e.counter_count(CounterType::PlusOnePlusOne), 2);
-        assert_eq!(e.counter_count(CounterType::MinusOneMinusOne), 1);
-        assert_eq!(e.counter_count(CounterType::Flying), 1);
-        assert_eq!(e.counter_count(CounterType::Charge), 5);
-        assert_eq!(e.counter_count(CounterType::Loyalty), 0);
+        assert_eq!(e.counter_count(CounterKind::PlusOnePlusOne), 2);
+        assert_eq!(e.counter_count(CounterKind::MinusOneMinusOne), 1);
+        assert_eq!(e.counter_count(CounterKind::Flying), 1);
+        assert_eq!(e.counter_count(CounterKind::Charge), 5);
+        assert_eq!(e.counter_count(CounterKind::Loyalty), 0);
 
         // Remove one type, others unaffected
-        e.remove_counters(CounterType::PlusOnePlusOne, 2);
-        assert_eq!(e.counter_count(CounterType::PlusOnePlusOne), 0);
-        assert_eq!(e.counter_count(CounterType::MinusOneMinusOne), 1);
-        assert_eq!(e.counter_count(CounterType::Flying), 1);
+        e.remove_counters(CounterKind::PlusOnePlusOne, 2);
+        assert_eq!(e.counter_count(CounterKind::PlusOnePlusOne), 0);
+        assert_eq!(e.counter_count(CounterKind::MinusOneMinusOne), 1);
+        assert_eq!(e.counter_count(CounterKind::Flying), 1);
     }
 
     #[test]

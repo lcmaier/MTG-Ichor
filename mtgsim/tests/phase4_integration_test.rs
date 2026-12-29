@@ -20,7 +20,7 @@ use mtgsim::state::battlefield::{AttackTarget, AttackingInfo};
 use mtgsim::state::game_state::GameState;
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
-use mtgsim::types::keywords::KeywordFlag;
+use mtgsim::types::keywords::FlagKeyword;
 use mtgsim::types::zones::Zone;
 use mtgsim::decision::question::{Question, DecisionOption};
 use mtgsim::decision::provider::ScriptedDecisionProvider;
@@ -347,8 +347,8 @@ fn test_trample_with_deathtouch_maximum_overflow() {
     let data = CardDataBuilder::new("Test Trampler")
         .card_type(CardType::Creature)
         .power_toughness(4, 4)
-        .keyword_flag(KeywordFlag::Trample)
-        .keyword_flag(KeywordFlag::Deathtouch)
+        .flag_keyword(FlagKeyword::Trample)
+        .flag_keyword(FlagKeyword::Deathtouch)
         .build();
     let trampler = place_bare(&mut game, data, 0);
 

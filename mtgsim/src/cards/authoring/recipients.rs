@@ -9,8 +9,8 @@
 use crate::types::card_types::{CardType, CreatureType, Subtype, Supertype};
 use crate::types::colors::Color;
 use crate::types::effects::{
-    AmountExpr, AnswerFilter, Antecedent, Choice, ChoiceKind, Condition, DividedCount, EffectRecipient,
-    ObjectFilter, ObjectValue, PlayerAntecedent, PlayerGroup, PlayerRef, PlayerSet, SelectionFilter, TargetCount, ValueIs,
+    AmountExpr, AnswerFilter, ObjectAntecedent, ChoiceKind, Condition, DividedCount, EffectRecipient,
+    ObjectFilter, ObjectValue, PlayerAntecedent, Players, PlayerRef, PlayerSet, ObjectOrPlayerFilter, TargetCount, ValueIs,
 };
 use crate::types::triggers::EventRole;
 use crate::types::zones::ZoneSet;
@@ -21,45 +21,45 @@ use crate::types::zones::ZoneSet;
 
 /// "Target [something]" (CR 115.1): one instance of the word "target",
 /// chosen as the spell or ability is put on the stack.
-pub fn target(filter: SelectionFilter) -> EffectRecipient {
+pub fn target(filter: ObjectOrPlayerFilter) -> EffectRecipient {
     targets(1, filter)
 }
 
 /// "Target creature".
 pub fn target_creature() -> EffectRecipient {
-    target(SelectionFilter::Creature)
+    target(ObjectOrPlayerFilter::Creature)
 }
 
 /// "Target player".
 pub fn target_player() -> EffectRecipient {
-    target(SelectionFilter::Player(PlayerSet::Everyone))
+    target(ObjectOrPlayerFilter::Player(PlayerSet::Everyone))
 }
 
 /// "Target opponent": a player other than the controller (CR 102.2–3, 109.5).
 pub fn target_opponent() -> EffectRecipient {
-    target(SelectionFilter::Player(PlayerSet::Opponents))
+    target(ObjectOrPlayerFilter::Player(PlayerSet::Opponents))
 }
 
 /// "Target [permanent the filter describes]": "target land", "target
 /// nonblack creature", "target permanent".
 pub fn target_permanent(filter: ObjectFilter) -> EffectRecipient {
-    target(SelectionFilter::Permanent(filter))
+    target(ObjectOrPlayerFilter::Permanent(filter))
 }
 
 /// "Target spell" (CR 115.2's object that can't exist on the battlefield).
 pub fn target_spell() -> EffectRecipient {
-    target(SelectionFilter::Spell)
+    target(ObjectOrPlayerFilter::Spell)
 }
 
 /// "Two target creatures": one instance of "target" naming `count` objects
 /// (CR 115.3), each different.
-pub fn targets(count: u32, filter: SelectionFilter) -> EffectRecipient {
+pub fn targets(count: u32, filter: ObjectOrPlayerFilter) -> EffectRecipient {
     EffectRecipient::Target(filter, TargetCount::Exactly(count))
 }
 
 /// `total` "divided as you choose among" `among` targets matching `what`: one
 /// instance of "target" (CR 115.3) whose announcement also divides (CR 601.2d).
-pub fn divided_among_targeted(what: SelectionFilter, among: TargetCount, total: AmountExpr) -> EffectRecipient {
+pub fn divided_among_targeted(what: ObjectOrPlayerFilter, among: TargetCount, total: AmountExpr) -> EffectRecipient {
     EffectRecipient::Target(what, TargetCount::Divided(Box::new(DividedCount { among, total })))
 }
 
@@ -80,7 +80,7 @@ pub fn divided_among_chosen(among: TargetCount, total: impl Into<AmountExpr>) ->
 /// A second change in one sentence is
 /// [`super::instructions::ContinuousChange`]'s to write, not this word's.
 pub fn that_target(target_index: usize) -> EffectRecipient {
-    EffectRecipient::SameInstanceAs(target_index)
+    EffectRecipient::SameTargetInstanceAs(target_index)
 }
 
 /// "It", "that creature", "its controller"'s "it": what the effect's one
@@ -92,13 +92,13 @@ pub fn the_target() -> EffectRecipient {
 
 /// "Any target" (CR 115.4): a creature, player, planeswalker or battle.
 pub fn any_target() -> EffectRecipient {
-    target(SelectionFilter::Any)
+    target(ObjectOrPlayerFilter::Any)
 }
 
 /// "Any other target" (CR 115.4): any target but what the targets before it
 /// chose — Arc Trail's second.
 pub fn any_other_target() -> EffectRecipient {
-    another_target(SelectionFilter::Any)
+    another_target(ObjectOrPlayerFilter::Any)
 }
 
 /// "Another target [filter]", "a third target [filter]" (CR 601.2c): one more
@@ -107,8 +107,8 @@ pub fn any_other_target() -> EffectRecipient {
 /// A permanent's "another target permanent" with no target before it is other
 /// than the permanent: `target_permanent(another(ObjectFilter::All))`,
 /// Flickerwisp's.
-pub fn another_target(filter: SelectionFilter) -> EffectRecipient {
-    target(SelectionFilter::Another(Box::new(filter)))
+pub fn another_target(filter: ObjectOrPlayerFilter) -> EffectRecipient {
+    target(ObjectOrPlayerFilter::Another(Box::new(filter)))
 }
 
 // ---------------------------------------------------------------------------
@@ -117,18 +117,18 @@ pub fn another_target(filter: SelectionFilter) -> EffectRecipient {
 
 /// "Each player", in APNAP order (CR 101.4).
 pub fn each_player() -> EffectRecipient {
-    EffectRecipient::EachOf(PlayerGroup::set(PlayerSet::Everyone))
+    EffectRecipient::EachOf(Players::set(PlayerSet::Everyone))
 }
 
 /// "Each opponent", in APNAP order (CR 101.4).
 pub fn each_opponent() -> EffectRecipient {
-    EffectRecipient::EachOf(PlayerGroup::set(PlayerSet::Opponents))
+    EffectRecipient::EachOf(Players::set(PlayerSet::Opponents))
 }
 
 /// "You and that player", in APNAP order (CR 101.4): you, and the player the
 /// effect's first instance of "target" names.
 pub fn you_and_that_player() -> EffectRecipient {
-    EffectRecipient::EachOf(PlayerGroup::you_and_that_player())
+    EffectRecipient::EachOf(Players::you_and_that_player())
 }
 
 /// "Creatures you control", "each creature": every permanent the filter
@@ -163,27 +163,31 @@ pub fn host() -> EffectRecipient {
 
 /// "The player or planeswalker it's attacking" (CR 506.3), for the creature
 /// `attacker` names.
-pub fn what_it_is_attacking(attacker: Antecedent) -> EffectRecipient {
+pub fn what_it_is_attacking(attacker: ObjectAntecedent) -> EffectRecipient {
     EffectRecipient::AttackedBy(attacker)
 }
 
-/// The objects a delayed triggered ability refers to (CR 603.7c): "that
-/// card", "it" on one, meaning what the instruction that created the delayed
-/// trigger acted on.
-pub fn referred() -> EffectRecipient {
-    EffectRecipient::Referred
+/// The objects and players a delayed triggered ability refers to (CR
+/// 603.7c): "that card", "it", "that player" on one, meaning what the
+/// instruction that created the delayed trigger said it refers to
+/// (`referring_to`).
+pub fn referenced_objects_or_players() -> EffectRecipient {
+    EffectRecipient::Referenced
+}
+
+/// "The card exiled this way", "the tokens created this way": each object
+/// the instruction before this one moved or made, where the move left it.
+/// What a delayed trigger made next refers to, for Flickerwisp's "return
+/// that card": `create_delayed_trigger(return_it).referring_to(objects_moved_or_made_this_way())`.
+/// A creature the effect only changed was not moved, and is `the_target()`.
+pub fn objects_moved_or_made_this_way() -> EffectRecipient {
+    EffectRecipient::MovedOrMadeThisWay
 }
 
 /// "That creature", "it" on a triggered ability: the object that played
 /// `role` in the triggering event (CR 608.2c).
-pub fn triggering_object(role: EventRole) -> EffectRecipient {
-    EffectRecipient::Triggering(role)
-}
-
-/// "A creature of their choice" (CR 608.2d): objects a player chooses as
-/// the effect applies.
-pub fn chosen_by(choice: Choice) -> EffectRecipient {
-    EffectRecipient::ChosenBy(Box::new(choice))
+pub fn trigger_event_object(role: EventRole) -> EffectRecipient {
+    EffectRecipient::TriggerEventObject(role)
 }
 
 // ---------------------------------------------------------------------------
@@ -372,13 +376,13 @@ pub fn the_word(word: &'static str) -> AnswerFilter {
 /// "Each player with the highest number": every player in the game whose
 /// answer `filter` keeps, in APNAP order (CR 101.4).
 pub fn each_player_who_chose(filter: AnswerFilter) -> EffectRecipient {
-    EffectRecipient::EachOf(PlayerGroup::who_chose(PlayerSet::Everyone, filter))
+    EffectRecipient::EachOf(Players::who_chose(PlayerSet::Everyone, filter))
 }
 
 /// "Each opponent who chose silence": every opponent whose answer `filter`
 /// keeps, in APNAP order (CR 101.4).
 pub fn each_opponent_who_chose(filter: AnswerFilter) -> EffectRecipient {
-    EffectRecipient::EachOf(PlayerGroup::who_chose(PlayerSet::Opponents, filter))
+    EffectRecipient::EachOf(Players::who_chose(PlayerSet::Opponents, filter))
 }
 
 /// "Loses that much life" after "each player with the highest number": the
@@ -390,13 +394,13 @@ pub fn the_highest_number_chosen() -> AmountExpr {
 /// "If you are one of those players", after "each player with the highest
 /// number": whether your answer is one `filter` keeps.
 pub fn you_chose(filter: AnswerFilter) -> Condition {
-    Condition::PlayerIsAmong(PlayerRef::You, PlayerGroup::who_chose(PlayerSet::Everyone, filter))
+    Condition::PlayerIsAmong(PlayerRef::You, Players::who_chose(PlayerSet::Everyone, filter))
 }
 
 /// "If each opponent chose silence": whether every opponent still in the
 /// game gave an answer `filter` keeps, and there is one.
 pub fn each_opponent_chose(filter: AnswerFilter) -> Condition {
-    Condition::EachPlayerChose(PlayerGroup::set(PlayerSet::Opponents), filter)
+    Condition::EachPlayerChose(Players::set(PlayerSet::Opponents), filter)
 }
 
 /// "The chosen number", "that many" after a number is chosen, as an amount:
@@ -416,13 +420,13 @@ pub fn the_chosen_number() -> AmountExpr {
 /// A payer only until a
 /// recipient can name an object's controller, and then a verb's subject too.
 pub fn its_controller(it: EffectRecipient) -> PlayerRef {
-    PlayerRef::NamedBy(Box::new(it))
+    PlayerRef::ControllerOf(Box::new(it))
 }
 
 /// "That player" on a triggered ability: the player of its triggering
 /// event, ward's opponent whose spell or ability targeted (CR 702.21a).
 pub fn that_player() -> EffectRecipient {
-    EffectRecipient::TriggeringPlayer
+    EffectRecipient::TriggerEventPlayer
 }
 
 /// "Any player" (CR 118.12a's "unless any player pays"): each player, asked
@@ -541,7 +545,7 @@ pub fn token() -> ObjectFilter {
 /// "Other", "each other": any object but the one whose ability this is
 /// (CR 113.7), which a granted or copied ability reads as its carrier.
 pub fn other_than_this() -> ObjectFilter {
-    ObjectFilter::NotSource
+    ObjectFilter::NotThisObject
 }
 
 /// "Forest", "Aura", "Elf" (CR 205.3): an object with `subtype`.
@@ -552,22 +556,22 @@ pub fn with_subtype(subtype: Subtype) -> ObjectFilter {
 /// "With power 3 or greater", "with power greater than or equal to the
 /// chosen number" (CR 208).
 pub fn power_at_least(amount: impl Into<AmountExpr>) -> ObjectFilter {
-    ObjectFilter::WithValue { of: ObjectValue::Power, is: Box::new(ValueIs::AtLeast(amount.into())) }
+    ObjectFilter::WithValue { value: ObjectValue::Power, is: Box::new(ValueIs::AtLeast(amount.into())) }
 }
 
 /// "With power 2 or less" (CR 208).
 pub fn power_at_most(amount: impl Into<AmountExpr>) -> ObjectFilter {
-    ObjectFilter::WithValue { of: ObjectValue::Power, is: Box::new(ValueIs::AtMost(amount.into())) }
+    ObjectFilter::WithValue { value: ObjectValue::Power, is: Box::new(ValueIs::AtMost(amount.into())) }
 }
 
 /// "With toughness 4 or greater" (CR 208).
 pub fn toughness_at_least(amount: impl Into<AmountExpr>) -> ObjectFilter {
-    ObjectFilter::WithValue { of: ObjectValue::Toughness, is: Box::new(ValueIs::AtLeast(amount.into())) }
+    ObjectFilter::WithValue { value: ObjectValue::Toughness, is: Box::new(ValueIs::AtLeast(amount.into())) }
 }
 
 /// "With toughness 2 or less" (CR 208).
 pub fn toughness_at_most(amount: impl Into<AmountExpr>) -> ObjectFilter {
-    ObjectFilter::WithValue { of: ObjectValue::Toughness, is: Box::new(ValueIs::AtMost(amount.into())) }
+    ObjectFilter::WithValue { value: ObjectValue::Toughness, is: Box::new(ValueIs::AtMost(amount.into())) }
 }
 
 /// "Basic" (CR 205.4c); "nonbasic land" is `land().and(non(basic()))`.

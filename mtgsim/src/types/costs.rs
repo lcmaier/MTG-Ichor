@@ -1,4 +1,4 @@
-use super::effects::{CounterType, ObjectFilter};
+use super::effects::{CounterKind, ObjectFilter};
 use super::mana::{ManaCost, ManaSymbol};
 
 /// Costs that must be paid to activate an ability or cast a spell.
@@ -27,9 +27,9 @@ pub enum Cost {
     /// Exile N cards from your graveyard matching a filter
     ExileFromGraveyard(ObjectFilter, u32),
     /// Remove N counters of a type from the source
-    RemoveCounters(CounterType, u32),
+    RemoveCounters(CounterKind, u32),
     /// Add N counters of a type to the source (e.g. blight counters)
-    AddCounters(CounterType, u32),
+    AddCounters(CounterKind, u32),
     /// "Any amount of {R}": this one mana symbol, as many times as the payer
     /// chooses, none included (CR 107.1c). `ManaSymbol::Generic` is "any
     /// amount of mana", which any type pays. A variable cost: the amount is

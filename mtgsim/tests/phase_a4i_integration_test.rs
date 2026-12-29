@@ -38,8 +38,8 @@ use mtgsim::test_support::{
 };
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{
-    ColorChange, Duration, Effect, EffectRecipient, ObjectFilter, Primitive,
-    SelectionFilter, TargetCount,
+    ColorChange, Duration, Effect, EffectRecipient, ObjectFilter, EffectPrimitive,
+    ObjectOrPlayerFilter, TargetCount,
 };
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::mana::ManaType;
@@ -162,13 +162,13 @@ fn make_black(game: &mut GameState, id: ObjectId, controller: PlayerId) {
         replaced_event: None,
         trigger: None,
     };
-    let effect = Effect::Atom(
-        Primitive::ChangeColor(
+    let effect = Effect::Instruction(
+        EffectPrimitive::ChangeColor(
             ColorChange::Set(vec![Color::Black].into_iter().collect()),
             Duration::UntilEndOfTurn,
         ),
         EffectRecipient::Target(
-            SelectionFilter::Permanent(ObjectFilter::All),
+            ObjectOrPlayerFilter::Permanent(ObjectFilter::All),
             TargetCount::Exactly(1),
         ),
     );
@@ -305,7 +305,7 @@ fn the_same_creature_cannot_be_chosen_twice_for_one_instance() {
     let a = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     let b = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     let two_creatures =
-        EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(2));
+        EffectRecipient::Target(ObjectOrPlayerFilter::Creature, TargetCount::Exactly(2));
 
     assert!(
         game.validate_targets(

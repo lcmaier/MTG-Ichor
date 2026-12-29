@@ -58,7 +58,7 @@ impl GameState {
             .filter(|&(id, entry)| (entry.attacking.is_some() || entry.blocking.is_some()) && !is_nonbattle_creature(self, id))
             .map(|(id, _)| id)
             .collect();
-        // NOT REPLACEABLE: CR 506.4's removal, a consequence of the type change
+        // ALLOW(write, not replaceable): CR 506.4's removal, a consequence of the type change
         // rather than a replaceable event (`replacement-architecture.md` §8a),
         // announced as one record.
         let removed = self.remove_from_combat(&changed);

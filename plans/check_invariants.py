@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-check_invariants - three of `CLAUDE.md`'s invariants and one rule about engine
+check_invariants - three of `CLAUDE.md`'s invariants and two rules about engine
 types, read off the source.
 
 `CLAUDE.md` states the layer-system read, the chokepoint and determinism at the
@@ -12,7 +12,7 @@ Each has a shape a grep can see, and this reads those shapes
     python plans/check_invariants.py      # exit 1 on an untagged site
 
 **printed.** A read of a printed characteristic, `card_data.` followed by
-`types`, `subtypes`, `supertypes`, `colors`, `keyword_flags` or `abilities`,
+`types`, `subtypes`, `supertypes`, `colors`, `flag_keywords` or `abilities`,
 directly or through a local bound to a whole `card_data`. Allowed in `PRINTED`'s
 files: the route itself and the cards that write what is printed. Anywhere else
 the effective value comes through `oracle::characteristics`.
@@ -42,11 +42,26 @@ unequal-looking values equal.
 `partial_cmp`, `hash`, ...) whose body never names `self`, or never names its
 other parameter. It compares nothing, and no tag admits it.
 
+**unwritten.** An arm of an enum `types/effects.rs` declares, the words a
+card's text is written in, that no card, fixture, token, authoring word or
+test names as `Enum::Arm`, or builds by calling a `pub fn` of that file that
+names it (`Players::you_and_that_player()`). Nothing can write it, so nothing has shown the
+engine doing what it says, and the engine still carries an arm for it in every
+match. A lint cannot see it: the enum is public, and the engine names the arm
+in its own matches. What it is for is the arm a refactor left behind, which
+goes. An arm only the engine builds, an answer and no card's text, carries
+the tag. The arms found the day the check began are in `UNWRITTEN`. They are
+valid arms and they stay: each says something a card prints and nothing
+writes it yet. The list only shrinks, an arm leaving it when a card or a
+test writes it, and an entry that is no longer unwritten fails.
+
 **Tags.** A site the rule does not mean carries a tag, in the comment block
 directly above its statement or trailing on its own line. Above, the tag
 covers the whole statement: a `let`, an `if` with its `else`, a match arm, a
-`fn`. The tag word starts its comment line; one quoted mid-sentence is a
-mention. Each check reads its own words, in `TAGS`.
+`fn`. A tag is `ALLOW(check, reason):`, the check it lets the site past and
+which of that check's reasons applies; a check with one reason names only
+itself. The tag starts its comment line; one quoted mid-sentence is a
+mention. Each check reads its own tags, in `TAGS`.
 
 **`#[cfg(test)]` items and `test_support/` are not read by printed, write,
 compared and one-sided**: a test builds and inspects a board directly, which
@@ -66,7 +81,9 @@ static-ability existence rule) is not a shape at all. Shapes `check_gates_bite.p
 probed that pass and nothing in the tree uses: the first statement of an
 `if let` bound to a card, a `match` binding or a destructured `CardData`, a walk
 over a `.clone()` of a map, and `&mut player.hand[0]`. Of an engine type made
-to fit a test, it sees the comparison alone: a value or a variant only tests
+to fit a test, it sees the comparison alone, and of an arm nothing writes it
+reads text: a writer that only matches on the arm names it, a constructor is
+followed by its name alone, and `devgui/`'s tests are not read. A value or a variant only tests
 write is `name_sweep_field_readers.py`'s to list, and a function shaped so a
 test can reach it is a review's to see.
 """
@@ -75,7 +92,7 @@ import re
 import sys
 from pathlib import Path
 
-from rust_source import _closing, code_only, test_files, test_items
+from rust_source import ATTRIBUTE, ITEM, _body_start, _closing, _split_top, code_only, functions, test_files, test_items
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -85,18 +102,19 @@ CRATE = ROOT / "mtgsim"
 SRC = CRATE / "src"
 GAME_STATE = SRC / "state" / "game_state.rs"
 
-#: The tag words each check accepts.
+#: The tags each check accepts: its own name, then the reason.
 TAGS = {
-    "printed": ("PRE-LAYER ZONE", "AS PRINTED", "NO ROW REACHES"),
-    "unordered": ("ORDER-FREE",),
-    "write": ("CAST-ROLLBACK", "NOT REPLACEABLE"),
-    "compared": ("COMPARED BY RULE",),
+    "printed": ("ALLOW(printed, pre-layer zone)", "ALLOW(printed, as printed)", "ALLOW(printed, no row reaches)"),
+    "unordered": ("ALLOW(unordered, order-free)",),
+    "write": ("ALLOW(write, cast-rollback)", "ALLOW(write, not replaceable)"),
+    "compared": ("ALLOW(compared, by rule)",),
     "one-sided": (),
+    "unwritten": ("ALLOW(unwritten)",),
 }
 
 # --- printed -----------------------------------------------------------------
 
-PRINTED_FIELD = r"(types|subtypes|supertypes|colors|keyword_flags|abilities)"
+PRINTED_FIELD = r"(types|subtypes|supertypes|colors|flag_keywords|abilities)"
 DIRECT_READ = re.compile(r"\bcard_data\s*\.\s*" + PRINTED_FIELD + r"\b")
 #: A local bound to a whole card, `let card = &obj.card_data;` or `let Some(card)
 #: = ...map(|o| Arc::clone(&o.card_data)) else`, whose `card.types` is the same read.
@@ -199,6 +217,35 @@ COMPARISON_METHOD = re.compile(
 
 #: Known violations, by `codebase-state.md` item: (check, file, name) -> (item, owner).
 KNOWN = {}
+
+# --- unwritten ---------------------------------------------------------------
+
+#: The file whose enums are the words a card's text is written in.
+CARD_TEXT = SRC / "types" / "effects.rs"
+#: Where a card's text is written under `mtgsim/src`: the cards, the fixtures,
+#: the tokens and the authoring words. A test, wherever it is, is one more.
+CARD_WRITERS = ("cards/sets/", "cards/fixtures/", "cards/tokens.rs", "cards/authoring/")
+#: `Enum::Arm`, as a writer names one.
+ARM_NAMED = re.compile(r"\b([A-Z][A-Za-z0-9_]*)\s*::\s*([A-Z][A-Za-z0-9_]*)\b")
+#: The name of a function or method a writer calls.
+CALLED_BY_NAME = re.compile(r"(?:::|\.)\s*([a-z_][a-z0-9_]*)\s*\(")
+
+#: The arms nothing wrote on 2026-12-28, when the check began: valid arms,
+#: which stay, each leaving the list when a card or a test writes it. It only
+#: shrinks: a new arm is written by a card or a test the day it is added.
+UNWRITTEN = {
+    "AmountExpr::TargetPower",
+    "AmountExpr::TargetToughness",
+    "Duration::WhileEnchanted",
+    "Duration::WhileEquipped",
+    "EffectPrimitive::Fight",
+    "EffectPrimitive::PutOnBottomOfLibrary",
+    "EffectPrimitive::PutOnTopOfLibrary",
+    "EffectPrimitive::Surveil",
+    "ExtraPhasesAfter::ThisPhase",
+    "ObjectFilter::OneOf",
+    "ObjectFilter::ThisCombat",
+}
 
 
 # --- reading -----------------------------------------------------------------
@@ -411,6 +458,42 @@ def hand_written_comparisons(src: Source):
                 yield src.line_of(method.start()), f"{on}'s `{method.group(1)}` never reads {' or '.join(unread)}", "one-sided"
 
 
+def card_text_arms(src: Source):
+    """(line, `Enum::Arm`) for each arm of each enum `src` declares outside
+    test code."""
+    for m in ITEM.finditer(src.code):
+        if m.group(1) != "enum" or src.in_test(m.start()):
+            continue
+        opens = _body_start(src.code, m.end())
+        if opens is None or src.code[opens] != "{":
+            continue
+        body = ATTRIBUTE.sub(lambda a: " " * len(a.group(0)), src.code[opens + 1 : _closing(src.code, opens)])
+        for offset, part in _split_top(body):
+            if arm := re.match(r"[A-Z][A-Za-z0-9_]*", part):
+                yield src.line_of(opens + 1 + offset), f"{m.group(2)}::{arm.group(0)}"
+
+
+def arms_written(sources, test_modules, card_text: Source) -> set[str]:
+    """Every `Enum::Arm` a card, a fixture, a token, an authoring word or a
+    test names, or builds through a `pub fn` of `card_text` it calls by name."""
+    written, called = set(), set()
+    for s in sources:
+        name = relative(s.path)
+        in_src = s.path.is_relative_to(SRC)
+        writes_cards = not in_src or name.startswith(CARD_WRITERS) or name.startswith("test_support/") or name in test_modules
+        for m in ARM_NAMED.finditer(s.code):
+            if writes_cards or s.in_test(m.start()):
+                written.add(f"{m.group(1)}::{m.group(2)}")
+        for m in CALLED_BY_NAME.finditer(s.code):
+            if writes_cards or s.in_test(m.start()):
+                called.add(m.group(1))
+    for f in functions(card_text.path, SRC):
+        if f.is_pub and not f.is_test and not card_text.in_test(f.starts_at) and f.name in called:
+            for m in ARM_NAMED.finditer(card_text.code, f.opens_at, f.closes_at):
+                written.add(f"{f.owner if m.group(1) == 'Self' else m.group(1)}::{m.group(2)}")
+    return written
+
+
 # --- the run -----------------------------------------------------------------
 
 
@@ -427,19 +510,30 @@ def main() -> int:
         "write": [(s, line, what) for s in in_src for line, what in writes(s)],
         "compared": [],
         "one-sided": [],
+        "unwritten": [],
     }
     test_modules = test_files([s.path for s in in_src], SRC)
+    card_text = next((s for s in in_src if s.path == CARD_TEXT), None)
+    arms = list(card_text_arms(card_text)) if card_text else []
+    if len(arms) < 2:
+        print("invariants: types/effects.rs did not parse into enum arms; the layout this gate reads has changed.")
+        return 2
+    written = arms_written(sources, test_modules, card_text)
+    found["unwritten"] = [(card_text, line, arm) for line, arm in arms if arm not in written]
     for s in in_src:
         if relative(s.path).startswith("test_support/") or relative(s.path) in test_modules:
             continue
         for line, what, check in hand_written_comparisons(s):
             found[check].append((s, line, what))
 
-    failures, known_hit = {}, set()
+    failures, known_hit, unwritten_hit = {}, set(), set()
     for check, hits in found.items():
         for src, line, what in hits:
             name = relative(src.path)
             if line in src.covered[check]:
+                continue
+            if check == "unwritten" and what in UNWRITTEN:
+                unwritten_hit.add(what)
                 continue
             key = (check, name, what)
             if key in KNOWN:
@@ -447,31 +541,36 @@ def main() -> int:
                 continue
             failures.setdefault(check, []).append(f"{src.path.relative_to(ROOT).as_posix()}:{line}  {what}")
     stale = sorted(set(KNOWN) - known_hit)
+    no_longer_unwritten = sorted(UNWRITTEN - unwritten_hit)
 
     print(
         f"invariants: {len(in_src)} files under mtgsim/src, {len(sources) - len(in_src)} more read for iteration; "
-        f"{len(fields)} hash fields on GameState; {len(known_hit)} of {len(KNOWN)} known violations seen"
+        f"{len(fields)} hash fields on GameState; {len(known_hit)} of {len(KNOWN)} known violations seen; "
+        f"{len(arms)} arms of card text, {len(unwritten_hit)} on the list of unwritten ones"
     )
     for check, hits in found.items():
         tagged = sum(1 for s, line, _ in hits if line in s.covered[check])
         admitted = f"{tagged} tagged ({', '.join(TAGS[check])})" if TAGS[check] else "and no tag admits one"
         print(f"  {check}: {len(hits)} sites, {admitted}")
-    if not failures and not stale:
+    if not failures and not stale and not no_longer_unwritten:
         print("\nevery site is tagged, performed where PERFORMERS says, or a known violation.")
         return 0
 
     advice = {
         "printed": "Read the effective value through oracle::characteristics, or tag the statement\n"
-        "`// PRE-LAYER ZONE:` (asked before the layers can answer for it), `// AS PRINTED:` (shown, never\n"
-        "ruled on) or `// NO ROW REACHES:` (no continuous effect reaches it, so printed is effective).",
+        "`// ALLOW(printed, pre-layer zone):` (asked before the layers can answer for it), `// ALLOW(printed, as printed):` (shown, never\n"
+        "ruled on) or `// ALLOW(printed, no row reaches):` (no continuous effect reaches it, so printed is effective).",
         "unordered": "Sort what the walk collects (by id, the engine's order where no rule names one), keep the field\n"
-        "in an `ObjectTable`, or tag the statement `// ORDER-FREE:` with why no order can be observed.",
-        "write": "Propose it with execute_action / change_zone, or tag it `// NOT REPLACEABLE:` with the rule\n"
+        "in an `ObjectTable`, or tag the statement `// ALLOW(unordered, order-free):` with why no order can be observed.",
+        "write": "Propose it with execute_action / change_zone, or tag it `// ALLOW(write, not replaceable):` with the rule\n"
         "that leaves no replacement effect to watch for it (CR 614.1). A new performer is a row in PERFORMERS, which a review reads in the diff.",
         "compared": "Derive it, so every field is compared and a test that leaves one out fails. If the game makes two\n"
-        "values equal that do not look it, tag the `impl` `// COMPARED BY RULE:` with that rule.",
+        "values equal that do not look it, tag the `impl` `// ALLOW(compared, by rule):` with that rule.",
         "one-sided": "A comparison that leaves a side unread answers the same for any two values. Derive it, or read\n"
         "both sides. If a test cannot fill a field, the test writes the real value or the engine builds it.",
+        "unwritten": "No card, fixture, token, authoring word or test names the arm, so nothing can write it. If a refactor\n"
+        "left it behind, take it out; if it is a new arm, write its authoring word and a test that plays it. If only the engine builds it, as an answer and\n"
+        "no card's text, tag the arm `// ALLOW(unwritten):` with what builds it. UNWRITTEN takes no new entry.",
     }
     for check, lines in failures.items():
         print(f"\n{check}: {len(lines)} untagged site(s):\n")
@@ -481,6 +580,8 @@ def main() -> int:
     for check, name, what in stale:
         item, why = KNOWN[(check, name, what)]
         print(f"\n  KNOWN lists item {item} ({why}) at {name}, {what}, and no site matches: take the entry off.")
+    for arm in no_longer_unwritten:
+        print(f"\n  UNWRITTEN lists {arm}, which is written now, tagged or gone: take the entry off.")
     return 1
 
 

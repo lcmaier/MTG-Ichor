@@ -35,10 +35,10 @@ use mtgsim::types::card_types::CardType;
 use mtgsim::types::colors::Color;
 use mtgsim::types::costs::Cost;
 use mtgsim::types::effects::{
-    AmountExpr, Duration, Effect, EffectRecipient, ObjectFilter, ObjectSet, PlayerGroup, PlayerRef, PlayerSet, Primitive,
+    AmountExpr, Duration, Effect, EffectRecipient, ObjectFilter, ObjectSet, Players, PlayerRef, PlayerSet, EffectPrimitive,
 };
 use mtgsim::types::ids::{ObjectId, PlayerId};
-use mtgsim::types::keywords::KeywordFlag;
+use mtgsim::types::keywords::FlagKeyword;
 use mtgsim::types::replacement::{EventPattern, ReplacementDef, RetargetSpec, Rewrite, SourcePattern};
 use mtgsim::types::triggers::{
     DamageRecipient, DelayedDuration, DelayedTriggerTemplate, DelayedTurn, Multiplicity, TriggerEvent, TriggerSubject,
@@ -52,9 +52,9 @@ use mtgsim::words::display::format_event_log;
 
 /// "This creature deals `n` damage to each opponent."
 fn damage_each_opponent(n: u64) -> Effect {
-    Effect::Atom(
-        Primitive::DealDamage { amount: AmountExpr::Fixed(n), unpreventable: false },
-        EffectRecipient::EachOf(PlayerGroup::set(PlayerSet::Opponents)),
+    Effect::Instruction(
+        EffectPrimitive::DealDamage { amount: AmountExpr::Fixed(n), unpreventable: false },
+        EffectRecipient::EachOf(Players::set(PlayerSet::Opponents)),
     )
 }
 
@@ -187,7 +187,7 @@ fn tempest_fixture(words: &'static str, damage: Effect) -> Arc<CardData> {
         turn: DelayedTurn::NoneNamed,
         rules_text: words.into(),
     };
-    let create = Effect::Atom(Primitive::CreateDelayedTrigger(Box::new(end_step_damage)), EffectRecipient::Controller);
+    let create = Effect::Instruction(EffectPrimitive::CreateDelayedTrigger(Box::new(end_step_damage)), EffectRecipient::Controller);
     CardDataBuilder::new("Tempest Fixture")
         .card_type(CardType::Creature)
         .power_toughness(4, 4)
@@ -293,7 +293,7 @@ fn a_creature_unequipped_before_it_died_has_no_lifelink() {
     let (hawk, warhammer) = dragonhawk_board(&mut game);
     let bears = put_on_battlefield(&mut game, grizzly_bears(), 0);
     attach_directly(&mut game, warhammer, bears);
-    assert!(!mtgsim::oracle::characteristics::has_keyword(&game, hawk, KeywordFlag::Lifelink));
+    assert!(!mtgsim::oracle::characteristics::has_keyword(&game, hawk, FlagKeyword::Lifelink));
     sacrifice_directly(&mut game, hawk);
 
     to_the_end_step(&mut game);
@@ -343,7 +343,7 @@ fn shield_around(game: &mut GameState, player: PlayerId, mut def: ReplacementDef
 /// A 1/1 with Perilous Myr's shape: "When this creature dies, it deals
 /// `n` damage to `whom`."
 fn perilous(n: u64, whom: EffectRecipient) -> Arc<CardData> {
-    let damage = Effect::Atom(Primitive::DealDamage { amount: AmountExpr::Fixed(n), unpreventable: false }, whom);
+    let damage = Effect::Instruction(EffectPrimitive::DealDamage { amount: AmountExpr::Fixed(n), unpreventable: false }, whom);
     creature_with_abilities("Perilous Fixture", 1, 1, vec![triggered_ability("", whenever(when_it_dies(TriggerSubject::ThisObject), damage))])
 }
 
@@ -363,7 +363,7 @@ fn dies_and_resolves(game: &mut GameState, creature: ObjectId) {
 #[test]
 fn a_dies_trigger_deals_its_damage_with_the_lifelink_its_creature_died_with() {
     let mut game = setup_two_player_game();
-    let myr = put_on_battlefield(&mut game, perilous(2, EffectRecipient::EachOf(PlayerGroup::set(PlayerSet::Opponents))), 0);
+    let myr = put_on_battlefield(&mut game, perilous(2, EffectRecipient::EachOf(Players::set(PlayerSet::Opponents))), 0);
     let warhammer = put_on_battlefield(&mut game, loxodon_warhammer(), 0);
     attach_directly(&mut game, warhammer, myr);
 
@@ -386,7 +386,7 @@ fn a_creature_that_died_with_deathtouch_deals_its_ability_damage_with_deathtouch
     );
     let myr = put_on_battlefield(&mut game, perilous(2, EffectRecipient::FilteredPermanents(their_creatures)), 0);
     let giant = put_on_battlefield(&mut game, vanilla_creature(5, 5, &[]), 1);
-    give(&mut game, myr, Layer::Layer6Ability, EffectModification::GrantKeywordFlag(KeywordFlag::Deathtouch));
+    give(&mut game, myr, Layer::Layer6Ability, EffectModification::GrantFlagKeyword(FlagKeyword::Deathtouch));
 
     dies_and_resolves(&mut game, myr);
 
@@ -463,7 +463,7 @@ fn a_trigger_on_the_damage_reads_a_source_that_left_as_it_last_was() {
         excess: false,
         multiplicity: Multiplicity::PerOccurrence,
     };
-    let gain_one = Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller);
+    let gain_one = Effect::Instruction(EffectPrimitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller);
     let ward = creature_with_abilities("Ember Ward", 1, 1, vec![triggered_ability("", whenever(red_damage_to_you, gain_one))]);
     put_on_battlefield(&mut game, ward, 1);
     sacrifice_directly(&mut game, hawk);

@@ -18,9 +18,9 @@ use crate::engine::layers::board::{compute_board, compute_board_recorded, pass_m
 use crate::engine::layers::compute::{compute_non_member_recorded, LAYER_ORDER};
 use crate::engine::layers::types::{EffectId, EffectOrigin, EffectiveCharacteristics, Layer, Timestamp};
 use crate::state::game_state::GameState;
-use crate::types::effects::CounterType;
+use crate::types::effects::CounterKind;
 use crate::types::ids::{AbilityId, ObjectId};
-use crate::types::keywords::KeywordFlag;
+use crate::types::keywords::FlagKeyword;
 
 /// What the layers made of one object, and how.
 #[derive(Debug, Clone)]
@@ -60,9 +60,9 @@ pub enum AppliedBy {
     /// The object's own characteristic-defining ability (CR 604.3).
     Cda { ability: AbilityId },
     /// A keyword counter on it (CR 122.1b).
-    KeywordCounter { keyword: KeywordFlag },
+    KeywordCounter { keyword: FlagKeyword },
     /// Its +1/+1 or -1/-1 counters (CR 122.1a).
-    PtCounters { kind: CounterType, count: u32 },
+    PtCounters { kind: CounterKind, count: u32 },
     /// The copy it entered as (CR 614.1c, 707.5).
     EnteredAsCopy,
     /// An edit it entered as (CR 614.1c).

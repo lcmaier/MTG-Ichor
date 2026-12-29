@@ -14,9 +14,9 @@ misses clear the bar, so this prints what the owner reads and decides nothing.
     python plans/name_sweep_sample.py decision --seed 1861 --bar 3 --to-the-bar   # as many as a 3% bar asks
 
 **The draw.** The unit's inventory as `name_sweep_coverage.py` lists it,
-public names and private functions, ordered by a hash of the seed, the unit's
-title and each name. `--skip` and `--count` read on down the same order, so a
-second draw never repeats the first.
+public names, private functions and the other private names, ordered by a
+hash of the seed, the unit's title and each name. `--skip` and `--count` read
+on down the same order, so a second draw never repeats the first.
 
 **Each kind in its share** (the owner, 2026-12-10). The first draw's misses
 were all fields and variants, and a draw where every name is as likely can
@@ -66,8 +66,8 @@ nowhere is shown at its declaration and says so. The lines are the source's
 own, three each side, comments included, as a diff shows them.
 
 **What is folded.** The use is read cold, so the answers sit below it and
-closed: the doc sentence with where the name is declared, and a function's
-body. A use in the declaring file is cut so that it shows none of the name's
+closed: the doc sentence with where the name is declared, and the name's own
+declaration. A use in the declaring file is cut so that it shows none of the name's
 own doc comment. `--html` writes one page whose folds open on a click, for a
 reader that shows markdown's `<details>` open or as text.
 
@@ -77,6 +77,23 @@ is read nowhere else: a call names neither. Each function is as likely as any
 other name and all of its insides are read, so parameters and locals are read
 in their own share of the unit's names with no ratio chosen. The item is
 still the drawn name, and it fails on any name inside it.
+
+**Every other name's declaration** (the owner, 2026-12-29, on a struct shown
+with a doc sentence and nothing else: "it feels like the numbers in this
+sample that have function bodies are chosen completely arbitrarily"). A type
+shows its definition, a variant what it carries, a field its type, a
+variant's field its variant, a constant its type and value, each the
+source's own lines and the first `BODY` of them. A definition shows the docs
+of its fields and variants, which a later item may draw: the fold is opened
+after the use is read, and that item is then read with its answer seen.
+
+**A test shown says what else there is.** A method name two types share is
+this type's for sure only where its receiver is declared as the type a few
+lines up, and that use comes first though it sits in a test. The line above
+it then counts the lines outside tests that may use the name, and how many
+of those sit outside its own file, so a name shown in a test is not read as
+one only tests call. The count is of text matches: another type's field or
+method of the same name is in it.
 
 **What it cannot tell.** It matches text, not types. A use is sure when its
 text names the owner: `Enum::Variant`, a field inside `Enum::Variant { .. }`
@@ -175,8 +192,7 @@ def unit_names(want: str) -> tuple:
     for p in paths:
         rel = p.relative_to(ROOT).as_posix()
         if rel not in tests and coverage.unit_of(rel) == hits[0]:
-            names += [n for n in coverage.inventory(rel, p.read_text(encoding="utf-8"))
-                      if n.public or n.is_private_function()]
+            names += coverage.inventory(rel, p.read_text(encoding="utf-8"))
     return coverage.UNITS[hits[0]][0], names
 
 
@@ -290,7 +306,9 @@ def uses(n, src: Source, declared: Counter):
 
 
 def site(n, all_sources: list, declared: Counter, rng: random.Random):
-    """(source, line, unsure) for one use of `n`, or None when it is used nowhere."""
+    """(source, line, unsure, (how many lines outside tests may use it, how many
+    of those outside its own file)) for one use of `n`, or None when it is
+    used nowhere."""
     found = []
     home = n.path.rsplit("/", 1)[0]
     for src in all_sources:
@@ -309,7 +327,9 @@ def site(n, all_sources: list, declared: Counter, rng: random.Random):
         return None
     best = min(f[0] for f in found)
     rel, k = rng.choice(sorted({(rel, k) for rank, rel, k in found if rank == best}))
-    return next(s for s in all_sources if s.rel == rel), k, best[0]
+    outside_tests = {(rel, k) for rank, rel, k in found if not rank[-1]}
+    in_other_files = sum(1 for rel, _ in outside_tests if rel != n.path)
+    return next(s for s in all_sources if s.rel == rel), k, best[0], (len(outside_tests), in_other_files)
 
 
 def first_sentence(doc: str) -> str:
@@ -384,6 +404,54 @@ def signature_and_body(n, declared_in: Source) -> tuple[int, int] | None:
     return declared_in.line_at(head.start()), declared_in.line_at(min(last, len(code) - 1))
 
 
+#: What a drawn name's own declaration is shown as, folded below its doc
+#: sentence: the fold's title, the line above the listing, the declaration's
+#: first and last line, and the words for the lines past `BODY`.
+Declaration = namedtuple("Declaration", "summary lead first last runs_on")
+TYPE_KINDS = ("struct", "enum", "union", "trait")
+
+
+def declaration(n, declared_in: Source) -> Declaration | None:
+    """What declares `n`: a function's signature and body, a type's definition
+    through its closing brace, a variant with its payload, a field's own line
+    (its variant's, for a variant's field), a constant through its `;`."""
+    if n.kind in ("fn", "method"):
+        span = signature_and_body(n, declared_in)
+        return None if span is None else Declaration("Its signature and body", "Its parameters and locals", *span, "Its body runs")
+    # `->` and `=>` would read as closing a generic's `<`.
+    code = declared_in.text.replace("->", "  ").replace("=>", "  ")
+    start = sum(len(line) + 1 for line in declared_in.code[: n.line - 1])
+    if n.kind in TYPE_KINDS:
+        head = re.compile(rf"\b{n.kind}\s+{re.escape(n.name)}\b").search(code, start)
+        if head is None or declared_in.line_at(head.start()) != n.line:
+            return None
+        j = head.end()
+        depth = 0
+        while j < len(code) and not (depth == 0 and code[j] in "{(;"):
+            depth += (code[j] == "<") - (code[j] == ">")
+            j += 1
+        if j < len(code) and code[j] == "(":
+            j = code.find(";", _closing(code, j))
+        elif j < len(code) and code[j] == "{":
+            j = _closing(code, j)
+        return Declaration("Its definition", "What it holds", n.line, declared_in.line_at(min(j, len(code) - 1)), "Its definition runs")
+    # A variant, a field, a constant, a type alias: through the `,` or `;` that ends it, or to
+    # the brace that closes its type where it is the last one and has no comma.
+    j, depth = start, 0
+    while j < len(code):
+        depth += (code[j] in "({[<") - (code[j] in ")}]>")
+        if depth < 0 or (depth == 0 and code[j] in ",;"):
+            break
+        j += 1
+    last = max(n.line, declared_in.line_at(min(j, len(code) - 1)) - (depth < 0))
+    if n.kind == "variant":
+        return Declaration("Its declaration", "What it carries", n.line, last, "Its declaration runs")
+    if n.kind == "field" and "::" in n.owner:
+        # Inventoried at its variant's line, and read with the variant's other fields.
+        return Declaration("Its variant's declaration", "The variant it is a field of", n.line, last, "The variant runs")
+    return Declaration("Its declaration", "Its type" if n.kind == "field" else "Its type and value", n.line, last, "Its declaration runs")
+
+
 def without_its_own_doc(n, src: Source, k: int, lo: int, hi: int) -> tuple[int, int]:
     """The window `lo..hi` around a use at line `k` of the file that declares
     `n`, cut so that it shows none of `n`'s doc comment."""
@@ -422,9 +490,9 @@ def subject(n, src: Source, k: int, lo: int) -> tuple[str, int, int] | None:
 
 
 #: One drawn name as it is shown: its use at line `k` of `src`, the lines
-#: `lo..hi` around it, its doc line, its function's first and last line, and
-#: the subject its use reads it off.
-Item = namedtuple("Item", "number name note src k lo hi doc declared_in whole subject")
+#: `lo..hi` around it, its doc line, its own declaration, and the subject its
+#: use reads it off.
+Item = namedtuple("Item", "number name note src k lo hi doc declared_in declaration subject")
 
 
 def declared_line(n) -> str:
@@ -444,14 +512,14 @@ def as_markdown(heading: str, intro: str, items: list) -> str:
             out.append("```rust\n" + "\n".join(item.src.lines[first - 1 : last]) + "\n```\n")
         out.append("```rust\n" + "\n".join(item.src.lines[item.lo - 1 : item.hi]) + "\n```\n")
         out.append(f"<details><summary>Its doc sentence</summary>\n\n{declared_line(n)}\n{item.doc}\n\n</details>\n")
-        if item.whole is not None:
-            first, last = item.whole
-            shown = min(last, first + BODY - 1)
-            out.append("<details><summary>Its signature and body</summary>\n")
-            out.append(f"Its parameters and locals, `{n.path}:{first}`:\n")
-            out.append("```rust\n" + "\n".join(item.declared_in.lines[first - 1 : shown]) + "\n```\n")
-            if shown < last:
-                out.append(f"Its body runs {last - shown} lines more, not shown.\n")
+        if item.declaration is not None:
+            d = item.declaration
+            shown = min(d.last, d.first + BODY - 1)
+            out.append(f"<details><summary>{d.summary}</summary>\n")
+            out.append(f"{d.lead}, `{n.path}:{d.first}`:\n")
+            out.append("```rust\n" + "\n".join(item.declared_in.lines[d.first - 1 : shown]) + "\n```\n")
+            if shown < d.last:
+                out.append(f"{d.runs_on} {d.last - shown} lines more, not shown.\n")
             out.append("</details>\n")
     return "\n".join(out)
 
@@ -498,13 +566,13 @@ def as_html(heading: str, intro: str, items: list) -> str:
             out.append(listing(item.src.lines[first - 1 : last], first))
         out.append(listing(item.src.lines[item.lo - 1 : item.hi], item.lo, item.k))
         out.append(f"<details><summary>Its doc sentence</summary><p>{prose(declared_line(n))}<br>{prose(item.doc)}</p></details>")
-        if item.whole is not None:
-            first, last = item.whole
-            shown = min(last, first + BODY - 1)
-            more = f"<p>Its body runs {last - shown} lines more, not shown.</p>" if shown < last else ""
-            out.append(f"<details><summary>Its signature and body</summary>"
-                       f"<p>Its parameters and locals, <code>{html.escape(n.path)}:{first}</code>:</p>"
-                       f"{listing(item.declared_in.lines[first - 1 : shown], first)}{more}</details>")
+        if item.declaration is not None:
+            d = item.declaration
+            shown = min(d.last, d.first + BODY - 1)
+            more = f"<p>{d.runs_on} {d.last - shown} lines more, not shown.</p>" if shown < d.last else ""
+            out.append(f"<details><summary>{html.escape(d.summary)}</summary>"
+                       f"<p>{html.escape(d.lead)}, <code>{html.escape(n.path)}:{d.first}</code>:</p>"
+                       f"{listing(item.declared_in.lines[d.first - 1 : shown], d.first)}{more}</details>")
     out.append("</body></html>")
     return "\n".join(out)
 
@@ -651,7 +719,8 @@ def main() -> int:
              "Every name is declared in this unit, and each is shown at one real use, "
              "which is most often in another folder: a reader meets a name where it is used, "
              "with its declaration nowhere in sight. Say what the name is or does from the use alone. "
-             "Then open its doc sentence, and for a function its signature and body: "
+             "Then open its doc sentence and its own declaration, a function's signature and body, "
+             "a type's definition, a variant with what it carries, a field with its type: "
              "both are folded away below the use, so that neither is read first. "
              "Mark a number where, reviewing a diff that held these lines, you would open another file "
              "to say what the name is or does; where the sentence misleads; "
@@ -666,16 +735,20 @@ def main() -> int:
             src, k, note = declared_in, n.line, "Used nowhere else; its declaration:"
             lo, hi = k, min(len(src.lines), k + AROUND)
         else:
-            src, k, unsure = found
-            note = "Used in a test:" if src.is_test(k) else "Used:"
+            src, k, unsure, (outside_tests, in_other_files) = found
+            note = "Used:"
+            if src.is_test(k):
+                # The count is of text matches, another type's field or method of the same name among them.
+                lines = "1 line" if outside_tests == 1 else f"{outside_tests} lines"
+                note = (f"Shown in a test. Outside tests {lines} may use it, {in_other_files} outside its own file, "
+                        "and the script could put none first:" if outside_tests else "Used in a test:")
             if unsure:
                 print(f"unsure: {i}. {n.full()} at {src.rel}:{k}", file=sys.stderr)
             lo, hi = max(1, k - AROUND), min(len(src.lines), k + AROUND)
             if src is declared_in:
                 lo, hi = without_its_own_doc(n, src, k, lo, hi)
-        whole = signature_and_body(n, declared_in) if n.kind in ("fn", "method") else None
         read_off = subject(n, src, k, lo) if found is not None and n.kind in ("method", "field") else None
-        items.append(Item(i, n, note, src, k, lo, hi, doc_of(n, declared_in), declared_in, whole, read_off))
+        items.append(Item(i, n, note, src, k, lo, hi, doc_of(n, declared_in), declared_in, declaration(n, declared_in), read_off))
     print((as_html if args.html else as_markdown)(heading, intro, items))
     return 0
 

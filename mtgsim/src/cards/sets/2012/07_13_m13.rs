@@ -7,7 +7,7 @@ use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
 use crate::types::effects::PlayerSet;
-use crate::types::keywords::KeywordFlag;
+use crate::types::keywords::FlagKeyword;
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::replacement::{AmountRewrite, EventPattern, ReplacementDef, Rewrite};
 
@@ -37,7 +37,7 @@ use crate::types::replacement::{AmountRewrite, EventPattern, ReplacementDef, Rew
 ///   is higher than your current life total, the effect will cause you to gain
 ///   life equal to the difference ... 3 life and 'becomes 10' ... will actually
 ///   become 17."* → **no facility**: CR 119.5's set-life-total is
-///   `Primitive::SetLifeTotal`, which RE-6 builds. It is the same board as
+///   `EffectPrimitive::SetLifeTotal`, which RE-6 builds. It is the same board as
 ///   Alhammarret's Archive's first ruling and Skullcrack's fourth, so one
 ///   primitive closes three (`codebase-state.md` item 123).
 pub fn rhox_faithmender() -> Arc<CardData> {
@@ -48,7 +48,7 @@ pub fn rhox_faithmender() -> Arc<CardData> {
         .subtype(Subtype::Creature(CreatureType::Rhino))
         .subtype(Subtype::Creature(CreatureType::Monk))
         .power_toughness(1, 5)
-        .keyword_flag(KeywordFlag::Lifelink)
+        .flag_keyword(FlagKeyword::Lifelink)
         .rules_text("Lifelink\nIf you would gain life, you gain twice that much life instead.")
         .ability(static_replacement("If you would gain life, you gain twice that much life instead.",
             ReplacementDef::new(

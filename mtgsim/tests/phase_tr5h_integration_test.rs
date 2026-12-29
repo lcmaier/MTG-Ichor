@@ -27,12 +27,12 @@ use mtgsim::test_support::{
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{
-    ObjectSet, AmountExpr, Condition, Duration, Effect, EffectRecipient, ObjectFilter, PlayerRef, PlayerSet, Primitive, SelectionFilter,
+    ObjectSet, AmountExpr, Condition, Duration, Effect, EffectRecipient, ObjectFilter, PlayerRef, PlayerSet, EffectPrimitive, ObjectOrPlayerFilter,
     TargetCount,
 };
 use mtgsim::types::history::{CountIs, HistoryCount, HistorySpan, ObjectFact, TurnFact};
 use mtgsim::types::ids::{new_ability_id, ObjectId, ObjectOrPlayerId, PlayerId};
-use mtgsim::types::keywords::KeywordFlag;
+use mtgsim::types::keywords::FlagKeyword;
 use mtgsim::types::triggers::Lki;
 use mtgsim::types::mana::ManaCost;
 use mtgsim::autopilot::mana_window_stop::ManaWindowStop;
@@ -77,9 +77,9 @@ fn spells_you_cast(of: Option<ObjectFilter>) -> HistoryCount {
 
 /// +`n`/+0 until end of turn on `id`, the way a resolving pump spell gives it.
 fn pump_power(game: &mut GameState, id: ObjectId, n: u64) {
-    let pump = Effect::Atom(
-        Primitive::ModifyPowerToughness(AmountExpr::Fixed(n), AmountExpr::Fixed(0), Duration::UntilEndOfTurn),
-        EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
+    let pump = Effect::Instruction(
+        EffectPrimitive::ModifyPowerToughness(AmountExpr::Fixed(n), AmountExpr::Fixed(0), Duration::UntilEndOfTurn),
+        EffectRecipient::Target(ObjectOrPlayerFilter::Creature, TargetCount::Exactly(1)),
     );
     let source = put_in_hand(game, quiet_ritual(), 0);
     let ctx = ResolutionContext {
@@ -105,15 +105,15 @@ fn a_rows_frame_sees_the_rows_of_its_own_window() {
     let banner = CardDataBuilder::new("Lifted Banner")
         .card_type(CardType::Enchantment)
         .ability(textless_static(Effect::Conditional(
-            Condition::ThisTurn(HistoryCount { players: PlayerSet::You, fact: TurnFact::LifeGainEvents, of: None }, CountIs::AtLeast(1)),
-            Box::new(Effect::Atom(
-                Primitive::ModifyPowerToughness(AmountExpr::Fixed(1), AmountExpr::Fixed(0), Duration::WhileSourceOnBattlefield),
+            Condition::History(HistorySpan::ThisTurn, HistoryCount { players: PlayerSet::You, fact: TurnFact::LifeGainEvents, of: None }, CountIs::AtLeast(1)),
+            Box::new(Effect::Instruction(
+                EffectPrimitive::ModifyPowerToughness(AmountExpr::Fixed(1), AmountExpr::Fixed(0), Duration::WhileThisObjectOnBattlefield),
                 EffectRecipient::FilteredPermanents(ObjectFilter::ByType(CardType::Creature)),
             )),
         )))
         .build();
     put_on_battlefield(&mut game, banner, 0);
-    let linker = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[KeywordFlag::Lifelink]), 0);
+    let linker = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[FlagKeyword::Lifelink]), 0);
     assert_eq!(get_effective_power(&game, linker), Some(2), "no life gained yet");
 
     let damage = GameAction::DealDamage {
@@ -138,7 +138,7 @@ fn a_count_narrowed_by_what_its_spells_were() {
     let mut game = setup_two_player_game();
     let watcher = put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 0);
     let noncreature = ObjectFilter::Not(Box::new(ObjectFilter::ByType(CardType::Creature)));
-    let cast_one = Condition::ThisTurn(spells_you_cast(Some(noncreature)), CountIs::AtLeast(1));
+    let cast_one = Condition::History(HistorySpan::ThisTurn, spells_you_cast(Some(noncreature)), CountIs::AtLeast(1));
     let holds = |game: &GameState| settled_holds(&cast_one, game, watcher, None, ConditionReferents::NONE);
 
     cast_and_resolve(&mut game, 0, free_spell("Clockwork Pup", CardType::Creature, Effect::Sequence(Vec::new())));
@@ -158,7 +158,7 @@ fn a_narrowed_count_reads_the_object_as_its_row_kept_it() {
     let plain = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     let power_three = mtgsim::cards::authoring::power_at_least(3);
     let died = HistoryCount { players: PlayerSet::You, fact: TurnFact::ControlledCreaturesDied, of: Some(Box::new(power_three)) };
-    let one_big_one_died = Condition::ThisTurn(died, CountIs::Exactly(1));
+    let one_big_one_died = Condition::History(HistorySpan::ThisTurn, died, CountIs::Exactly(1));
 
     pump_power(&mut game, pumped, 2);
     for creature in [pumped, plain] {
@@ -176,7 +176,7 @@ fn an_amount_reads_a_history_count_as_a_spell_resolves() {
     let mut game = setup_two_player_game();
     game.execute_action(GameAction::LoseLife { player: 0, amount: 3, damage_source: None }, &test_ctx()).unwrap();
     let lost = HistoryCount { players: PlayerSet::You, fact: TurnFact::LifeLost, of: None };
-    let second_wind = Effect::Atom(Primitive::GainLife(AmountExpr::History(HistorySpan::ThisTurn, Box::new(lost))), EffectRecipient::Controller);
+    let second_wind = Effect::Instruction(EffectPrimitive::GainLife(AmountExpr::History(HistorySpan::ThisTurn, Box::new(lost))), EffectRecipient::Controller);
     cast_and_resolve(&mut game, 0, free_spell("Second Wind", CardType::Sorcery, second_wind));
     assert_eq!(game.players[0].life_total, 20, "lost 3, gained 3");
 
@@ -184,7 +184,7 @@ fn an_amount_reads_a_history_count_as_a_spell_resolves() {
     // this turn", after a creature spell and with the sorcery itself cast.
     cast_and_resolve(&mut game, 0, free_spell("Clockwork Pup", CardType::Creature, Effect::Sequence(Vec::new())));
     let creature_spells = spells_you_cast(Some(ObjectFilter::ByType(CardType::Creature)));
-    let gain = Effect::Atom(Primitive::GainLife(AmountExpr::History(HistorySpan::ThisTurn, Box::new(creature_spells))), EffectRecipient::Controller);
+    let gain = Effect::Instruction(EffectPrimitive::GainLife(AmountExpr::History(HistorySpan::ThisTurn, Box::new(creature_spells))), EffectRecipient::Controller);
     cast_and_resolve(&mut game, 0, free_spell("Herd Census", CardType::Sorcery, gain));
     assert_eq!(game.players[0].life_total, 21, "one creature spell among three");
 }
@@ -197,8 +197,8 @@ fn an_amount_reads_a_history_count_in_a_layer() {
     let spells = AmountExpr::History(HistorySpan::ThisTurn, Box::new(spells_you_cast(None)));
     let banner = CardDataBuilder::new("Rally Banner")
         .card_type(CardType::Enchantment)
-        .ability(textless_static(Effect::Atom(
-            Primitive::ModifyPowerToughness(spells, AmountExpr::Fixed(0), Duration::WhileSourceOnBattlefield),
+        .ability(textless_static(Effect::Instruction(
+            EffectPrimitive::ModifyPowerToughness(spells, AmountExpr::Fixed(0), Duration::WhileThisObjectOnBattlefield),
             EffectRecipient::FilteredPermanents(ObjectFilter::ByType(CardType::Creature)),
         )))
         .build();
@@ -225,7 +225,7 @@ fn loaded(history: &str) -> (mtgsim::state::game::Game, ObjectId) {
 #[test]
 fn a_named_cast_loads_as_its_printed_card_and_saves_by_name() {
     let count_holds = |game: &GameState, source, count: HistoryCount, is| {
-        settled_holds(&Condition::ThisTurn(count, is), game, source, None, ConditionReferents::NONE)
+        settled_holds(&Condition::History(HistorySpan::ThisTurn, count, is), game, source, None, ConditionReferents::NONE)
     };
     let (game, bears) = loaded("player 0 this turn: spells cast 2, cast Lightning Bolt");
     assert!(count_holds(&game.state, bears, spells_you_cast(None), CountIs::Exactly(3)), "two unnamed and one named");
@@ -244,7 +244,7 @@ fn a_named_cast_loads_as_its_printed_card_and_saves_by_name() {
 #[should_panic(expected = "without naming its objects")]
 fn narrowing_an_unnamed_count_is_loud() {
     let (game, bears) = loaded("player 0 this turn: spells cast 2");
-    let instants = Condition::ThisTurn(spells_you_cast(Some(ObjectFilter::ByType(CardType::Instant))), CountIs::AtLeast(1));
+    let instants = Condition::History(HistorySpan::ThisTurn, spells_you_cast(Some(ObjectFilter::ByType(CardType::Instant))), CountIs::AtLeast(1));
     settled_holds(&instants, &game.state, bears, None, ConditionReferents::NONE);
 }
 
@@ -283,8 +283,8 @@ fn dealt_combat_damage_to_an_opponent_reads_whom_and_how() {
 fn anthem_of(amount: AmountExpr) -> Arc<CardData> {
     CardDataBuilder::new("Measuring Totem")
         .card_type(CardType::Artifact)
-        .ability(textless_static(Effect::Atom(
-            Primitive::ModifyPowerToughness(amount, AmountExpr::Fixed(0), Duration::WhileSourceOnBattlefield),
+        .ability(textless_static(Effect::Instruction(
+            EffectPrimitive::ModifyPowerToughness(amount, AmountExpr::Fixed(0), Duration::WhileThisObjectOnBattlefield),
             EffectRecipient::FilteredPermanents(ObjectFilter::ByType(CardType::Creature)),
         )))
         .build()
@@ -348,7 +348,7 @@ fn a_gone_sources_history_filter_reads_its_owner_off_its_last_known_information(
     game.battlefield.remove(&relic);
     game.objects.remove(&relic);
     let owners_spells = spells_you_cast(Some(ObjectFilter::ByOwner(PlayerRef::Owner)));
-    let cast_one = Condition::ThisTurn(owners_spells, CountIs::AtLeast(1));
+    let cast_one = Condition::History(HistorySpan::ThisTurn, owners_spells, CountIs::AtLeast(1));
     let referents = ConditionReferents { source_lki: Some(&lki), ..ConditionReferents::NONE };
     assert!(settled_holds(&cast_one, &game, relic, Some(0), referents), "player 0 owned both");
 }

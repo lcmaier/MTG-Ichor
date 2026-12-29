@@ -76,7 +76,7 @@ These follow, and the decisions rest on them.
   `card_data.name` for any id in any zone, face down or not.
 - **A cast is silent until CR 601.2i.** The move onto the stack at 601.2a
   and a rewind's move back announce nothing (`engine/zones.rs:37`, the
-  `// CAST-ROLLBACK:` tag: "nothing may observe it"). So what a player was
+  `// ALLOW(write, cast-rollback):` tag: "nothing may observe it"). So what a player was
   shown is written where a move is announced, never where it is performed.
 - **The referee's records are whole by design**: the decision log's start holds
   every deck and the seed, a `decision` trace record every offered option,
@@ -561,7 +561,7 @@ sight (34), and a change to a card in a library (40).
   review round 3: "failed and rewound cast is not observable; this matches
   behavior in Arena"). The record is written where a move is announced, so
   a spell is seen at CR 601.2i, and one rewound before it (CR 732.1) never
-  was: `fuzz_games` counts those as "Actions reversed". The `// CAST-ROLLBACK:`
+  was: `fuzz_games` counts those as "Actions reversed". The `// ALLOW(write, cast-rollback):`
   tag's rule that a rewind is unobservable stands.
 
 ### Decision 2 — where the record is stored

@@ -560,7 +560,7 @@ fn test_castable_spells_offers_an_enforcer_the_board_made_affordable() {
     );
 }
 
-/// `CostChange::ReduceGeneric(SourcePower)` — Golden-Tail Trainer's shape, on
+/// `CostChange::ReduceGeneric(ThisObjectsPower)` — Golden-Tail Trainer's shape, on
 /// a fixture, because the printed card's other half is an attack trigger.
 ///
 /// The claim is `cost-architecture.md` §3.7's, stated as a board: the amount

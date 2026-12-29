@@ -81,7 +81,7 @@ pub fn dark_sphere() -> Arc<CardData> {
 ///
 /// **CR 106.12b's "of a specific type", and the one of its six printed cards
 /// that registers whole today.** An activated ability whose effect is Fog's
-/// shape — `Primitive::CreateReplacement` until end of turn — with
+/// shape — `EffectPrimitive::CreateReplacement` until end of turn — with
 /// `Instead(ProduceMana { Blue, ReplacedAmount })`: every unit retyped, the
 /// amount kept. "A land you control" is the pattern's `source` filter, asked
 /// of the tapped permanent at the proposal, and it is on the pattern rather

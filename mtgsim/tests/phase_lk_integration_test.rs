@@ -29,10 +29,10 @@ use mtgsim::test_support::{
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{
-    AmountExpr, Duration, Effect, EffectRecipient, ObjectFilter, PlayerRef, Primitive,
+    AmountExpr, Duration, Effect, EffectRecipient, ObjectFilter, PlayerRef, EffectPrimitive,
 };
 use mtgsim::types::ids::ObjectId;
-use mtgsim::types::keywords::KeywordFlag;
+use mtgsim::types::keywords::FlagKeyword;
 use mtgsim::types::zones::Zone;
 
 /// A vanilla 1/1 for player 0 — what Wonder's grant is asserted against.
@@ -59,11 +59,11 @@ fn test_a_static_ability_functions_from_a_graveyard() {
     let bear = a_creature(&mut game);
     put_on_battlefield(&mut game, printings::island(), 0);
 
-    assert!(!has_keyword(&game, bear, KeywordFlag::Flying), "no Wonder yet");
+    assert!(!has_keyword(&game, bear, FlagKeyword::Flying), "no Wonder yet");
 
     put_in_graveyard(&mut game, wonder(), 0);
     assert!(
-        has_keyword(&game, bear, KeywordFlag::Flying),
+        has_keyword(&game, bear, FlagKeyword::Flying),
         "CR 113.6b — Wonder's ability functions from the graveyard, and the grant \
          lands on a creature on the battlefield"
     );
@@ -84,11 +84,11 @@ fn test_the_same_ability_does_not_function_from_the_battlefield() {
 
     let wonder_id = put_on_battlefield(&mut game, wonder(), 0);
     assert!(
-        has_keyword(&game, wonder_id, KeywordFlag::Flying),
+        has_keyword(&game, wonder_id, FlagKeyword::Flying),
         "its own printed flying is unaffected"
     );
     assert!(
-        !has_keyword(&game, bear, KeywordFlag::Flying),
+        !has_keyword(&game, bear, FlagKeyword::Flying),
         "CR 113.6b — on the battlefield the granting ability does not function"
     );
 }
@@ -99,17 +99,17 @@ fn test_the_same_ability_does_not_function_from_the_battlefield() {
 /// With Wonder in the graveyard and no Island, the ability *functions* — the
 /// row is registered — and its condition is false, so nothing is granted.
 /// Playing an Island turns it on with no zone change at all, which is the
-/// distinction `Condition::All` is carrying.
+/// distinction `Condition::AllOf` is carrying.
 #[test]
 fn test_the_island_clause_is_an_ordinary_condition_not_a_zone_statement() {
     let mut game = setup_two_player_game();
     let bear = a_creature(&mut game);
     put_in_graveyard(&mut game, wonder(), 0);
 
-    assert!(!has_keyword(&game, bear, KeywordFlag::Flying), "no Island");
+    assert!(!has_keyword(&game, bear, FlagKeyword::Flying), "no Island");
 
     put_on_battlefield(&mut game, printings::island(), 0);
-    assert!(has_keyword(&game, bear, KeywordFlag::Flying), "an Island");
+    assert!(has_keyword(&game, bear, FlagKeyword::Flying), "an Island");
 
     // A Forest is not an Island, and "you control" is CR 109.5's controller of
     // the source — which off the battlefield is its owner (CR 108.4). An
@@ -119,7 +119,7 @@ fn test_the_island_clause_is_an_ordinary_condition_not_a_zone_statement() {
     put_in_graveyard(&mut game, wonder(), 0);
     put_on_battlefield(&mut game, printings::island(), 1);
     assert!(
-        !has_keyword(&game, bear, KeywordFlag::Flying),
+        !has_keyword(&game, bear, FlagKeyword::Flying),
         "CR 109.5 — 'you' is the source's own side, and this Island is not theirs"
     );
 }
@@ -138,12 +138,12 @@ fn test_leaving_the_named_zone_retires_the_effect() {
     let bear = a_creature(&mut game);
     put_on_battlefield(&mut game, printings::island(), 0);
     let wonder_id = put_in_graveyard(&mut game, wonder(), 0);
-    assert!(has_keyword(&game, bear, KeywordFlag::Flying));
+    assert!(has_keyword(&game, bear, FlagKeyword::Flying));
 
     game.change_zone(wonder_id, Zone::Exile, ZoneChangeAct::Put, &test_ctx())
         .expect("it is exiled");
     assert!(
-        !has_keyword(&game, bear, KeywordFlag::Flying),
+        !has_keyword(&game, bear, FlagKeyword::Flying),
         "CR 113.6b — in exile the ability does not function"
     );
 }
@@ -167,11 +167,11 @@ fn test_an_anthem_in_a_graveyard_does_not_apply_it() {
         "Graveyard Anthem",
         2,
         2,
-        vec![textless_static(Effect::Atom(
-            Primitive::ModifyPowerToughness(
+        vec![textless_static(Effect::Instruction(
+            EffectPrimitive::ModifyPowerToughness(
                 AmountExpr::Fixed(1),
                 AmountExpr::Fixed(1),
-                Duration::WhileSourceOnBattlefield,
+                Duration::WhileThisObjectOnBattlefield,
             ),
             EffectRecipient::FilteredPermanents(ObjectFilter::And(
                 Box::new(ObjectFilter::ByType(CardType::Creature)),
@@ -258,7 +258,7 @@ fn test_yixlid_jailer_turns_wonder_off_through_the_existence_check() {
     let bear = a_creature(&mut game);
     put_on_battlefield(&mut game, printings::island(), 0);
     let wonder_id = put_in_graveyard(&mut game, wonder(), 0);
-    assert!(has_keyword(&game, bear, KeywordFlag::Flying));
+    assert!(has_keyword(&game, bear, FlagKeyword::Flying));
 
     let jailer = put_on_battlefield(&mut game, yixlid_jailer(), 1);
     assert!(
@@ -266,7 +266,7 @@ fn test_yixlid_jailer_turns_wonder_off_through_the_existence_check() {
         "LJ — the Jailer reaches into the graveyard and strips Wonder's ability"
     );
     assert!(
-        !has_keyword(&game, bear, KeywordFlag::Flying),
+        !has_keyword(&game, bear, FlagKeyword::Flying),
         "CR 604.2 — an ability the source no longer has generates no effect"
     );
 
@@ -275,7 +275,7 @@ fn test_yixlid_jailer_turns_wonder_off_through_the_existence_check() {
     game.change_zone(jailer, Zone::Graveyard, ZoneChangeAct::Destroyed, &test_ctx())
         .expect("it dies");
     assert!(
-        has_keyword(&game, bear, KeywordFlag::Flying),
+        has_keyword(&game, bear, FlagKeyword::Flying),
         "the Jailer is gone, so Wonder's ability is back on its frame"
     );
 }

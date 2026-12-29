@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use crate::cards::authoring::{
-    another, at_beginning_of, create_delayed_trigger, enters, exile, referred, return_to_the_battlefield, target_permanent, triggered_ability,
+    another, at_beginning_of, create_delayed_trigger, enters, exile, objects_moved_or_made_this_way, referenced_objects_or_players, return_to_the_battlefield, target_permanent, triggered_ability,
     whenever, Whose,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
@@ -11,7 +11,7 @@ use crate::state::game_state::StepType;
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
 use crate::types::effects::{Effect, ObjectFilter, ReturnUnder};
-use crate::types::keywords::KeywordFlag;
+use crate::types::keywords::FlagKeyword;
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::triggers::{DelayedDuration, DelayedTriggerTemplate, DelayedTurn, TriggerSubject};
 
@@ -24,8 +24,8 @@ use crate::types::triggers::{DelayedDuration, DelayedTriggerTemplate, DelayedTur
 /// > card to the battlefield under its owner's control at the beginning of
 /// > the next end step.
 ///
-/// The exile is remembered (`Effect::Remember`), so "that card" is the card
-/// in exile, by identity: a token ceases to exist there (CR 704.5d) and the
+/// The delayed trigger refers to what the exile moved, so "that card" is the
+/// card in exile, by identity: a token ceases to exist there (CR 704.5d) and the
 /// trigger finds nothing, and so does a card that left exile in the
 /// meantime (CR 603.7c, 400.7). The delayed trigger is Flickerwisp's and its
 /// controller's as the enters trigger resolved (CR 603.7e).
@@ -55,7 +55,7 @@ pub fn flickerwisp() -> Arc<CardData> {
     let return_it = DelayedTriggerTemplate {
         def: Arc::new(whenever(
             at_beginning_of(StepType::End, Whose::Each),
-            return_to_the_battlefield(referred(), ReturnUnder::Owner),
+            return_to_the_battlefield(referenced_objects_or_players(), ReturnUnder::Owner),
         )),
         duration: DelayedDuration::Once,
         turn: DelayedTurn::NoneNamed,
@@ -67,7 +67,7 @@ pub fn flickerwisp() -> Arc<CardData> {
         .card_type(CardType::Creature)
         .subtype(Subtype::Creature(CreatureType::Elemental))
         .power_toughness(3, 1)
-        .keyword_flag(KeywordFlag::Flying)
+        .flag_keyword(FlagKeyword::Flying)
         .rules_text(&format!("Flying
 {text}"))
         .ability(triggered_ability(
@@ -75,8 +75,8 @@ pub fn flickerwisp() -> Arc<CardData> {
             whenever(
                 enters(TriggerSubject::ThisObject),
                 Effect::Sequence(vec![
-                    Effect::Remember(Box::new(exile(target_permanent(another(ObjectFilter::All))))),
-                    create_delayed_trigger(return_it),
+                    exile(target_permanent(another(ObjectFilter::All))),
+                    create_delayed_trigger(return_it).referring_to(objects_moved_or_made_this_way()),
                 ]),
             ),
         ))

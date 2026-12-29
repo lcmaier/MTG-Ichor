@@ -30,7 +30,7 @@ use mtgsim::test_support::{
     install_trace, place_vanilla_creature, set_attacking, set_blocked_by, set_blocking,
     setup_two_player_game, test_ctx, TraceBuffer,
 };
-use mtgsim::types::effects::CounterType;
+use mtgsim::types::effects::CounterKind;
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::decision::question::{Reask, Question, DecisionOption};
 use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider, ClientPreferences};
@@ -50,7 +50,7 @@ fn shield_board() -> (GameState, ObjectId, ObjectId, ObjectId) {
     game.execute_action(
         GameAction::AddCounters {
             subject: ObjectOrPlayerId::Object(attacker),
-            counter: CounterType::Shield,
+            counter: CounterKind::Shield,
             n: 2,
             by: 0,
         },

@@ -126,7 +126,7 @@ pub fn demonic_pact() -> Arc<CardData> {
             whenever(
                 at_beginning_of(StepType::Upkeep, Whose::Yours),
                 choose_one_not_chosen_before(
-                    ChosenBefore::WhileItExists,
+                    ChosenBefore::WhileTheObjectExists,
                     [
                         Effect::Sequence(vec![deal_damage(any_target(), 4), you().gain_life(4)]),
                         target_opponent().discard(2),
@@ -154,7 +154,7 @@ pub fn demonic_pact() -> Arc<CardData> {
 /// and the answer is now `GameAction::CreateTokenIn` — the token is created in
 /// exile.
 ///
-/// Every piece exists since RC-4b and RD-2: `Primitive::CreateReplacement`
+/// Every piece exists since RC-4b and RD-2: `EffectPrimitive::CreateReplacement`
 /// with an `UntilEndOfTurn` row, `EventPattern::EnterBattlefield { cast:
 /// Some(false) }`, a creature filter over the CR 614.12 frame, and
 /// `Instead(ZoneChangeTo { Exile })`. "A creature" is every creature — no

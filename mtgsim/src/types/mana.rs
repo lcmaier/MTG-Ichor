@@ -378,7 +378,7 @@ impl ManaRestriction {
 pub enum ManaGrant {
     /// The spell cast using this mana gains a keyword
     /// (e.g. haste from Arena of Glory, uncounterable from Cavern of Souls)
-    GrantKeywordFlag(crate::types::keywords::KeywordFlag),
+    GrantFlagKeyword(crate::types::keywords::FlagKeyword),
     // A grant that triggers when the mana is spent (CR 106.6, 603) waits for a
     // `TriggerEvent` that watches the spending; none does.
 }
@@ -1256,7 +1256,7 @@ mod tests {
             mana_type: ManaType::Green,
             source_id: None,
             restrictions: vec![ManaRestriction::OnlyForSpellTypes(vec![CardType::Creature])],
-            grants: vec![ManaGrant::GrantKeywordFlag(crate::types::keywords::KeywordFlag::Haste)],
+            grants: vec![ManaGrant::GrantFlagKeyword(crate::types::keywords::FlagKeyword::Haste)],
             persistence: ManaPersistence::Normal,
         });
         assert_eq!(pool.special_atoms().len(), 2);
@@ -1351,7 +1351,7 @@ mod tests {
             mana_type: ManaType::Green,
             source_id: None,
             restrictions: vec![ManaRestriction::OnlyForSpellTypes(vec![CardType::Creature])],
-            grants: vec![ManaGrant::GrantKeywordFlag(crate::types::keywords::KeywordFlag::Haste)],
+            grants: vec![ManaGrant::GrantFlagKeyword(crate::types::keywords::FlagKeyword::Haste)],
             persistence: ManaPersistence::Normal,
         };
         pool.add_special(atom_with_grant);
@@ -1366,7 +1366,7 @@ mod tests {
         assert_eq!(grants.len(), 1);
         assert_eq!(
             grants[0],
-            ManaGrant::GrantKeywordFlag(crate::types::keywords::KeywordFlag::Haste)
+            ManaGrant::GrantFlagKeyword(crate::types::keywords::FlagKeyword::Haste)
         );
         // Second drain returns empty
         assert!(pool.drain_spent_grants().is_empty());

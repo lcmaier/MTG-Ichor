@@ -101,7 +101,7 @@ fn would_be_rows(
     let Some(obj) = game.objects.get(&object) else {
         return Vec::new();
     };
-    // PRE-LAYER ZONE: what it enters with, printed or a copy's, before it is a
+    // ALLOW(printed, pre-layer zone): what it enters with, printed or a copy's, before it is a
     // permanent (CR 614.12).
     let (abilities, name) = match &mods.copy {
         Some(copy) => (&copy.values.abilities, copy.values.name.as_str()),
@@ -127,7 +127,7 @@ fn would_be_rows(
                     source: object,
                     origin: EffectOrigin::StaticAbility { ability: ability.id, clause },
                     layer,
-                    duration: Duration::WhileSourceOnBattlefield,
+                    duration: Duration::WhileThisObjectOnBattlefield,
                     controller,
                     created_on_turn: game.turn_number,
                     timestamp,
@@ -261,7 +261,7 @@ mod tests {
     use crate::test_support::{put_in_hand, put_on_battlefield, setup_two_player_game};
     use crate::types::card_types::{CreatureType, Subtype};
     use crate::types::costs::AdditionalCost;
-    use crate::types::effects::{CharacteristicEdit, CounterType, TokenDef, TypeChange};
+    use crate::types::effects::{CharacteristicChange, CounterKind, TokenDefinition, TypeChange};
     use crate::types::ids::ObjectId;
     use crate::types::mana::ManaSpent;
     use crate::types::replacement::{CopyAdditions, EnterMods, EntryCopy, EntryCounters, TapStatus};
@@ -269,7 +269,7 @@ mod tests {
 
     /// A token being created, as `create_tokens` leaves it: in the zone with no
     /// entity, its creation naming it. Each call makes one more of `run`.
-    fn token_of_run(game: &mut GameState, run: &Arc<TokenDef>) -> ObjectId {
+    fn token_of_run(game: &mut GameState, run: &Arc<TokenDefinition>) -> ObjectId {
         let mut token = GameObject::new(run.card_data(), 0, Zone::Battlefield);
         token.is_token = true;
         let id = game.add_object(token);
@@ -277,8 +277,8 @@ mod tests {
         id
     }
 
-    fn bears_run() -> Arc<TokenDef> {
-        Arc::new(TokenDef::creature(2, 2, &[], &[CreatureType::Bear]))
+    fn bears_run() -> Arc<TokenDefinition> {
+        Arc::new(TokenDefinition::creature(2, 2, &[], &[CreatureType::Bear]))
     }
 
     /// The share's audit is the walk it saved: a frame no walk would find is a
@@ -341,15 +341,15 @@ mod tests {
         let mut game = setup_two_player_game();
         let donor = put_on_battlefield(&mut game, grizzly_bears(), 1);
         let card = put_in_hand(&mut game, grizzly_bears(), 0);
-        let mutant = CharacteristicEdit::Types(TypeChange {
+        let mutant = CharacteristicChange::Types(TypeChange {
             add_subtypes: vec![Subtype::Creature(CreatureType::Mutant)],
             ..TypeChange::NONE
         });
         let mods = EnterMods {
             status: Some(TapStatus::Tapped),
             counters: vec![
-                EntryCounters { counter: CounterType::PlusOnePlusOne, n: 2, by: None },
-                EntryCounters { counter: CounterType::Charge, n: 1, by: Some(1) },
+                EntryCounters { counter: CounterKind::PlusOnePlusOne, n: 2, by: None },
+                EntryCounters { counter: CounterKind::Charge, n: 1, by: Some(1) },
             ],
             copy: Some(EntryCopy {
                 values: Arc::new(copiable_values(&game, donor).expect("the donor is on the battlefield")),
@@ -379,7 +379,7 @@ mod tests {
         let placed = place_on_battlefield(&mut game, card, 0, &mods).clone();
 
         assert!(placed.tapped && predicted.tapped);
-        for kind in [CounterType::PlusOnePlusOne, CounterType::Charge] {
+        for kind in [CounterKind::PlusOnePlusOne, CounterKind::Charge] {
             let stack = |p: &crate::state::battlefield::PermanentState| p.counters().get(&kind).map(|s| (s.count, s.timestamp));
             assert_eq!(stack(&predicted), stack(&placed), "{kind:?} and its CR 613.7c timestamp");
         }

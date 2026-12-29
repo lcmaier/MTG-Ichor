@@ -127,7 +127,7 @@ use mtgsim::state::game_state::GameState;
 use mtgsim::state::trace::{TraceHandle, TraceSink};
 use mtgsim::types::card_types::CreatureType;
 use mtgsim::types::colors::Color;
-use mtgsim::types::effects::{CounterType, TokenDef};
+use mtgsim::types::effects::{CounterKind, TokenDefinition};
 use mtgsim::types::ids::{IdCollection, IdMap, ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::zones::{Zone, ZoneSet};
 use mtgsim::decision::question::{Question, Reask, DecisionOption};
@@ -627,7 +627,7 @@ fn extract_stats<'a>(
                 stats.combat_phases_with_attackers += 1;
             }
             GameEvent::PermanentEnteredBattlefield { object, .. } => {
-                // AS PRINTED: the colors, for the reason `named` reads the
+                // ALLOW(printed, as printed): the colors, for the reason `named` reads the
                 // printed name: the question is which *cards* the required
                 // one met, and a copy's effective color is its donor's.
                 if !watch.is_empty() && !stats.met_another_color {
@@ -1083,7 +1083,7 @@ fn object_row(game: &GameState, id: ObjectId, zone: Zone) -> Option<ObservationR
         chars.power.unwrap_or(-1),
         chars.toughness.unwrap_or(-1),
         chars.loyalty.unwrap_or(-1),
-        bits(&mut chars.keyword_flags.iter().map(|k| *k as u32)),
+        bits(&mut chars.flag_keywords.iter().map(|k| *k as u32)),
         chars.abilities.len() as i32,
         permanent.map_or(0, |p| i32::from(p.tapped) | i32::from(p.attacking.is_some()) << 1 | i32::from(p.blocking.is_some()) << 2),
         permanent.map_or(0, |p| p.damage_marked as i32),
@@ -1316,7 +1316,7 @@ fn run_one_game(
             // so every recorded table's games stay byte-identical.
             let seats_with_tokens = if table.tokens_per_seat > 0 { table.players } else { 0 };
             for controller in 0..seats_with_tokens {
-                let create = GameAction::CreateTokens { defs: vec![TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]); table.tokens_per_seat], controller, attacking: None };
+                let create = GameAction::CreateTokens { defs: vec![TokenDefinition::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]); table.tokens_per_seat], controller, attacking: None };
                 let by_the_harness = ActionContext { dp, cause: EventCause::Harness };
                 if let Err(e) = game.state.execute_action(create, &by_the_harness) {
                     finish_trace(&game);
@@ -1613,8 +1613,8 @@ impl LadderShape {
     }
 }
 
-fn ladder_goblins(permanents: usize) -> Vec<TokenDef> {
-    vec![TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]); permanents / LADDER_SEATS]
+fn ladder_goblins(permanents: usize) -> Vec<TokenDefinition> {
+    vec![TokenDefinition::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]); permanents / LADDER_SEATS]
 }
 
 /// `permanents` on the board `shape` names, and the creatures a step acts on,
@@ -1636,7 +1636,7 @@ fn ladder_board(shape: LadderShape, permanents: usize, dp: &dyn DecisionProvider
     }
     let creatures = state.battlefield_ids();
     if shape == LadderShape::Counters {
-        let counter = CounterType::PlusOnePlusOne;
+        let counter = CounterKind::PlusOnePlusOne;
         let put_on = |&id| GameAction::AddCounters { subject: ObjectOrPlayerId::Object(id), counter, n: 1, by: 0 };
         state.execute_actions(creatures.iter().map(put_on).collect(), &by_the_harness)?;
     }
@@ -1663,7 +1663,7 @@ fn ladder_step(
         // does between two decisions, and leaves the rung's board as it was.
         LadderShape::BareCreatures | LadderShape::Anthem | LadderShape::Counters => {
             let subject = ObjectOrPlayerId::Object(creatures[(step / 2) % creatures.len()]);
-            let counter = CounterType::PlusOnePlusOne;
+            let counter = CounterKind::PlusOnePlusOne;
             let change = match step % 2 {
                 0 => GameAction::AddCounters { subject, counter, n: 1, by: 0 },
                 _ => GameAction::RemoveCounters { subject, counter, n: 1, by: None },
@@ -2319,7 +2319,7 @@ fn main() {
 mod ladder_tests {
     use super::{ladder_board, ladder_step, observation_rows, LadderShape, Observer};
     use mtgsim::oracle::characteristics::get_effective_power;
-    use mtgsim::types::effects::CounterType;
+    use mtgsim::types::effects::CounterKind;
     use mtgsim::autopilot::random::RandomDecisionProvider;
 
     /// A rung is the board it says, and a step leaves it so: the reading is of
@@ -2334,7 +2334,7 @@ mod ladder_tests {
                 ladder_step(&mut state, shape, 100, step, &mut creatures, &dp).unwrap();
             }
             assert_eq!(state.battlefield.len(), 100);
-            assert!(creatures.iter().all(|id| state.battlefield[id].counter_count(CounterType::PlusOnePlusOne) == counters));
+            assert!(creatures.iter().all(|id| state.battlefield[id].counter_count(CounterKind::PlusOnePlusOne) == counters));
         }
     }
 
@@ -2359,9 +2359,9 @@ mod ladder_tests {
         let carriers = creatures.clone();
         ladder_step(&mut state, shape, 100, 0, &mut creatures, &dp).unwrap();
         assert_eq!(state.battlefield.len(), 104);
-        let countered = state.battlefield.keys().filter(|id| state.battlefield[id].counter_count(CounterType::PlusOnePlusOne) == 1);
+        let countered = state.battlefield.keys().filter(|id| state.battlefield[id].counter_count(CounterKind::PlusOnePlusOne) == 1);
         assert_eq!(countered.count(), 100);
-        assert!(carriers.iter().all(|id| state.battlefield[id].counter_count(CounterType::PlusOnePlusOne) == 0));
+        assert!(carriers.iter().all(|id| state.battlefield[id].counter_count(CounterKind::PlusOnePlusOne) == 0));
 
         let (state, _) = ladder_board(LadderShape::TokensUnderACant, 100, &dp).unwrap();
         assert_eq!(state.restriction_ability_sources.len(), 4);

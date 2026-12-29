@@ -156,7 +156,7 @@ pub enum RuleAction {
 
 impl Restriction {
     /// What it is affecting, whichever arm it is. Every arm names one, and
-    /// `Primitive::Restrict` fills an authored [`AffectedSet::NOTHING`] with the
+    /// `EffectPrimitive::Restrict` fills an authored [`AffectedSet::NOTHING`] with the
     /// resolution's targets without caring which arm it is.
     pub fn affected(&self) -> &AffectedSet {
         match self {

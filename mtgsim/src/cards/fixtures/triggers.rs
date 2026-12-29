@@ -10,7 +10,7 @@ use crate::cards::authoring::{
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
-use crate::types::effects::{AmountExpr, Condition, Effect, ObjectFilter, ObjectSet, PlayerFact, PlayerRef, PlayerSet, TokenDef};
+use crate::types::effects::{AmountExpr, Condition, Effect, ObjectFilter, ObjectSet, PlayerFact, PlayerRef, PlayerSet, TokenDefinition};
 use crate::types::history::{HistoryCount, HistorySpan, ObjectFact, TurnFact};
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::triggers::{EventRole, TriggerCondition, TriggerDef, TriggerEvent, TriggerLimit, TriggerSubject};
@@ -109,7 +109,7 @@ pub fn fixture_mourning_ink() -> Arc<CardData> {
 pub fn fixture_mourners_tithe() -> Arc<CardData> {
     let text = "Whenever a creature leaves the battlefield, you gain life equal to its power.";
     let creature = TriggerSubject::Filter(creature());
-    let gain = you().gain_life(AmountExpr::TriggeringPower(EventRole::Object));
+    let gain = you().gain_life(AmountExpr::TriggerEventPower(EventRole::Object));
     CardDataBuilder::new("Fixture Mourner's Tithe")
         .mana_cost(ManaCost::build(&[], 2))
         .card_type(CardType::Enchantment)
@@ -205,7 +205,7 @@ pub fn destroy_your_others_then_a_token() -> Arc<CardData> {
         "Destroy each non-Crocodile creature you control, then create a 1/1 white Soldier creature token.",
         Effect::Sequence(vec![
             destroy(each(your_non_crocodiles)),
-            you().create_tokens(1, TokenDef::creature(1, 1, &[Color::White], &[CreatureType::Soldier])),
+            you().create_tokens(1, TokenDefinition::creature(1, 1, &[Color::White], &[CreatureType::Soldier])),
         ]),
     )
 }

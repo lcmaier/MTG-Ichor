@@ -34,7 +34,7 @@ use mtgsim::test_support::{
 };
 use mtgsim::types::card_types::{ArtifactType, CardType, Subtype};
 use mtgsim::types::effects::{
-    AmountExpr, CounterType, Duration, Effect, EffectRecipient, ObjectFilter, PlayerRef, PlayerSet, Primitive, SelectionFilter,
+    AmountExpr, CounterKind, Duration, Effect, EffectRecipient, ObjectFilter, PlayerRef, PlayerSet, EffectPrimitive, ObjectOrPlayerFilter,
     TargetCount,
 };
 use mtgsim::types::replacement::{AmountRewrite, EventPattern, ReplacementDef, Rewrite};
@@ -42,7 +42,7 @@ use mtgsim::types::history::ObjectFact;
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, ObjectRef, PlayerId};
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::oracle::x_values::LegalXValues;
-use mtgsim::types::keywords::KeywordFlag;
+use mtgsim::types::keywords::FlagKeyword;
 use mtgsim::types::triggers::{
     DamageRecipient, DelayedDuration, DelayedProvenance, DelayedTriggerTemplate, DelayedTurn, EventRole, Multiplicity, Referred, TriggerEvent,
     TriggerSubject, TriggerTurn,
@@ -200,7 +200,7 @@ fn a_prevention_for_your_creature_is_not_damage_to_you() {
 #[test]
 fn a_prevented_creatures_event_role_is_the_damage_recipient() {
     let arm = damage_to_is_prevented(DamageRecipient::Object(Some(ObjectFilter::ByType(CardType::Creature))));
-    let def = whenever(arm, Effect::Atom(Primitive::Tap, EffectRecipient::Triggering(EventRole::DamageRecipient)));
+    let def = whenever(arm, Effect::Instruction(EffectPrimitive::Tap, EffectRecipient::TriggerEventObject(EventRole::DamageRecipient)));
     assert!(def.event_roles_its_arms_lack().is_empty());
     let watcher = CardDataBuilder::new("Fixture Watcher")
         .card_type(CardType::Enchantment)
@@ -231,7 +231,7 @@ fn a_prevented_creatures_event_role_is_the_damage_recipient() {
 // COVERS: BOUNDARY-DEF-615.1a-001
 #[test]
 fn prevent_makes_a_prevention_effect_and_a_trigger_on_damage_is_not_one() {
-    let tap_it = Effect::Atom(Primitive::Tap, EffectRecipient::Triggering(EventRole::DamageRecipient));
+    let tap_it = Effect::Instruction(EffectPrimitive::Tap, EffectRecipient::TriggerEventObject(EventRole::DamageRecipient));
     let watcher = CardDataBuilder::new("Fixture Watcher")
         .card_type(CardType::Enchantment)
         .ability(triggered_ability("", whenever(damage_to_is_prevented(a_creature()), tap_it)))
@@ -284,7 +284,7 @@ fn gains_that_much(arm: TriggerEvent) -> Arc<CardData> {
         .card_type(CardType::Enchantment)
         .ability(triggered_ability(
             "",
-            whenever(arm, Effect::Atom(Primitive::GainLife(AmountExpr::TriggeringAmount), EffectRecipient::Controller)),
+            whenever(arm, Effect::Instruction(EffectPrimitive::GainLife(AmountExpr::TriggerEventAmount), EffectRecipient::Controller)),
         ))
         .build()
 }
@@ -338,7 +338,7 @@ fn damage_already_marked_counts_toward_lethal() {
 #[test]
 fn deathtouch_makes_one_damage_lethal_to_a_creature_and_not_to_a_planeswalker() {
     let mut game = setup_two_player_game();
-    let viper = put_on_battlefield(&mut game, vanilla_creature(3, 3, &[KeywordFlag::Deathtouch]), 1);
+    let viper = put_on_battlefield(&mut game, vanilla_creature(3, 3, &[FlagKeyword::Deathtouch]), 1);
     let giant = put_on_battlefield(&mut game, vanilla_creature(4, 4, &[]), 0);
     let walker = reanimate(&mut game, vanilla_planeswalker(3), 0);
     let before = game.recorded_events().len();
@@ -471,8 +471,8 @@ fn was_dealt_excess_damage_this_turn_reads_the_rows_excess() {
     let mut game = setup_two_player_game();
     let banner = CardDataBuilder::new("Fixture Banner")
         .card_type(CardType::Enchantment)
-        .ability(textless_static(Effect::Atom(
-            Primitive::ModifyPowerToughness(AmountExpr::Fixed(5), AmountExpr::Fixed(5), Duration::WhileSourceOnBattlefield),
+        .ability(textless_static(Effect::Instruction(
+            EffectPrimitive::ModifyPowerToughness(AmountExpr::Fixed(5), AmountExpr::Fixed(5), Duration::WhileThisObjectOnBattlefield),
             EffectRecipient::FilteredPermanents(ObjectFilter::ThisTurn(ObjectFact::WasDealtExcessDamage)),
         )))
         .build();
@@ -496,7 +496,7 @@ fn was_dealt_excess_damage_this_turn_reads_the_rows_excess() {
 #[test]
 fn excess_read_per_record_or_of_a_player_is_refused() {
     let refused = |arm: TriggerEvent| {
-        let gain = Effect::Atom(Primitive::GainLife(AmountExpr::TriggeringAmount), EffectRecipient::Controller);
+        let gain = Effect::Instruction(EffectPrimitive::GainLife(AmountExpr::TriggerEventAmount), EffectRecipient::Controller);
         whenever(arm, gain).readings_its_arms_cannot_give().len()
     };
     let per_record = TriggerEvent::DamageDealt {
@@ -573,7 +573,7 @@ fn delayed_draws_of_two_xs_still_ask_their_order() {
     let card = vanilla_creature(1, 1, &[]);
     let source = put_on_battlefield(&mut game, Arc::clone(&card), 0);
     let source = game.object_ref(source).expect("it is there");
-    let draw_x = at_the_next_end_step(Effect::Atom(Primitive::DrawCards(AmountExpr::X), EffectRecipient::Controller));
+    let draw_x = at_the_next_end_step(Effect::Instruction(EffectPrimitive::DrawCards(AmountExpr::X), EffectRecipient::Controller));
     make_delayed(&mut game, &draw_x, source, Arc::clone(&card), Some(2));
     make_delayed(&mut game, &draw_x, source, card, Some(5));
     let hand = game.players[0].hand.len();
@@ -598,8 +598,8 @@ fn delayed_triggers_on_either_side_of_their_source_leaving_agree_on_it() {
     let card = vanilla_creature(1, 1, &[]);
     let id = put_on_battlefield(&mut game, Arc::clone(&card), 0);
     let source = game.object_ref(id).expect("it is there");
-    let grow_it = at_the_next_end_step(Effect::Atom(
-        Primitive::AddCounters { counter: CounterType::PlusOnePlusOne, amount: AmountExpr::Fixed(2), by: PlayerRef::You },
+    let grow_it = at_the_next_end_step(Effect::Instruction(
+        EffectPrimitive::AddCounters { kind: CounterKind::PlusOnePlusOne, amount: AmountExpr::Fixed(2), put_by: PlayerRef::You },
         EffectRecipient::ThisObject,
     ));
     make_delayed(&mut game, &grow_it, source, Arc::clone(&card), None);
@@ -622,11 +622,11 @@ fn a_delayed_trigger_made_after_its_source_left_reads_it_as_it_left() {
     let card = vanilla_creature(1, 1, &[]);
     let id = put_on_battlefield(&mut game, Arc::clone(&card), 0);
     let source = game.object_ref(id).expect("it is there");
-    let counters = GameAction::AddCounters { subject: ObjectOrPlayerId::Object(id), counter: CounterType::PlusOnePlusOne, n: 2, by: 0 };
+    let counters = GameAction::AddCounters { subject: ObjectOrPlayerId::Object(id), counter: CounterKind::PlusOnePlusOne, n: 2, by: 0 };
     game.execute_action(counters, &ActionContext::new(&test_dp())).expect("the counters go on");
     game.change_zone(id, Zone::Graveyard, ZoneChangeAct::Destroyed, &ActionContext::new(&test_dp())).expect("it dies");
-    let gain = at_the_next_end_step(Effect::Atom(
-        Primitive::GainLife(AmountExpr::SourceCounters(CounterType::PlusOnePlusOne)),
+    let gain = at_the_next_end_step(Effect::Instruction(
+        EffectPrimitive::GainLife(AmountExpr::ThisObjectsCounters(CounterKind::PlusOnePlusOne)),
         EffectRecipient::Controller,
     ));
     make_delayed(&mut game, &gain, source, card, None);
@@ -709,7 +709,7 @@ fn goblin_negotiation_counts_the_damage_already_marked() {
 fn goblin_negotiation_with_deathtouch_makes_all_but_one_excess() {
     let deathtouch_negotiation = Arc::new({
         let mut card = (*goblin_negotiation()).clone();
-        card.keyword_flags.insert(KeywordFlag::Deathtouch);
+        card.flag_keywords.insert(FlagKeyword::Deathtouch);
         card
     });
     let mut game = setup_two_player_game();
@@ -725,11 +725,11 @@ fn goblin_negotiation_with_deathtouch_makes_all_but_one_excess() {
 #[test]
 fn the_damage_dealt_this_way_is_what_prevention_left() {
     let siphon = Effect::Sequence(vec![
-        Effect::Atom(
-            Primitive::DealDamage { amount: AmountExpr::Fixed(6), unpreventable: false },
-            EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
+        Effect::Instruction(
+            EffectPrimitive::DealDamage { amount: AmountExpr::Fixed(6), unpreventable: false },
+            EffectRecipient::Target(ObjectOrPlayerFilter::Creature, TargetCount::Exactly(1)),
         ),
-        Effect::Atom(Primitive::GainLife(AmountExpr::DamageDealtThisWay), EffectRecipient::Controller),
+        Effect::Instruction(EffectPrimitive::GainLife(AmountExpr::DamageDealtThisWay), EffectRecipient::Controller),
     ]);
     let fixture = fixture_sorcery(siphon);
     let mut game = setup_two_player_game();
@@ -749,8 +749,8 @@ fn the_damage_dealt_this_way_is_what_prevention_left() {
 /// the controller, who is no chosen target.
 #[test]
 fn damage_to_you_is_dealt_to_the_controller() {
-    let hurt_me = Effect::Atom(
-        Primitive::DealDamage { amount: AmountExpr::Fixed(2), unpreventable: false },
+    let hurt_me = Effect::Instruction(
+        EffectPrimitive::DealDamage { amount: AmountExpr::Fixed(2), unpreventable: false },
         EffectRecipient::Controller,
     );
     let mut game = setup_two_player_game();
@@ -768,10 +768,10 @@ fn damage_to_you_is_dealt_to_the_controller() {
 /// was dealt this way.
 #[test]
 fn a_riders_damage_during_the_resolution_is_not_dealt_this_way() {
-    let at_a_player = EffectRecipient::Target(SelectionFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1));
+    let at_a_player = EffectRecipient::Target(ObjectOrPlayerFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1));
     let siphon = Effect::Sequence(vec![
-        Effect::Atom(Primitive::DealDamage { amount: AmountExpr::Fixed(3), unpreventable: false }, at_a_player.clone()),
-        Effect::Atom(Primitive::GainLife(AmountExpr::DamageDealtThisWay), EffectRecipient::Controller),
+        Effect::Instruction(EffectPrimitive::DealDamage { amount: AmountExpr::Fixed(3), unpreventable: false }, at_a_player.clone()),
+        Effect::Instruction(EffectPrimitive::GainLife(AmountExpr::DamageDealtThisWay), EffectRecipient::Controller),
     ]);
     let mut game = setup_two_player_game();
     let shield = put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 1);
@@ -792,8 +792,8 @@ fn a_riders_damage_during_the_resolution_is_not_dealt_this_way() {
             Rewrite::Amount(AmountRewrite::PreventRemaining),
         )
         .next_damage(3)
-        .with_then(Effect::Atom(
-            Primitive::DealDamage { amount: AmountExpr::Fixed(2), unpreventable: false },
+        .with_then(Effect::Instruction(
+            EffectPrimitive::DealDamage { amount: AmountExpr::Fixed(2), unpreventable: false },
             at_a_player.clone(),
         )),
     });
@@ -830,13 +830,13 @@ fn fixture_sorcery(effect: Effect) -> Arc<CardData> {
 /// Equipment's +3/+0, off the frame the unattach's record carries.
 #[test]
 fn an_unattach_from_a_creature_that_died_reads_it_as_it_left() {
-    let boost = textless_static(Effect::Atom(
-        Primitive::ModifyPowerToughness(AmountExpr::Fixed(3), AmountExpr::Fixed(0), Duration::WhileSourceOnBattlefield),
+    let boost = textless_static(Effect::Instruction(
+        EffectPrimitive::ModifyPowerToughness(AmountExpr::Fixed(3), AmountExpr::Fixed(0), Duration::WhileThisObjectOnBattlefield),
         EffectRecipient::Host,
     ));
     let gain = whenever(
         TriggerEvent::BecomesUnattached { attachment: TriggerSubject::ThisObject, former_host: TriggerSubject::Any },
-        Effect::Atom(Primitive::GainLife(AmountExpr::TriggeringPower(EventRole::Host)), EffectRecipient::Controller),
+        Effect::Instruction(EffectPrimitive::GainLife(AmountExpr::TriggerEventPower(EventRole::Host)), EffectRecipient::Controller),
     );
     let sword = CardDataBuilder::new("Fixture Sword")
         .card_type(CardType::Artifact)

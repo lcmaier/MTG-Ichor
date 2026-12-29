@@ -88,7 +88,7 @@ pub fn can_begin_to_cast(game: &GameState, player_id: PlayerId, card_id: ObjectI
     let Some(obj) = crate::oracle::board::card_in_hand(game, player_id, card_id) else {
         return Err(CannotCast::NotInHand);
     };
-    // PRE-LAYER ZONE: reads printed types on purpose. This is cast-zone /
+    // ALLOW(printed, pre-layer zone): reads printed types on purpose. This is cast-zone /
     // play-from-hand legality, which happens before the object is a permanent,
     // so the layer system has nothing to contribute. Same exemption as
     // engine/cast.rs -- see "Before Layers" in plans/codebase-state.md.
@@ -135,7 +135,7 @@ fn can_cast_with(
     // CR 700.2a: a modal spell needs a legal group of modes, each mode's targets
     // among what makes one legal; the announcement's own list, asked for its
     // first. At the least X, as the mana below is asked.
-    // PRE-LAYER ZONE: printed abilities on purpose, the card still in hand, as
+    // ALLOW(printed, pre-layer zone): printed abilities on purpose, the card still in hand, as
     // `cast_spell` reads them.
     if let Some(node) = crate::objects::card_data::spell_modes(&obj.card_data.abilities) {
         let least_x = obj.card_data.mana_cost.as_ref().filter(|cost| cost.x_symbol_count() > 0).map(|_| u64::from(obj.card_data.x_cant_be_zero));
@@ -411,7 +411,7 @@ fn can_activate_as_its_controller(
     // and has none is not activatable, `can_cast`'s check. `UpTo` stays, zero
     // targets being legal; the oracle filters only what a static read proves
     // illegal (`dp-middleware-and-candidate-enumeration.md` §2).
-    if !every_instance_has_a_choice(game, ability.instances(), player_id, source_id, ConditionReferents::NONE) {
+    if !every_instance_has_a_choice(game, ability.target_instances(), player_id, source_id, ConditionReferents::NONE) {
         return Err(CannotActivate::NoLegalTarget);
     }
     // CR 700.2a's modes, as a spell's are: the announcement's list, asked for
@@ -511,7 +511,7 @@ pub(crate) fn every_instance_has_a_choice(
     let reusable_from = feed_until.map_or(0, |last| last + 1);
     let mut earlier_targets = crate::engine::targeting::ChosenTargets::NONE;
     for (ix, recipient) in instances.iter().enumerate() {
-        // `SelectionFilter::Another` reads every instance before it, so each
+        // `ObjectOrPlayerFilter::Another` reads every instance before it, so each
         // one's feed is pushed; an instance that announces nothing pushes
         // nothing, and excludes nothing.
         let mut feed = Vec::new();
@@ -575,7 +575,7 @@ mod tests {
     use crate::state::battlefield::PermanentState;
     use crate::state::game_state::{GameState, Phase, PhaseType};
     use crate::types::card_types::*;
-    use crate::types::effects::{AmountExpr, Effect, Primitive, EffectRecipient, PlayerSet, SelectionFilter, TargetCount};
+    use crate::types::effects::{AmountExpr, Effect, EffectPrimitive, EffectRecipient, PlayerSet, ObjectOrPlayerFilter, TargetCount};
     use crate::types::mana::{ManaCost, ManaType};
     use crate::types::zones::Zone;
 
@@ -609,9 +609,9 @@ mod tests {
             .mana_cost(ManaCost::build(&[ManaType::Red], 0))
             .ability(spell_ability(
                 "",
-                Effect::Atom(
-                    Primitive::DealDamage { amount: AmountExpr::Fixed(3), unpreventable: false },
-                    EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
+                Effect::Instruction(
+                    EffectPrimitive::DealDamage { amount: AmountExpr::Fixed(3), unpreventable: false },
+                    EffectRecipient::Target(ObjectOrPlayerFilter::Any, TargetCount::Exactly(1)),
                 ),
             ).with_id(crate::types::ids::new_ability_id()))
             .build();
@@ -637,9 +637,9 @@ mod tests {
             .mana_cost(ManaCost::build(&[ManaType::Red], 0))
             .ability(spell_ability(
                 "",
-                Effect::Atom(
-                    Primitive::DealDamage { amount: AmountExpr::Fixed(3), unpreventable: false },
-                    EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
+                Effect::Instruction(
+                    EffectPrimitive::DealDamage { amount: AmountExpr::Fixed(3), unpreventable: false },
+                    EffectRecipient::Target(ObjectOrPlayerFilter::Any, TargetCount::Exactly(1)),
                 ),
             ).with_id(crate::types::ids::new_ability_id()))
             .build();
@@ -719,9 +719,9 @@ mod tests {
             .mana_cost(ManaCost::build(&[ManaType::Red], 1))
             .ability(spell_ability(
                 "",
-                Effect::Atom(
-                    Primitive::DealDamage { amount: AmountExpr::Fixed(2), unpreventable: false },
-                    EffectRecipient::Target(SelectionFilter::Any, TargetCount::Exactly(1)),
+                Effect::Instruction(
+                    EffectPrimitive::DealDamage { amount: AmountExpr::Fixed(2), unpreventable: false },
+                    EffectRecipient::Target(ObjectOrPlayerFilter::Any, TargetCount::Exactly(1)),
                 ),
             ).with_id(crate::types::ids::new_ability_id()))
             .build();
@@ -747,9 +747,9 @@ mod tests {
             .mana_cost(ManaCost::build(&[ManaType::Red], 4))
             .ability(spell_ability(
                 "",
-                Effect::Atom(
-                    Primitive::DealDamage { amount: AmountExpr::Fixed(5), unpreventable: false },
-                    EffectRecipient::Target(SelectionFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
+                Effect::Instruction(
+                    EffectPrimitive::DealDamage { amount: AmountExpr::Fixed(5), unpreventable: false },
+                    EffectRecipient::Target(ObjectOrPlayerFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
                 ),
             ).with_id(crate::types::ids::new_ability_id()))
             .build();

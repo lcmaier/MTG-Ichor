@@ -4,13 +4,13 @@ use std::sync::Arc;
 
 use crate::cards::authoring::{
     dies, host, return_to_hand, spell_ability, spell_is_countered, static_ability, target_permanent, triggered_ability,
-    triggering_object, untap, whenever, you, Whose,
+    trigger_event_object, untap, whenever, you, Whose,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, EnchantmentType, Subtype};
 use crate::types::colors::Color;
-use crate::types::effects::{ObjectFilter, SelectionFilter};
-use crate::types::keywords::KeywordFlag;
+use crate::types::effects::{ObjectFilter, ObjectOrPlayerFilter};
+use crate::types::keywords::FlagKeyword;
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::triggers::{EventRole, TriggerSubject};
 
@@ -94,12 +94,12 @@ pub fn rancor() -> Arc<CardData> {
         .color(Color::Green)
         .card_type(CardType::Enchantment)
         .subtype(Subtype::Enchantment(EnchantmentType::Aura))
-        .enchant_filter(SelectionFilter::Creature)
+        .enchant_filter(ObjectOrPlayerFilter::Creature)
         .rules_text("Enchant creature\nEnchanted creature gets +2/+0 and has trample.\nWhen this Aura is put into a graveyard from the battlefield, return it to its owner's hand.")
-        .ability(static_ability(anthem, host().gets(2, 0).and_gains_keyword(KeywordFlag::Trample)))
+        .ability(static_ability(anthem, host().gets(2, 0).and_gains_keyword(FlagKeyword::Trample)))
         .ability(triggered_ability(
             returns,
-            whenever(dies(TriggerSubject::ThisObject), return_to_hand(triggering_object(EventRole::Object))),
+            whenever(dies(TriggerSubject::ThisObject), return_to_hand(trigger_event_object(EventRole::Object))),
         ))
         .build()
 }

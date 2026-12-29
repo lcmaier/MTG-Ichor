@@ -44,7 +44,7 @@ use mtgsim::types::card_types::{CardType, CardTypes, Subtypes};
 use mtgsim::types::costs::Cost;
 use mtgsim::types::effects::{
     AmountExpr, Effect, EffectRecipient, ManaOutput, ObjectFilter, PlayerSet,
-    Primitive,
+    EffectPrimitive,
 };
 use mtgsim::types::ids::{new_ability_id, ObjectId, PlayerId};
 use mtgsim::types::mana::{
@@ -72,7 +72,7 @@ fn mana_land(name: &str, output: ManaOutput) -> Arc<CardData> {
         .ability(mana_ability(
             "",
             vec![Cost::TapSelf],
-            Effect::Atom(Primitive::ProduceMana(output), EffectRecipient::Implicit),
+            Effect::Instruction(EffectPrimitive::ProduceMana(output), EffectRecipient::NoneNamed),
         ).with_id(new_ability_id()))
         .build()
 }
@@ -141,12 +141,12 @@ fn plain_rock() -> Arc<CardData> {
         .ability(mana_ability(
             "",
             vec![Cost::TapSelf],
-            Effect::Atom(
-                Primitive::ProduceMana(ManaOutput {
+            Effect::Instruction(
+                EffectPrimitive::ProduceMana(ManaOutput {
                     mana: vec![(ManaType::Colorless, AmountExpr::Fixed(1))],
                     special: Vec::new(),
                 }),
-                EffectRecipient::Implicit,
+                EffectRecipient::NoneNamed,
             ),
         ).with_id(new_ability_id()))
         .build()

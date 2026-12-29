@@ -115,7 +115,7 @@ pub fn emperor_crocodile() -> Arc<CardData> {
 /// Opalescence animated by another loses this ability in layer 6, and its
 /// 7b part still applies to the set it locked in layer 4.
 ///
-/// "Each other" is `ObjectFilter::NotSource`, the leaf this card is the first
+/// "Each other" is `ObjectFilter::NotThisObject`, the leaf this card is the first
 /// consumer of; its 2004-10-04 ruling is the leaf's test: "Does not animate
 /// itself. But can be animated by another Opalescence."
 ///
@@ -156,7 +156,7 @@ pub fn opalescence() -> Arc<CardData> {
 /// step costs: not the draw alone but the whole step — no `StepBegin`, no
 /// turn-based action, no priority round (`ATOM-614.10-001`). Its second
 /// ability is here because a card that only subtracted would never be cast by
-/// anything, and both halves — `Cost::PayLife` and `Primitive::DrawCards` —
+/// anything, and both halves — `Cost::PayLife` and `EffectPrimitive::DrawCards` —
 /// already exist.
 ///
 /// Scryfall lists no rulings (2026-09-11).

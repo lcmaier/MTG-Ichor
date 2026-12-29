@@ -7,7 +7,7 @@ use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
 use crate::types::effects::{AmountExpr, Effect, ObjectSet, PlayerSet};
-use crate::types::keywords::KeywordFlag;
+use crate::types::keywords::FlagKeyword;
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::replacement::{AmountRewrite, EventPattern, ReplacementDef, Rewrite};
 
@@ -84,7 +84,7 @@ pub fn exquisite_archangel() -> Arc<CardData> {
         .card_type(CardType::Creature)
         .subtype(Subtype::Creature(CreatureType::Angel))
         .power_toughness(5, 5)
-        .keyword_flag(KeywordFlag::Flying)
+        .flag_keyword(FlagKeyword::Flying)
         .rules_text(
             "Flying\nIf you would lose the game, instead exile this creature and your life total becomes equal to your starting life total.",
         )
@@ -125,7 +125,7 @@ pub fn exquisite_archangel() -> Arc<CardData> {
 /// - *"If an effect includes multiple instructions to put one or more
 ///   counters on an artifact or creature, such as Lifecrafter's Gift does,
 ///   Winding Constrictor's effect applies to each of those instructions."*
-///   → two `Primitive::AddCounters` in one resolution are two proposals;
+///   → two `EffectPrimitive::AddCounters` in one resolution are two proposals;
 ///   `winding_constrictor_applies_to_each_instruction`.
 /// - *"If you control two Winding Constrictors, the number of counters
 ///   placed on the artifact or creature is the original number plus two."*

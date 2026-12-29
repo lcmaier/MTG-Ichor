@@ -312,7 +312,7 @@ returns has never emitted an event (asserted: the event sequence is still at
 its start). That is construction, which the tree already does without a tag:
 `Game::new`'s `create_in_zone`, and `Game::setup`'s opening draws, "safe by
 construction rather than by exemption". **So no source tag.** One sentence goes
-into `replacement-architecture.md` §2 beside `// CAST-ROLLBACK:`, and
+into `replacement-architecture.md` §2 beside `// ALLOW(write, cast-rollback):`, and
 `CLAUDE.md` is unchanged. SU-2's setup actions are not construction: they are
 played, through the chokepoint like any other action.
 
@@ -321,7 +321,7 @@ characteristic of a permanent, and a check that needs one (who controls an
 attacker) runs after the board is built, through `oracle/characteristics.rs`.
 The one printed read is CR 304.4 and 307.4, "instants can't enter the
 battlefield", asked of a card before it is a permanent, so it carries
-`// PRE-LAYER ZONE:`.
+`// ALLOW(printed, pre-layer zone):`.
 
 ### 3.3 Tests after this
 
@@ -395,8 +395,8 @@ the attributes, a comment and a tag; a semicolon is in one (TL;DR); `(` is in
 `10 Forest`. A name runs from the head's colon to the tag or the bar, so
 "Circle of Protection: Red" parses (only the first colon is the head's). Words
 reuse the spellings already shown to a person: a step as `format_phase` prints
-it, and a counter kind as `CounterType::name` prints it (`types/effects.rs`),
-the one table the parser (`CounterType::named`), the writer and the window
+it, and a counter kind as `CounterKind::name` prints it (`types/counters.rs`),
+the one table the parser (`CounterKind::named`), the writer and the window
 read.
 
 ### 4.1 How a bad board fails
@@ -556,7 +556,7 @@ resolve them.
 | Field | CR | Waits for | Road meanwhile |
 |---|---|---|---|
 | entered as a copy (`entered_as`) | 707.5, 614.1c | ~60–100 lines to capture a named card's or another object's copiable values through the copy code; first in line if §4.3's count says so | cast the Clone |
-| tokens | 111.1 | a name for a token: today each card file defines its own `TokenDef`; first in line if §4.3's count says so | play the card that makes it |
+| tokens | 111.1 | a name for a token: today each card file defines its own `TokenDefinition`; first in line if §4.3's count says so | play the card that makes it |
 | X, how it was cast, cost choices | 107.3f, 400.7d, 707.10 | the first static ability that reads one at rest | cast it |
 | the mana pool | 106.4 | `codebase-state.md` main item 33, whose provenance decides what a unit of mana is | tap the lands |
 | face down, phased out, flipped | 708, 702.26, 710 | the PR that builds each system | — |
@@ -1322,9 +1322,9 @@ an empty board ──┘    │    └─ undo: the boards before it
 - `CardRegistry::card_names()` lists the 181 registered cards, sorted. A card
   in development (`IN_DEVELOPMENT`, `registry.rs:479`, empty today) can be
   created by name, and nothing lists it.
-- The counter kinds a permanent can carry are the engine's own (`CounterType`:
+- The counter kinds a permanent can carry are the engine's own (`CounterKind`:
   +1/+1, −1/−1, loyalty, the keyword counters such as flying). They are listed
-  by `CounterType::ALL` and spelled by `CounterType::name`, both public, and
+  by `CounterKind::ALL` and spelled by `CounterKind::name`, both public, and
   the editor's counter control reads them. A card word's text
   (`card_word_text`), the step words (`turn_positions`, `position_word`) and
   the tag spelling (`tag_letters`) are private to the scenario module.
@@ -1457,7 +1457,7 @@ prompt.
   - a seat chooser for controller and owner;
   - toggles for tapped, commander, blocked and dealt first-strike damage;
   - arrival: before the game, this turn, or turn N;
-  - a counter for each kind in `CounterType::ALL`, each with − and +;
+  - a counter for each kind in `CounterKind::ALL`, each with − and +;
   - damage;
   - for attached to, attacking and blocking, a button that waits for the
     click on the card it names;
@@ -2464,7 +2464,9 @@ registry lacks, which `tarkir-dragonstorm-decks`' gap census starts from.
 > unchanged, and is not the plan for decisions 2 and 3. **Placed,
 > 2026-12-13 (the owner):** the design stop that replaces it is the next PR
 > after #346, the name sweep's `decision/` unit, merges: a design only,
-> with the sweep's next unit after it. Three
+> with the sweep's next unit after it. **Moved, 2026-12-17 (the owner):**
+> that design stop is open as draft PR #349 and waits there for its review,
+> and the sweep's next unit, `types/effects.rs`, goes on ahead of it. Three
 > of those procedures are rebuilt by `permission-design`, `mana-provenance`
 > and `combat-requirements`.
 
@@ -2847,7 +2849,7 @@ rejection, as every provider receives them today), and the options with
 their bounds, the number's range, the buckets with their limits, or the
 items. **No dev GUI code moves into the engine.** The
 question and answer types are written new in the engine, at its standards
-and under its review; they say what `devgui/src/prompt.rs`'s `Primitive`
+and under its review; they say what `devgui/src/prompt.rs`'s `EffectPrimitive`
 (which method asked, with its bounds) and `Answer` (picks, a number, an
 allocation, an order) say today, so the dev GUI's PR deletes those two and
 uses the engine's, and nothing has two spellings. Inside, the engine is
@@ -3772,7 +3774,7 @@ review), `Scenario::parse`,
 `build` (§4.1's refusals, saying what to change), `write` (the four structs
 destructured with no `..`, and its report) and `Display`. `Game::resume`;
 `RandomStreams::from_seed`, with `fuzz_games`' salts; the registry's list of cards in
-development; `CounterType::name`. `mtgsim/scenarios/`: a template naming every
+development; `CounterKind::name`. `mtgsim/scenarios/`: a template naming every
 word and four samples. `fuzz_games --scenario`, under CI's three hasher seeds.
 The dev GUI's `--scenario`, Reload, "Save board as scenario", a refusal in the
 window and the log's header, its review pictures drawn from three boards.

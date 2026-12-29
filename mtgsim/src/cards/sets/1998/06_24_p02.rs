@@ -6,7 +6,7 @@ use crate::cards::authoring::{deal_damage, spell_ability, targets};
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::CardType;
 use crate::types::colors::Color;
-use crate::types::effects::SelectionFilter;
+use crate::types::effects::ObjectOrPlayerFilter;
 use crate::types::mana::{ManaCost, ManaType};
 
 /// Jagged Lightning — {3}{R}{R}
@@ -35,7 +35,7 @@ pub fn jagged_lightning() -> Arc<CardData> {
         .rules_text("Jagged Lightning deals 3 damage to each of two target creatures.")
         .ability(spell_ability(
             "Jagged Lightning deals 3 damage to each of two target creatures.",
-            deal_damage(targets(2, SelectionFilter::Creature), 3),
+            deal_damage(targets(2, ObjectOrPlayerFilter::Creature), 3),
         ))
         .build()
 }

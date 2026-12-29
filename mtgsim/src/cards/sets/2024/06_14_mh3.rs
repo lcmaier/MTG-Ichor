@@ -7,7 +7,7 @@ use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
 use crate::types::costs::Cost;
-use crate::types::effects::{SelectionFilter, TargetCount};
+use crate::types::effects::{ObjectOrPlayerFilter, TargetCount};
 use crate::types::mana::{ManaCost, ManaType};
 
 /// Mogg Mob — {R}{R}{R}
@@ -44,7 +44,7 @@ pub fn mogg_mob() -> Arc<CardData> {
         .ability(activated_ability(
             text,
             vec![Cost::SacrificeSelf],
-            deal_damage_divided(divided_among_targeted(SelectionFilter::Any, TargetCount::Between(1, 3), 3.into())),
+            deal_damage_divided(divided_among_targeted(ObjectOrPlayerFilter::Any, TargetCount::Between(1, 3), 3.into())),
         ))
         .build()
 }

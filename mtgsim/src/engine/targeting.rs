@@ -6,7 +6,7 @@ use crate::engine::layers::types::EffectiveCharacteristics;
 use crate::oracle::characteristics::{has_type};
 use crate::state::game_state::GameState;
 use crate::types::card_types::CardType;
-use crate::types::effects::{Effect, ObjectFilter, EffectRecipient, PlayerSet, SelectionFilter, TargetBounds, TargetCount};
+use crate::types::effects::{Effect, ObjectFilter, EffectRecipient, PlayerSet, ObjectOrPlayerFilter, TargetBounds, TargetCount};
 use crate::oracle::characteristics::ObjectInformation;
 use crate::types::ids::{ObjectId, ObjectOrPlayer, ObjectOrPlayerId, PlayerId};
 
@@ -162,7 +162,7 @@ impl ChosenTargets {
     }
 
     /// Append the next instance's choice. CR 601.2c announces in printed
-    /// order, and `SelectionFilter::Another` reads the ones already
+    /// order, and `ObjectOrPlayerFilter::Another` reads the ones already
     /// pushed, so the order is load-bearing rather than incidental.
     pub fn push(&mut self, targets: impl IntoIterator<Item = ObjectOrPlayerId>) {
         if self.bounds.is_empty() {
@@ -192,7 +192,7 @@ fn validate_target_count(count: &TargetCount, bounds: TargetBounds, actual: usiz
 }
 
 /// Whether a clause's criteria read an earlier instance of "target" —
-/// `SelectionFilter::Another`, the "another target" family.
+/// `ObjectOrPlayerFilter::Another`, the "another target" family.
 ///
 /// **A cost question, not a correctness one.** The announcement loop feeds each
 /// instance's choice forward so the next one can exclude it, and building that
@@ -202,7 +202,7 @@ fn validate_target_count(count: &TargetCount, bounds: TargetBounds, actual: usiz
 /// on a board where no game played differently (A4i's A/B). So the loop asks
 /// this first and skips the enumeration when the answer is no.
 pub fn clause_reads_earlier_instances(recipient: &EffectRecipient) -> bool {
-    matches!(recipient, EffectRecipient::Target(SelectionFilter::Another(_), _))
+    matches!(recipient, EffectRecipient::Target(ObjectOrPlayerFilter::Another(_), _))
 }
 
 /// CR 608.2b's two questions across every scope of one stack object: whether
@@ -228,14 +228,14 @@ struct Fizzle {
 /// whatever the filter's shape.
 #[derive(Clone, Copy)]
 pub struct FilterIdentity<'a> {
-    /// The source [`ObjectFilter::NotSource`] excludes: the effect's own, or
+    /// The source [`ObjectFilter::NotThisObject`] excludes: the effect's own, or
     /// for a selection the object "this" names in the text being announced —
     /// the spell, or the permanent whose ability it is (CR 113.7a), so
     /// "another target creature" is other than Cryptoplasm. `None` where no
     /// text is being announced, and the leaf is refused rather than answered.
     pub source: Option<ObjectId>,
     /// The instances of "target" announced before this one, which
-    /// [`SelectionFilter::Another`] reads. `None` outside CR 601.2c's
+    /// [`ObjectOrPlayerFilter::Another`] reads. `None` outside CR 601.2c's
     /// loop and CR 608.2b's re-check, where that wrapper is likewise refused.
     pub earlier_targets: EarlierTargets<'a>,
     /// The other objects the text names, as CR 608.2h reads them: "this" once
@@ -268,7 +268,7 @@ impl<'a> FilterIdentity<'a> {
 }
 
 /// Where a resolution reads CR 601.2c's clauses from, for an atom that refers
-/// back to one (`EffectRecipient::SameInstanceAs`).
+/// back to one (`EffectRecipient::SameTargetInstanceAs`).
 ///
 /// **The stack reads the announcement.** `StackEntry::announced` recorded
 /// each clause beside its choice, so the index the announcement filled is the
@@ -279,7 +279,7 @@ impl<'a> FilterIdentity<'a> {
 ///
 /// **A bare effect has no announcement** — CR 615.5's rider, and a test that
 /// staged its `ResolutionContext` by hand — so its clauses are read off the
-/// tree, and only when a `SameInstanceAs` atom asks: a declaring atom is its
+/// tree, and only when a `SameTargetInstanceAs` atom asks: a declaring atom is its
 /// own clause, and [`instance_of`] never opens this for one.
 #[derive(Clone, Copy)]
 pub enum DeclaredInstances<'a> {
@@ -299,7 +299,7 @@ impl<'a> DeclaredInstances<'a> {
         match self {
             DeclaredInstances::Announced(announced) => announced.get(ix).map(|inst| &inst.recipient),
             DeclaredInstances::Modes(_) => None,
-            DeclaredInstances::Effect(effect) => effect.instance(ix),
+            DeclaredInstances::Effect(effect) => effect.target_instance(ix),
         }
     }
 
@@ -319,7 +319,7 @@ impl<'a> DeclaredInstances<'a> {
 /// `cursor` is the count of instances *declared* so far by the walk, which is
 /// how a declaring atom learns its own index without the tree being numbered;
 /// a mode starts its own from 0. Returns `None` for a recipient that names no
-/// instance — `Implicit`, `Controller`, the filtered sweeps and `Host`, none of
+/// instance — `NoneNamed`, `Controller`, the filtered sweeps and `Host`, none of
 /// which reads a chosen target.
 pub(crate) fn instance_of<'a>(
     recipient: &'a EffectRecipient,
@@ -334,7 +334,7 @@ pub(crate) fn instance_of<'a>(
         }
         // The declaring atom's clause, not this atom's: an `Instance` atom
         // behaves exactly as the atom that announced the instance did.
-        EffectRecipient::SameInstanceAs(ix) => declared.clause(*ix).map(|r| (*ix, r)),
+        EffectRecipient::SameTargetInstanceAs(ix) => declared.clause(*ix).map(|r| (*ix, r)),
         _ => None,
     }
 }
@@ -358,7 +358,7 @@ impl GameState {
     /// which for a spell or activated ability being cast is the player casting
     /// it, and for an Aura's enchant clause is the Aura's controller.
     /// `earlier_targets` is the instances announced before this one, which is what
-    /// `SelectionFilter::Another` reads — empty for a spell whose
+    /// `ObjectOrPlayerFilter::Another` reads — empty for a spell whose
     /// clauses name no earlier instance, which is all but the "another target"
     /// family.
     ///
@@ -373,7 +373,7 @@ impl GameState {
         identity: FilterIdentity<'_>,
     ) -> Result<(), String> {
         match recipient {
-            EffectRecipient::Implicit
+            EffectRecipient::NoneNamed
             | EffectRecipient::ThisObject
             | EffectRecipient::EachOf(_)
             | EffectRecipient::FilteredPermanents { .. }
@@ -395,29 +395,32 @@ impl GameState {
             // walks the declared clauses rather than the atoms.
             // A trigger's bound fact is announced by nothing (CR 608.2k — it is
             // "a specific untargeted object"), so there is no clause here.
-            EffectRecipient::Triggering(_)
-            | EffectRecipient::TriggeringPlayer
-            | EffectRecipient::Referred => Err(format!(
+            EffectRecipient::TriggerEventObject(_)
+            | EffectRecipient::TriggerEventPlayer
+            | EffectRecipient::Referenced => Err(format!(
                 "{recipient:?} is a triggered ability's bound fact, not an instance of \"target\" to validate"
             )),
             // What a creature attacks, and whom, is read as the instruction
-            // applies, and so is what a join's parts find.
-            EffectRecipient::AttackedBy(_) | EffectRecipient::DefendingPlayer(_) | EffectRecipient::Group(_) => Err(format!(
+            // applies, and so are what a join's parts find and what the
+            // instruction before it moved or made.
+            EffectRecipient::AttackedBy(_)
+            | EffectRecipient::DefendingPlayer(_)
+            | EffectRecipient::AllOf(_)
+            | EffectRecipient::MovedOrMadeThisWay => Err(format!(
                 "{recipient:?} is read as the effect applies, not an instance of \"target\" to validate"
             )),
-            // A choice is made as the effect applies (CR 608.2d); only an
-            // edict's chooser can be an instance, and `Effect::instances` lists that.
-            EffectRecipient::ChosenBy(_)
-            | EffectRecipient::Choose(..)
+            // A choice is made as the effect applies (CR 608.2d); only its
+            // chooser can be an instance, and `Effect::target_instances` lists that.
+            EffectRecipient::Choose { .. }
             | EffectRecipient::TheChosen(_)
             | EffectRecipient::ChosenThisWay(_) => Err(format!(
                 "{recipient:?} is chosen as the effect applies, not an instance of \"target\" to validate"
             )),
 
-            EffectRecipient::SameInstanceAs(ix) => Err(format!(
-                "EffectRecipient::SameInstanceAs({ix}) is a back-reference to an instance of \
+            EffectRecipient::SameTargetInstanceAs(ix) => Err(format!(
+                "EffectRecipient::SameTargetInstanceAs({ix}) is a back-reference to an instance of \
                  \"target\", not a clause to validate against (CR 115.3). Validate the \
-                 clause `Effect::instances` lists at that index."
+                 clause `Effect::target_instances` lists at that index."
             )),
 
             // Hexproof, shroud and protection are not checked yet: that is
@@ -449,35 +452,35 @@ impl GameState {
     /// `host` (CR 303.4a), its "you" being `you` (CR 109.5): what CR 704.5m
     /// leaves attached and what CR 303.4f offers an Aura entering the
     /// battlefield. Not targeting, so hexproof and shroud do not apply. Asked
-    /// outside CR 601.2c's loop, so a `SelectionFilter::Another` is refused
+    /// outside CR 601.2c's loop, so an `ObjectOrPlayerFilter::Another` is refused
     /// rather than answered; "this" is the Aura.
-    pub(crate) fn can_enchant(&self, filter: &SelectionFilter, aura: ObjectId, host: ObjectId, you: PlayerId) -> bool {
+    pub(crate) fn can_enchant(&self, filter: &ObjectOrPlayerFilter, aura: ObjectId, host: ObjectId, you: PlayerId) -> bool {
         let identity = FilterIdentity::for_text_of(aura, EarlierTargets::None);
         self.validate_selection(filter, &ObjectOrPlayerId::Object(host), you, identity).is_ok()
     }
 
-    /// Validate a single selected object/player against a SelectionFilter.
+    /// Validate a single selected object/player against an ObjectOrPlayerFilter.
     ///
     /// `you` resolves an `ObjectFilter::ByController(PlayerRef::You)` node
     /// (CR 109.5). Only the `Permanent` arm can contain one; the others ignore
     /// it.
     pub(crate) fn validate_selection(
         &self,
-        filter: &SelectionFilter,
+        filter: &ObjectOrPlayerFilter,
         target: &ObjectOrPlayerId,
         you: PlayerId,
         identity: FilterIdentity<'_>,
     ) -> Result<(), String> {
         match filter {
-            SelectionFilter::Creature => self.validate_creature_target(target),
-            SelectionFilter::Player(players) => self.validate_player_target(target, players, you),
-            SelectionFilter::Any => self.validate_any_target(target),
-            SelectionFilter::Permanent(pf) => {
+            ObjectOrPlayerFilter::Creature => self.validate_creature_target(target),
+            ObjectOrPlayerFilter::Player(players) => self.validate_player_target(target, players, you),
+            ObjectOrPlayerFilter::Any => self.validate_any_target(target),
+            ObjectOrPlayerFilter::Permanent(pf) => {
                 self.validate_permanent_target(target, pf, you, identity)
             }
-            SelectionFilter::Spell => self.validate_spell_target(target),
-            SelectionFilter::DamageSource => self.validate_damage_source(target),
-            SelectionFilter::Another(filter) => {
+            ObjectOrPlayerFilter::Spell => self.validate_spell_target(target),
+            ObjectOrPlayerFilter::DamageSource => self.validate_damage_source(target),
+            ObjectOrPlayerFilter::Another(filter) => {
                 let earlier = identity.earlier_targets;
                 if matches!(earlier, EarlierTargets::None) {
                     return Err(
@@ -632,7 +635,7 @@ impl GameState {
     /// membership alone let "counter target spell" name an activated ability's
     /// object, and CR 701.6a's move to the graveyard then manufactured a second
     /// copy of the ability's source card. The complement — "counter target
-    /// activated or triggered ability", which `Primitive::CounterAbility`
+    /// activated or triggered ability", which `EffectPrimitive::CounterAbility`
     /// already resolves — is a filter of its own and negates this predicate; no
     /// registered card asks for it yet.
     fn validate_spell_target(&self, target: &ObjectOrPlayerId) -> Result<(), String> {
@@ -697,7 +700,7 @@ impl GameState {
     /// [`Self::object_matches_filter`] asked inside CR 601.2c's loop, where
     /// the instances announced so far are known, and the object whose text is
     /// announced, which
-    /// [`ObjectFilter::NotSource`] is other than and whose owner `Owner` names.
+    /// [`ObjectFilter::NotThisObject`] is other than and whose owner `Owner` names.
     /// A resolution asks it with its effect's source and no instances
     /// (`codebase-state.md` item 229).
     ///
@@ -718,7 +721,7 @@ impl GameState {
 
     /// [`Self::object_matches_filter`] asked for the text of `source` (CR
     /// 113.7a's "this"), with no instance of "target" announced — so
-    /// [`ObjectFilter::NotSource`] has one to exclude and `Owner` one to name:
+    /// [`ObjectFilter::NotThisObject`] has one to exclude and `Owner` one to name:
     /// a replacement's or restriction's affected set and its pattern's filters,
     /// an auxiliary move's, a cost modification's, a resolving effect's
     /// (`codebase-state.md` item 229), and a cost's own: "Sacrifice another
@@ -866,7 +869,7 @@ mod tests {
     fn test_validate_permanent_target_all() {
         let (game, land_id) = setup_game_with_land();
         let targets = vec![ObjectOrPlayerId::Object(land_id)];
-        let spec = EffectRecipient::Target(SelectionFilter::Permanent(ObjectFilter::All), TargetCount::Exactly(1));
+        let spec = EffectRecipient::Target(ObjectOrPlayerFilter::Permanent(ObjectFilter::All), TargetCount::Exactly(1));
         assert!(game.validate_targets(&spec, &targets, crate::test_support::fixed_target_bounds(&spec), 0, FilterIdentity::NONE).is_ok());
     }
 
@@ -874,7 +877,7 @@ mod tests {
     fn test_validate_permanent_target_by_type_land() {
         let (game, land_id) = setup_game_with_land();
         let targets = vec![ObjectOrPlayerId::Object(land_id)];
-        let spec = EffectRecipient::Target(SelectionFilter::Permanent(
+        let spec = EffectRecipient::Target(ObjectOrPlayerFilter::Permanent(
             ObjectFilter::ByType(CardType::Land)),
             TargetCount::Exactly(1),
         );
@@ -885,7 +888,7 @@ mod tests {
     fn test_validate_permanent_target_wrong_type() {
         let (game, land_id) = setup_game_with_land();
         let targets = vec![ObjectOrPlayerId::Object(land_id)];
-        let spec = EffectRecipient::Target(SelectionFilter::Permanent(
+        let spec = EffectRecipient::Target(ObjectOrPlayerFilter::Permanent(
             ObjectFilter::ByType(CardType::Creature)),
             TargetCount::Exactly(1),
         );
@@ -896,7 +899,7 @@ mod tests {
     fn test_validate_player_target() {
         let game = GameState::new(2, 20);
         let targets = vec![ObjectOrPlayerId::Player(1)];
-        let spec = EffectRecipient::Target(SelectionFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1));
+        let spec = EffectRecipient::Target(ObjectOrPlayerFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1));
         assert!(game.validate_targets(&spec, &targets, crate::test_support::fixed_target_bounds(&spec), 0, FilterIdentity::NONE).is_ok());
     }
 
@@ -904,7 +907,7 @@ mod tests {
     fn test_validate_player_target_invalid() {
         let game = GameState::new(2, 20);
         let targets = vec![ObjectOrPlayerId::Player(5)];
-        let spec = EffectRecipient::Target(SelectionFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1));
+        let spec = EffectRecipient::Target(ObjectOrPlayerFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1));
         assert!(game.validate_targets(&spec, &targets, crate::test_support::fixed_target_bounds(&spec), 0, FilterIdentity::NONE).is_err());
     }
 
@@ -913,14 +916,14 @@ mod tests {
         let game = GameState::new(2, 20);
         let fake_id = crate::types::ids::new_object_id();
         let targets = vec![ObjectOrPlayerId::Object(fake_id)];
-        let spec = EffectRecipient::Target(SelectionFilter::Spell, TargetCount::Exactly(1));
+        let spec = EffectRecipient::Target(ObjectOrPlayerFilter::Spell, TargetCount::Exactly(1));
         assert!(game.validate_targets(&spec, &targets, crate::test_support::fixed_target_bounds(&spec), 0, FilterIdentity::NONE).is_err());
     }
 
     #[test]
     fn test_validate_no_targets() {
         let game = GameState::new(2, 20);
-        let spec = EffectRecipient::Implicit;
+        let spec = EffectRecipient::NoneNamed;
         assert!(game.validate_targets(&spec, &[], crate::test_support::fixed_target_bounds(&spec), 0, FilterIdentity::NONE).is_ok());
         assert!(game.validate_targets(&spec, &[ObjectOrPlayerId::Player(0)], crate::test_support::fixed_target_bounds(&spec), 0, FilterIdentity::NONE).is_err());
     }
@@ -932,14 +935,14 @@ mod tests {
             ObjectOrPlayerId::Object(land_id),
             ObjectOrPlayerId::Object(land_id),
         ];
-        let spec = EffectRecipient::Target(SelectionFilter::Permanent(ObjectFilter::All), TargetCount::Exactly(1));
+        let spec = EffectRecipient::Target(ObjectOrPlayerFilter::Permanent(ObjectFilter::All), TargetCount::Exactly(1));
         assert!(game.validate_targets(&spec, &targets, crate::test_support::fixed_target_bounds(&spec), 0, FilterIdentity::NONE).is_err());
     }
 
     #[test]
     fn a_spell_whose_only_target_left_the_battlefield_does_not_resolve() {
         let (mut game, land_id) = setup_game_with_land();
-        let spec = EffectRecipient::Target(SelectionFilter::Permanent(ObjectFilter::All), TargetCount::Exactly(1));
+        let spec = EffectRecipient::Target(ObjectOrPlayerFilter::Permanent(ObjectFilter::All), TargetCount::Exactly(1));
         let announcement =
             Announcement::Targets(vec![TargetInstance::from_announcement(&game, spec, &[ObjectOrPlayerId::Object(land_id)]).unwrap()]);
 

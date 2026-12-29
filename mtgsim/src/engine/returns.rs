@@ -1,4 +1,4 @@
-//! Objects returning: `Primitive::ReturnToBattlefield` (Flickerwisp's
+//! Objects returning: `EffectPrimitive::ReturnToBattlefield` (Flickerwisp's
 //! "return that card"), CR 610.3's "until" returns, and the Aura's host it
 //! chooses as it enters the battlefield (CR 303.4f/g).
 
@@ -8,7 +8,7 @@ use crate::events::event::{CreatedAt, EventId, GameEvent, ResolutionStamp};
 use crate::oracle::characteristics::has_subtype;
 use crate::state::game_state::GameState;
 use crate::types::card_types::{EnchantmentType, Subtype};
-use crate::types::effects::{ReturnUnder, SelectionFilter};
+use crate::types::effects::{ReturnUnder, ObjectOrPlayerFilter};
 use crate::types::replacement::{EnterMods, EntersAttackingCandidates, EntryCounters};
 use crate::types::ids::{ObjectId, ObjectOrPlayerId, ObjectRef, PlayerId, UntilReturnId};
 use crate::types::triggers::{RememberedObject, TriggerEvent, TriggerSubject};
@@ -109,7 +109,7 @@ impl GameState {
             .ok_or_else(|| format!("the Aura {aura} has no enchant ability (CR 303.4a)"))?;
         // `PermanentState::attached_to` holds objects, so a Curse has no host
         // to enter attached to (`codebase-state.md` item 227).
-        if matches!(filter, SelectionFilter::Player(_)) {
+        if matches!(filter, ObjectOrPlayerFilter::Player(_)) {
             return Err(format!("the Aura {aura} enchants a player, and an attachment holds only objects"));
         }
         let candidates: Vec<ObjectOrPlayerId> = self
@@ -203,7 +203,7 @@ impl GameState {
             TriggerSubject::ThisObject => {
                 vec![source.ok_or("a spell is never on the battlefield to leave it (CR 610.3)")?]
             }
-            TriggerSubject::Referred => referred.to_vec(),
+            TriggerSubject::Referenced => referred.to_vec(),
             other => return Err(format!("CR 610.3a/b asks whether {other:?} has left since, which needs its history")),
         };
         let here = |object: &ObjectRef| self.find(*object).is_some() && self.battlefield.contains_key(&object.id);

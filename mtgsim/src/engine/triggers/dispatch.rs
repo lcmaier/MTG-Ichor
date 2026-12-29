@@ -22,7 +22,7 @@ use std::sync::Arc;
 
 use crate::engine::mana::ManaProducer;
 use crate::oracle::characteristics::{FrameContext, ObjectInformation};
-use crate::types::effects::Antecedent;
+use crate::types::effects::ObjectAntecedent;
 use crate::engine::actions::{ActionContext, GameAction, ZoneChangeAct};
 use crate::engine::layers::compute::compute_characteristics;
 use crate::engine::layers::condition::{settled_holds, ConditionReferents};
@@ -42,7 +42,7 @@ use crate::state::battlefield::{AttackTarget, CostChoices};
 use crate::state::continuous_effects::triggered_ability_kinds;
 use crate::state::game_state::{AbilityRef, GameState, StackEntry};
 use crate::state::history_log::RowFact;
-use crate::types::effects::{Condition, Effect, EffectRecipient, PlayerRef, Primitive};
+use crate::types::effects::{Condition, Effect, EffectRecipient, PlayerRef, EffectPrimitive};
 use crate::types::history::CountIs;
 use crate::types::ids::{DelayedTriggerId, IdCollection, IdMap, IdSet, ObjectId, ObjectOrPlayer, ObjectRef, PlayerId};
 use crate::types::mana::ManaType;
@@ -218,20 +218,19 @@ pub fn could_be_a_mana_ability(def: &TriggerDef) -> bool {
         matches!(arm, TriggerEvent::ManaAdded { .. } | TriggerEvent::ActivatesAbility { mana_ability: None | Some(true), .. })
     };
     // A mode's targets are the ability's too, once chosen (CR 700.2c).
-    let modes_target = def.effect.modal().is_some_and(|node| node.modes.iter().any(|mode| !mode.instances.is_empty()));
-    def.condition.events().iter().any(from_mana) && def.effect.instances().is_empty() && !modes_target && could_add_mana(&def.effect)
+    let modes_target = def.effect.modal().is_some_and(|node| node.modes.iter().any(|mode| !mode.target_instances.is_empty()));
+    def.condition.events().iter().any(from_mana) && def.effect.target_instances().is_empty() && !modes_target && could_add_mana(&def.effect)
 }
 
 fn could_add_mana(effect: &Effect) -> bool {
     match effect {
-        Effect::Atom(Primitive::ProduceMana(_), _) => true,
-        Effect::Atom(..) => false,
+        Effect::Instruction(EffectPrimitive::ProduceMana(_), _) => true,
+        Effect::Instruction(..) => false,
         Effect::Sequence(effects) => effects.iter().any(could_add_mana),
         Effect::Modal(node) => node.modes.iter().any(|mode| could_add_mana(&mode.effect)),
         Effect::Conditional(_, inner)
         | Effect::FunctionsIn(_, inner)
         | Effect::Optional { effect: inner, .. }
-        | Effect::Remember(inner)
         | Effect::ForEach(_, inner)
         | Effect::Repeat(_, inner) => could_add_mana(inner),
         Effect::Replacement(_)
@@ -434,10 +433,10 @@ impl FilterReferents for TriggerReferents<'_> {
     }
 
     /// The candidate, now: an arm's own words have no triggering event yet.
-    fn defending_player(&self, game: &GameState, creature: Antecedent) -> Option<PlayerId> {
+    fn defending_player(&self, game: &GameState, creature: ObjectAntecedent) -> Option<PlayerId> {
         match creature {
-            Antecedent::ThisObject => ObjectInformation::Current(self.this.id()).defending_player(game, &|_| {}),
-            Antecedent::Triggering(_) | Antecedent::PaidWith(_) => None,
+            ObjectAntecedent::ThisObject => ObjectInformation::Current(self.this.id()).defending_player(game, &|_| {}),
+            ObjectAntecedent::TriggerEventObject(_) | ObjectAntecedent::PaidWith(_) => None,
         }
     }
 }
@@ -742,8 +741,8 @@ impl GameState {
     ///   and that batch's records are dispatched only when it closes. A flush
     ///   there would take them out of the window before their dispatch.
     /// - **Inside a resolution.** A later instruction reads what the earlier
-    ///   ones performed (`EventWindow::resolution_records`): what
-    ///   `Effect::Remember` remembers (CR 603.7c). `resolve_top_of_stack`
+    ///   ones performed (`EventWindow::resolution_records`): "the card
+    ///   exiled this way" (CR 603.7c). `resolve_top_of_stack`
     ///   flushes as the resolution ends.
     ///
     /// A trigger keeps copies of the records it binds, so nothing reads the
@@ -1700,7 +1699,7 @@ impl GameState {
                     identity: AbilityRef { source: candidate.object, ability: ability.id },
                     def,
                     stated_zones: ability.effect.stated_zones(),
-                    instances: ability.instances(),
+                    instances: ability.target_instances(),
                 });
             }
         }
@@ -2617,7 +2616,7 @@ impl GameState {
                 ObjectInformation::LastKnown(lki) => !self.gone_before(event_id, lki) && lki.had_attached(referents.this.id()),
                 ObjectInformation::Characteristics(_, _, FrameContext::Entering | FrameContext::HistoryRow(_)) => false,
             },
-            TriggerSubject::Referred => {
+            TriggerSubject::Referenced => {
                 let existence = record_existence();
                 referents.referred.iter().any(|referred| existence == Some(referred.object))
             }
@@ -2851,7 +2850,7 @@ impl GameState {
         ctx: &ActionContext,
     ) -> Result<(), String> {
         match effect {
-            Effect::Atom(Primitive::ProduceMana(output), recipient) => {
+            Effect::Instruction(EffectPrimitive::ProduceMana(output), recipient) => {
                 let player = triggered_mana_recipient(self, recipient, source, pending.controller);
                 let mut resolution = ResolutionContext::for_mana_ability(self, source, player, GeneratedBy::TriggeredAbility);
                 resolution.trigger = Some(pending.binding.clone());

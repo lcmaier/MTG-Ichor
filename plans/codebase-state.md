@@ -14,7 +14,7 @@ Ground-truth snapshot of CR coverage. Single source of truth — if another plan
 - **Not started:** CR 802's defending player and CR 800.4f–h's choices by a departed player ("Before Commander" item 4); the information model (`backlog.md` §2.9).
 - **Replacement effects (CR 614–616) — ✅ complete, Phases RA–RE, 2026-08-25 → 2026-09-15, twenty-four PRs; critical-path item 5 closed with RE-9 and was audited 2026-09-15.** Every observable mutation is a `GameAction` proposal through one chokepoint; `apply_replacements` runs CR 616.1's loop between proposal and mutation; entering is one event through the CR 614.12 look-ahead frame, and what a permanent enters with and as is one shape since RG (2026-09-28, `replacement-architecture.md` §3.5); damage carries CR 120.3's results, CR 615.7's shields and CR 614.9's redirection; skips, draw, life, tokens, counters, the game's end and a player leaving it, discard, scry, mana and extra phases are all events. The CR 614–616 row below carries the "not yet" list; `replacement-architecture.md` §14 is the phase in hindsight.
 - **"Can't" effects (CR 101.2/614.17/613.11) — the spine is live (RS-0, RS-1, 2026-08-31).** `plans/cant-effects-architecture.md` is authoritative; `RestrictionDef` / `Restriction`, the third `DurationRegistry` customer, and `engine::restriction::is_prohibited` — one predicate over *effective* ability lists, checked ahead of the replacement pipeline. Still ahead: `cant-be-targeted` and `cant-cast-play-or-activate` (targeting; casting and activating), `combat-restrictions` and `combat-requirements` (combat), `cant-pay-costs` (costs).
-- **Copy effects (CR 707/712/708/729 + Layer 1) — the capture is live (CV-1, 2026-09-02), a permanent can enter as a copy (CV-2a, 2026-09-28), and an entry copy makes CR 707.9's exceptions (CV-2b, 2026-09-29).** `plans/copy-effects-architecture.md` is authoritative; `CopiableValues`, `EffectModification::CopyFrom` from `Primitive::Copy`, and the two gate legs a copied ability lights; `Rewrite::EnterAsCopy`, CR 616.1c's producer, with the copy held in `PermanentState::entered_as` (RG) and loyalty a copiable value; `CopyException`, one arm per sub-rule of CR 707.9, made on the captured values (707.9a–d) and on the entry (707.9e–f, `engine/replacement/entry_copy.rs`), with Spark Double (§4.1a). A copy may last until the end of the game (CV-1b, 2026-10-06), since a move now ends every reference to the object that moved (CR 400.7, main item 10), with Cryptoplasm. Still ahead: `token-copies`–`merging-and-meld`, at the places `roadmap-v2.md`'s "From triggers to v0.5" gives them; `merging-and-meld` after v0.5, its shape designed before the decks by `card-and-object-model`.
+- **Copy effects (CR 707/712/708/729 + Layer 1) — the capture is live (CV-1, 2026-09-02), a permanent can enter as a copy (CV-2a, 2026-09-28), and an entry copy makes CR 707.9's exceptions (CV-2b, 2026-09-29).** `plans/copy-effects-architecture.md` is authoritative; `CopiableValues`, `EffectModification::CopyFrom` from `EffectPrimitive::Copy`, and the two gate legs a copied ability lights; `Rewrite::EnterAsCopy`, CR 616.1c's producer, with the copy held in `PermanentState::entered_as` (RG) and loyalty a copiable value; `CopyException`, one arm per sub-rule of CR 707.9, made on the captured values (707.9a–d) and on the entry (707.9e–f, `engine/replacement/entry_copy.rs`), with Spark Double (§4.1a). A copy may last until the end of the game (CV-1b, 2026-10-06), since a move now ends every reference to the object that moved (CR 400.7, main item 10), with Cryptoplasm. Still ahead: `token-copies`–`merging-and-meld`, at the places `roadmap-v2.md`'s "From triggers to v0.5" gives them; `merging-and-meld` after v0.5, its shape designed before the decks by `card-and-object-model`.
 - **Layers (CR 613) — the system is complete except Layer 3 and Layer 1b (Phases LA–LK, 2026-05 → 2026-09-14).** `Layer` with all nine sublayer variants, `EffectiveCharacteristics`, a `ContinuousEffect` registry over the shared `DurationRegistry`, and `compute_characteristics` inside **one board-wide pass per board** (LI-1) with **the CR 613.8 dependency algorithm** (LI-2) and conditional statics (LI-3); attachment as a layers input and CR 613.7e's timestamp split (LH-1/LH-2); the zone-reaching `ObjectSet` (LJ) and **CR 113.6, which abilities function in which zone** (LK — the registration leg; RF, 2026-09-16 — the replacement sweep's zone leg, `replacement-architecture.md` §9; TR-1 review theme C, 2026-09-22 — the trigger dispatcher's, per ability rather than per object; the restriction sweep still visits the battlefield alone, main item 146). `oracle/characteristics.rs` wrappers all route through it. Layer 3 (text) is an enum variant; Layer 1b (face-down) waits on `face-down-and-morph`. CR 305.7/305.6 ✅ (`engine/layers/land_types.rs`).
 - **Commander (CR 903) — the zone rules are in, the format is not.** Command zone ✅; commander damage ✅; **903.9a (CR 704.6d) and 903.9b ✅ (RB)**; games of three or more seats run, a lost player leaves (RE-6, RE-7: CR 104, 800.4a–e) and the rotation is N-player (RE-1's `turn_rotation`). Still missing: the tax (`cost-architecture.md` §3.8 — ~40 lines against the cost pipeline, waiting on designation), `GameConfig::commander()`, and a designation hook — nothing outside tests sets `is_commander`, so neither 903.9 half is reachable in a real game yet.
 - **What is next on the spine:** `pausing-at-a-decision`'s design (`card-layer-cleanup` landed 2026-11-01, PRs #301–#305), then the rest of the route to v0.5, Tarkir: Dragonstorm Commander's five decks at one table ("From triggers to v0.5": `CLAUDE.md`'s critical path; `roadmap-v2.md` §3a has each step's why). The item 6 audit closed 2026-10-30; its record is the heading "Was critical-path item 6 done, and what sits before `information-model-design`? — audited 2026-10-30" below.
@@ -78,7 +78,7 @@ Legend: ✅ done (with test coverage) · 🟡 partial · ⚠️ stub or sketch �
 | 119 | Life changes | ✅ with source attribution | `events/event.rs`, `engine/actions.rs` |
 | 120 | Damage — combat damage routing, infect/wither/lifelink | 🟡 combat damage ✅, lifelink ✅, first/double strike ✅, trample ✅, deathtouch ✅. **CR 120.3's results are a list, decomposed off the target's effective types (RD-1, 2026-09-08)**: 120.3a proposes a contained `LoseLife { cause: Damage }` in the damage's batch, 120.3c proposes `RemoveCounters { Loyalty }` — so a planeswalker can die (CR 704.5i fires 4× in 400 stress games) — 120.3e is gated on the target being a creature, and 120.3f was already lifelink's. **The event carries `unpreventable` from RD-4 (2026-09-09)** — CR 615.12's per-event shape, set by the effect that proposes the damage and carried through a CR 614.9 redirect, because "the same damage" is what a redirect moves. **120.3b/d/g/h ❌** — poison, wither's counters, toxic, a battle's defense counters; each is one more arm on the same `DamageResults`, and each has an owner (`backlog.md` §2.6 and §2.23; Deferred Migrations items 86 and 87) | `engine/actions.rs` (`DamageResults`), `engine/combat/keywords.rs`, `engine/combat/resolution.rs` |
 | 121 | Drawing | ✅ basic | `engine/actions.rs` |
-| 122 | Counters | ✅ 21 counter kinds in one `CounterType` (12 evergreen keyword, +1/+1, -1/-1, loyalty, charge, shield, stun, finality, poison, energy); a permanent's in `PermanentState.counters` with CR 613.7c timestamps, a player's in `PlayerState.counters` (RE-5, 2026-09-13); both put on through `GameAction::AddCounters { subject: CounterSubject, by }`, and CR 122.6's entry counters watched through the entry's mods | `types/effects.rs`, `state/battlefield.rs`, `state/player.rs`, `engine/replacement/gather.rs` |
+| 122 | Counters | ✅ 22 counter kinds in one `CounterKind` (12 evergreen keyword, +1/+1, -1/-1, loyalty, charge, growth, shield, stun, finality, poison, energy); a permanent's in `PermanentState.counters` with CR 613.7c timestamps, a player's in `PlayerState.counters` (RE-5, 2026-09-13); both put on through `GameAction::AddCounters { subject: CounterSubject, by }`, and CR 122.6's entry counters watched through the entry's mods | `types/counters.rs`, `state/battlefield.rs`, `state/player.rs`, `engine/replacement/gather.rs` |
 | 123 | Mana (pool, persistence, restrictions) | ✅ full `ManaPool` with restricted sidecar, persistence, grants, context-aware spending (T12b landed) | `types/mana.rs` (1370 lines) |
 
 ### CR 2 — Parts of a Card
@@ -141,7 +141,7 @@ Legend: ✅ done (with test coverage) · 🟡 partial · ⚠️ stub or sketch �
 | 606 | Loyalty abilities | ❌ (T19 pending) |
 | 607 | Linked abilities | ❌ (T20 pending) |
 | 608 | Resolution of spells and abilities — fizzle, Target vs Choose split | ✅ via T15b refactor (`TargetSpec` → `EffectRecipient`) | `engine/resolve.rs`, `engine/stack.rs` |
-| 609–611 | Effects (one-shot, continuous) | ✅ one-shot via `Effect`/`Primitive`; continuous via the layer registry with duration-based expiry; 610.3's "until" returns (`engine/returns.rs`, TR-3b); a resolution's "for as long as" row ends as its source leaves (611.2b, TR-3b) | `state/continuous_effects.rs` |
+| 609–611 | Effects (one-shot, continuous) | ✅ one-shot via `Effect`/`EffectPrimitive`; continuous via the layer registry with duration-based expiry; 610.3's "until" returns (`engine/returns.rs`, TR-3b); a resolution's "for as long as" row ends as its source leaves (611.2b, TR-3b) | `state/continuous_effects.rs` |
 | 612 | Text-changing effects | ❌ |
 | **613** | **Continuous effects — layer system** | 🟡 **core landed; layers 7b/7c/7d, 5, and 4 live.** `Layer` enum + `EffectiveCharacteristics` + `ContinuousEffect` registry + `compute_characteristics` all exist and are exercised by the Phase LB/LC/LD tests. **Missing:** Layer 3 (text), Layer 1b (face-down, `face-down-and-morph`). **Landed since this row was written:** the board-wide pass (LI-1) with the CR 613.8 dependency algorithm (LI-2) and conditional statics (LI-3), all 2026-09-06, `engine/layers/board.rs`; the zone-reaching `ObjectSet` (LJ) and CR 113.6's registration leg (LK), 2026-09-14. Layers 2 and 6 live since 2026-08-23; CR 305.7/305.6 land semantics landed in Phase LD Part B. | `engine/layers/{types,board,compute,cda,land_types}.rs`, `state/continuous_effects.rs`, `oracle/characteristics.rs` |
 | **614–616** | **Replacement + prevention + interaction** | ✅ **Phases RA–RE complete (2026-08-25 → 2026-09-15, twenty-four PRs); critical-path item 5 closed with RE-9 and was audited 2026-09-15.** Every observable mutation is a `GameAction` proposal through `execute_actions`, carrying its cause (`ZoneChangeCause` at RA; a `ZoneChangeAct` and an `EventCause` since RH), the CR 603.10a LKI frame, a `BatchId` and its resolution (RA); `apply_replacements` runs CR 616.1a–g between proposal and mutation, with CR 614.4/5/6/7a/17, 616.2, CR 615.5 riders and CR 101.4 APNAP (RB); the CR 614.12 look-ahead frame (RC-4), entering as one event (RC-4b), CR 614.13's auxiliary moves (RC-5); damage with CR 120.3's results, CR 615.7's shields decided per `(batch, subject)`, CR 609.7's sources, CR 614.9's redirection and CR 615.12's unpreventable damage (RD-1–4); skips and the turn queue, draw with its lineage, life, tokens, counters on permanents and players, the game's end and a player leaving it, the discard and scry producers, mana, extra phases and the turn plan (RE-1–10). `Rewrite` is the closed algebra `replacement-architecture.md` §3.2b claims. **Not yet:** CR 614.15 self-replacement (bucket, no producer — §11 item 3); CR 614.1e turned face up (`face-down-and-morph`); CR 614.12b (main item 134); CR 614.12c and 614.14 (`backlog.md` §2.2); CR 614.9's *partial* redirection (`backlog.md` §2.25); CR 615.13's trigger arm (critical-path item 6; the record came with #260); dice (`backlog.md` §2.31) and search (`backlog.md` §2.5, with its producer) as events; CR 121.2c's draw order (main item 122); a substitution keeping the replaced event's `cause` (main item 131); CR 731 (`backlog.md` §2.28). §14 there is the phase in hindsight. |
@@ -150,11 +150,11 @@ Legend: ✅ done (with test coverage) · 🟡 partial · ⚠️ stub or sketch �
 
 | Section | Rule topic | Status | Where |
 |---|---|---|---|
-| 701.3 | Attach | ✅ `Primitive::Attach` → `GameAction::Attach` → `GameState::attach` (LH-2, 2026-09-05): 701.3b's same-host no-op and "doesn't move", 701.3c's new timestamp; Aura ETB attach ✅ (T15b) still calls the writer directly from `stack.rs` |
-| 701.8 | Destroy (destroy keyword action, respects indestructible) | ✅ (T16) | `engine/resolve.rs` Primitive::Destroy |
+| 701.3 | Attach | ✅ `EffectPrimitive::Attach` → `GameAction::Attach` → `GameState::attach` (LH-2, 2026-09-05): 701.3b's same-host no-op and "doesn't move", 701.3c's new timestamp; Aura ETB attach ✅ (T15b) still calls the writer directly from `stack.rs` |
+| 701.8 | Destroy (destroy keyword action, respects indestructible) | ✅ (T16) | `engine/resolve.rs` EffectPrimitive::Destroy |
 | 701.21 | Sacrifice | 🟡 `Cost::SacrificeSelf` ✅; `Cost::Sacrifice(filter, count)` = `NotImplemented` (T18c) | `engine/costs.rs` |
 | 702.2 | Deathtouch | ✅ (combat lethal-damage check, T09 fuzz run confirmed) | `engine/combat/keywords.rs` |
-| 702.6 | **Equip** (activated ability "Equip {cost}") | ✅ (LH-2, 2026-09-05) `authoring::equip`: `Primitive::Attach` behind `Target(Permanent(creature ∧ you control), Exactly(1))`, `ActivationRestriction::OnlyAsSorcery`; 702.6c/d/e variants are card breadth |
+| 702.6 | **Equip** (activated ability "Equip {cost}") | ✅ (LH-2, 2026-09-05) `authoring::equip`: `EffectPrimitive::Attach` behind `Target(Permanent(creature ∧ you control), Exactly(1))`, `ActivationRestriction::OnlyAsSorcery`; 702.6c/d/e variants are card breadth |
 | 702.10c | Untap symbol {Q} — summoning-sickness check | ✅ (T10) | `engine/costs.rs` |
 | 702.12 | Indestructible | ✅ (T16) | `engine/sba.rs`, `engine/resolve.rs` |
 | 702.15 | Flash | ✅ flash casting window honored |
@@ -406,7 +406,7 @@ measurement; this is the state ledger. What landed:
 - **`EffectModification::CopyFrom(Box<CopiableValues>)`**, applied at
   `LAYER_ORDER[0]`, replacing every characteristic channel at once. Layer 1 had
   been a slot the walk always visited and nothing ever occupied.
-- **`Primitive::Copy(CopyRoles, Duration)`.** `CopyRoles` has two arms because
+- **`EffectPrimitive::Copy(CopyRoles, Duration)`.** `CopyRoles` has two arms because
   the two cards bind the atom's target to opposite roles: Cytoshape targets what
   *becomes* a copy and chooses its donor; Mirrorweave targets the donor. The
   `{ from, to }` product was rejected — two of its four combinations are
@@ -525,7 +525,7 @@ for nothing, and `double-faced-cards` adds it in the commit that populates it.
 **Status 2026-09-02: Phase RC-3 ✅ — CR 614.12's membership rule, both directions.** `replacement-architecture.md` §9's RC-3 subsection carries the findings; this is the state ledger. What landed:
 
 - **`compute.rs::effect_applies_to` gates on the battlefield *zone*, not on `game.battlefield` membership.** `move_object` writes `obj.zone` before the `EnterBattlefield` performer builds the `PermanentState` — RC-2's one-`emit`-wide window — so an entering permanent is in the zone with no entry, and the stricter question kept CR 614.12 clause (3)'s "continuous effects that already exist and would apply to the object" away from every entry. Hidden zones are untouched: a card in hand still has `zone == Hand`, so nothing new reaches a library or a graveyard.
-- **`gather`'s source 1a admits `ObjectSet::SourceOnly` only** (`SelfScope::EnteringSelf`). CR 614.12's parenthesis — "if they affect only that permanent (as opposed to a general subset of permanents that includes it)" — is a membership rule, so it is here rather than in RC-4's overlay. Without it an entering Orb of Dreams finds its own "Permanents enter tapped" through `set_affects`, which matches a `Filter` against any object in any zone, and taps itself.
+- **`gather`'s source 1a admits `ObjectSet::ThisObjectOnly` only** (`SelfScope::EnteringSelf`). CR 614.12's parenthesis — "if they affect only that permanent (as opposed to a general subset of permanents that includes it)" — is a membership rule, so it is here rather than in RC-4's overlay. Without it an entering Orb of Dreams finds its own "Permanents enter tapped" through `set_affects`, which matches a `Filter` against any object in any zone, and taps itself.
 - **RC-2's two known-wrong answers are now right.** The first is the one RC-3 named: a tapland under Blood Moon enters **untapped** (CR 305.7 strips the ability first), reachable in a fuzz game from cards already in the pool. The second was *not* Humility + Chainbreaker — that pair is a further consequence of the same line, real and tested, but RC-2 never listed it. RC-2's second was `default_enter_mods` and a filter-scoped Layer 4 effect, and RC-3's ledger misstated which direction changed (corrected 2026-09-02, RC-4): `default_enter_mods` reads *printed* loyalty and gates on the *effective* type, so "a planeswalker made one by a Layer 4 effect" has `loyalty: None` and enters with no counters either way. What the line changed is the inverse — a planeswalker whose type a filter-scoped effect **removes** now enters with **no** loyalty counters, because CR 306.5b gives the ability to "a planeswalker" and on that battlefield it is not one. `phase_rc4_integration_test::test_a_planeswalker_whose_type_a_filter_effect_removes_enters_with_no_loyalty` is the test; RC-4 routed the read through `compute_as_entering` so it is the CR 614.12 frame that answers, not `has_type` on a printed card.
 - **`base_controller` grew a `resolving` leg.** `resolve_top_of_stack` takes the `StackEntry` before it resolves anything, so the battlefield and stack probes both miss for the whole resolution and the owner fallback answered — right for a land drop, wrong for a spell cast by a non-owner (CR 110.2b). RC-3 owns it because RC-3 is what makes `ObjectFilter::ByController` askable of an entering permanent. **It fixes a wrong answer no registered card can produce**: `check_cast_legality` refuses "another player's spell", so the test builds the owner/controller disagreement after an ordinary cast. Confirmed rather than argued — event streams at 40 games are **40/40 identical on both pools** with and without the leg. The trap it removes belongs to whoever relaxes that check — the Commander track and Phase RE both want to.
 - **One card: Root Maze** (`{G}`, "Artifacts and lands enter tapped"), `PERFORMANCE_POOL` 60 → 61, plus `ObjectFilter::Or`. **Not for RC-3's own claim** — that one needed no new card and the argument is in the card's doc comment: Blood Moon and Humility were already in the pool, both are filter-scoped layer effects, and RC-2 had already put two permanents that enter modified in beside them, so the gate change widens a path the pool walks rather than opening one. Root Maze is for the gap RC-2 left by mistake (see the correction under RC-2 above): **CR 616.1's multi-candidate branch, reachable since RB merged and registered by nobody**, which is the identical failure RB shipped with Kalitas.
@@ -571,11 +571,11 @@ for nothing, and `double-faced-cards` adds it in the commit that populates it.
 
 - **`apply_replacements`** — §4.1's loop, inside `execute_actions` upstream of `perform_action`. CR 616.1a–f, CR 614.5's applied set keyed on effect *instance*, CR 616.2's re-gather, CR 614.6's dropped event, CR 614.17/17c's blocked path, §4.1a's rider timing. `ActionContext.dp` has its first reader.
 - **`execute_actions` is three phases, and the split is CR 704.3**: decide for every batch member against one board, then perform, then run riders. That is where §4.3's CR 101.4 APNAP ordering lives — choices in APNAP order of chooser, performance in batch order, riders last (CR 615.5). It returns `Result<Vec<GameAction>, String>` again, and the SBA sweep is the customer that earned it back.
-- **New event vocabulary**: `GameAction::Destroy { source: DestructionSource }` (the outer event; its performer proposes the inner `ZoneChange`), `AddCounters`, `RemoveCounters`. `CounterType::{Shield, Stun, Finality}`; `GameEvent::CountersChanged`.
+- **New event vocabulary**: `GameAction::Destroy { source: DestructionSource }` (the outer event; its performer proposes the inner `ZoneChange`), `AddCounters`, `RemoveCounters`. `CounterKind::{Shield, Stun, Finality}`; `GameEvent::CountersChanged`.
 - **Indestructible is a CR 614.17 "can't"**, checked ahead of the pipeline in `engine::replacement::is_blocked` (RB's name; RS-1 replaced it with `engine::restriction::is_prohibited`), not filtered at the two call sites that each held their own copy of it.
-- **Three consumers**: counters (CR 122.1c/d/h, no card text, 164 cards), regeneration (CR 701.19a/b/c, `Primitive::Regenerate` + the rider CR 701.19a spells out), and Kalitas, Traitor of Ghet — the only RB card, chosen for difficulty.
+- **Three consumers**: counters (CR 122.1c/d/h, no card text, 164 cards), regeneration (CR 701.19a/b/c, `EffectPrimitive::Regenerate` + the rider CR 701.19a spells out), and Kalitas, Traitor of Ghet — the only RB card, chosen for difficulty.
 - **Commander's two halves**: CR 704.6d as a state-based action and CR 903.9b as the rules' only `exempt_from_614_5` replacement. Since 2026-08-30 (`rb-review.md` H4) 704.6d's accepted moves join the SBA batch instead of being performed one at a time as they are offered — 704.3's "single event" is all of 704, not just 704.5, and each offer being its own event let a later owner decide against a board an earlier owner's move had changed.
-- Eight primitives: four stubs given implementations (`Tap`, `AddCounters`, `RemoveCounters`, `CreateToken`) and four new (`Regenerate`, `CantBeRegenerated`, `RemoveFromCombat`, `RemoveAllDamage`).
+- Eight primitives: four stubs given implementations (`Tap`, `AddCounters`, `RemoveCounters`, `CreateTokens`) and four new (`Regenerate`, `CantBeRegenerated`, `RemoveFromCombat`, `RemoveAllDamage`).
 
 **Five findings where the plan and the tree disagreed, all recorded in `replacement-architecture.md` §9:** `Uses::CounterBacked` does not survive the CR text; CR 122.1c's replacement half is restricted to destruction *by an effect*; `EventPattern` ships six arms and `Rewrite` two, because an arm the pipeline cannot apply is a card that silently does nothing; `ObjectSet` and `ZoneChangeCause` had to move into `types/` to keep the crate's layering; and §4.1's loop **hangs** on a declined `exempt_from_614_5` optional without a second set.
 
@@ -593,11 +593,11 @@ for nothing, and `double-faced-cards` adds it in the commit that populates it.
 **Status 2026-08-25: RA-1 ✅ (PR #58 + two follow-up commits), RA-2 ✅, RA-3 ✅. Phase RA is complete.** What landed:
 
 - `ActionContext { dp, resolution }` threaded through every mutation chokepoint. `dp` is still unread — RB is where `apply_replacements` consults it. `resolution` is read: RA-3 stamps it onto every emitted event.
-- `ZoneChangeCause` on `GameAction::ZoneChange`, **11** production movers labelled. Not 10, and not 9: §11's derivation counted `change_zone` callers and missed both `resolve.rs`'s direct `execute_action(ZoneChange)` for `Primitive::Destroy` **and** `play_land`, which wrote straight to `move_object` (see the RA-3 findings below).
-- **Cast rollbacks left the chokepoint.** Four `cast_spell` failure paths had been routing CR 601.2 rewinds through `change_zone` since the Phase 6 migration. A rewind is not a zone change and no replacement may see one — under RB, CR 903.9b would have redirected a commander whose cast merely failed. Now `rollback_cast_to_hand`, tagged `// CAST-ROLLBACK:`.
+- `ZoneChangeCause` on `GameAction::ZoneChange`, **11** production movers labelled. Not 10, and not 9: §11's derivation counted `change_zone` callers and missed both `resolve.rs`'s direct `execute_action(ZoneChange)` for `EffectPrimitive::Destroy` **and** `play_land`, which wrote straight to `move_object` (see the RA-3 findings below).
+- **Cast rollbacks left the chokepoint.** Four `cast_spell` failure paths had been routing CR 601.2 rewinds through `change_zone` since the Phase 6 migration. A rewind is not a zone change and no replacement may see one — under RB, CR 903.9b would have redirected a commander whose cast merely failed. Now `rollback_cast_to_hand`, tagged `// ALLOW(write, cast-rollback):`.
 - New events: `CardDrawn` (CR 121.5), `Tapped`/`Untapped` (transition-only per CR 603.2e), `AbilityActivated`/`AbilityResolved` (durable `(source, ability)` identity per CR 603.7h).
 - `StackEntry.cast_from: Option<Zone>` and `StackEntry.ability_ref: Option<AbilityRef>`, with complementary invariants against `is_spell`.
-- `perform_action`'s `Tap`/`Untap` arms are loud; `Primitive::Untap` gained the CR 608.2b guard that makes them safe.
+- `perform_action`'s `Tap`/`Untap` arms are loud; `EffectPrimitive::Untap` gained the CR 608.2b guard that makes them safe.
 - The untap sweep moved to `battlefield_ids_ordered` — routing it made its order observable.
 - **`execute_actions`, the batch form (CR 704.3 / 510.2 / 502.1).** `execute_action` is `execute_actions(vec![action])`; the batch opens a `BatchId` that every event it emits carries, and a *nested* call joins the enclosing batch rather than opening its own (CR 120.3f makes lifelink's gain a *result of* the damage, and CR 120.4c/d process the results and then let the one damage event occur). Three callers batch: combat damage, the untap step, and the SBA sweep.
 - **The SBA sweep is one event.** It used to gather 704.5f's victims, move them, and only then ask 704.5g's question. Now every condition is read against one game state and the moves are performed as a single batch, deduped per object — CR 704.7's same-result collapse, with the first condition in CR order naming the cause. `StateBasedActionPerformed` collapsed with it: one emission per check, where it had been one per action and none at all for the two creature-death sweeps.
@@ -645,7 +645,7 @@ The replacement pipeline is designed to sit inside `execute_action` at `engine/a
 5. **CR 601.2a announces a move that CR 601.2 may un-happen (recorded
     2026-08-25, RA-3).** — ✅ closed, archived.
     **Reachability (2026-09-03):** closed — by RC-4b (PR #87, 6541d0b), and
-    nobody struck it: `put_on_stack.rs` moves the card with the silent `CAST-ROLLBACK`
+    nobody struck it: `put_on_stack.rs` moves the card with the silent `ALLOW(write, cast-rollback)`
     mover in both directions and `announce_zone_change` records the 601.2a move
     at 601.2i beside `SpellCast` (`cast.rs:269`), so a rewound cast leaves no
     forward event. …
@@ -887,7 +887,7 @@ built, and none of it blocks RC-1 through RC-3.
 14. **A duration CR 608.2c does not give it — the scope is too *broad*.** — ✅
     closed by `several-choosers-at-one-step` (2026-11-18, #334). "Destroy
     …. It can't be regenerated" is a mark on its destroy
-    (`Primitive::Destroy { cant_be_regenerated }`, written
+    (`EffectPrimitive::Destroy { cant_be_regenerated }`, written
     `.cant_be_regenerated()`), carried on the proposed event, where the
     regeneration shields are passed over for that destruction and no other
     (the owner: "it's definitely that destruction only"). No duration is
@@ -901,7 +901,7 @@ built, and none of it blocks RC-1 through RC-3.
     ⚠️ **RELOCATED, NOT FIXED, by RS-1 (2026-08-31).** `turns.rs`'s
     `cant_be_regenerated.clear()` and the `GameState` `HashSet` are both gone;
     the restriction is now a `RestrictionRegistry` row whose duration is a
-    `Primitive::Restrict` argument the *card* writes. **The scope is still
+    `EffectPrimitive::Restrict` argument the *card* writes. **The scope is still
     `Duration::UntilEndOfTurn` and still wrong** — what changed is that it is
     now authored and greppable instead of an engine assumption, so correcting it
     is a one-argument change at each card rather than an engine change. The fix
@@ -909,7 +909,7 @@ built, and none of it blocks RC-1 through RC-3.
     §7's "must not become one 5,000-line PR" won, and the variant needs a hook
     at the end of a resolution that `resolve_effect`'s recursion (Sequence,
     riders) makes a design question rather than a line. **The next phase that
-    touches `Primitive::Restrict` owns it.** Original finding follows.
+    touches `EffectPrimitive::Restrict` owns it.** Original finding follows.
 
     The CR 514.2 cleanup used to clear
     `GameState::cant_be_regenerated` under a comment asserting that "can't be
@@ -934,8 +934,8 @@ built, and none of it blocks RC-1 through RC-3.
 
     **Reachability (2026-11-18):** closed — PR #334.
 
-15. **Four `KeywordFlag` variants are constructible and enforced nowhere.**
-    `Hexproof`, `Shroud`, `Menace` and `Intimidate`. The only `KeywordFlag::`
+15. **Four `FlagKeyword` variants are constructible and enforced nowhere.**
+    `Hexproof`, `Shroud`, `Menace` and `Intimidate`. The only `FlagKeyword::`
     references to them in `src/` outside the enum definition are `words/display.rs`
     (two of the four) and `layers/land_types.rs`'s hexproof insertion. A card
     carrying one can be registered today and will quietly do nothing.
@@ -1172,7 +1172,7 @@ registered card returns an object.
     A resolution's "for as long as" row ends as its object leaves in all three
     registries; one whose watched object has left, become a new object (CR
     400.7) or changed hands registers nothing (CR 611.2b);
-    `Duration::WhileYouControlSource` is the control leg, ended by the control
+    `Duration::WhileYouControlThisObject` is the control leg, ended by the control
     sweep and not begun again; and debug builds check after every outermost
     batch that no such row outlives its object.
     **Reachability (2026-10-25):** closed — PR #293.
@@ -1247,7 +1247,7 @@ registered card returns an object.
     counters on a card in exile; and CR 122.2's exception — "counters remain on
     this as it moves to any zone other than a player's hand or library" — is
     printed on two cards, Skullbriar, the Walking Grave and Me, the Immortal.
-    **Sized:** move `counters: HashMap<CounterType, CounterStack>` from
+    **Sized:** move `counters: HashMap<CounterKind, CounterStack>` from
     `PermanentState` to `GameObject`. 12 direct `.counters` sites outside
     `src/cards`, plus the `add_counters` / `remove_counters` / `counter_count`
     accessors — contained. The part that needs thought is
@@ -1337,7 +1337,7 @@ registered card returns an object.
     it should.~~ — ✅ CLOSED 2026-10-26 (PR #294, met at the producers).** —
     archived.
     No producer puts two members on one object in one batch: one instance of
-    "target" cannot repeat an object (CR 115.3), `Group` drops a repeat, two
+    "target" cannot repeat an object (CR 115.3), `AllOf` drops a repeat, two
     instructions are two batches, and the state-based check orders its
     members. Retired at #294's review (the owner); `replacement-architecture.md`
     §3.2b's growth contract asks a new `Rewrite` arm for the answer, and the
@@ -1509,7 +1509,7 @@ section never asked.
 
     **Landed 2026-11-06 for the sacrifice, at `orders-the-cr-hands-a-player`**,
     whose Omnath board reads Momentous Fall's "the sacrificed creature's power":
-    `CostChoices.paid_with`, `PaymentAct::Sacrificed`, `Antecedent::PaidWith` and
+    `CostChoices.paid_with`, `PaymentAct::Sacrificed`, `ObjectAntecedent::PaidWith` and
     `AmountExpr::ValueOf`, in the shape #295's decisions 2 and 3 settled, on a
     spell or an activated ability. A mana ability has no stack entry to hold it
     (Phyrexian Altar's shape reads nothing back), and `ValueOf` reads no other
@@ -1571,7 +1571,7 @@ section never asked.
     it: `pay_single_cost`'s Mana arm routes `ManaPool::pay` /
     `pay_specific_only`, which read the simple pool only; nothing builds a
     `SpendContext`; `drain_spent_grants` has no caller; and every
-    `Primitive::ProduceMana` site passes `special: vec![]`.
+    `EffectPrimitive::ProduceMana` site passes `special: vec![]`.
 
     **Safely dormant, verified at both ends**: no restricted atom can enter a
     real game's pool, and one could not be spent — not misspent — if it did.
@@ -1720,7 +1720,7 @@ section never asked.
     It is reachable and load-bearing rather than theoretical: stack→graveyard
     happens on every resolved instant or sorcery (CR 608.2n) and every fizzle
     (CR 608.3), and hand→graveyard on the CR 514.1 cleanup discard. Milling is
-    the third and `Primitive::Mill` is unimplemented, so the library case is out
+    the third and `EffectPrimitive::Mill` is unimplemented, so the library case is out
     of reach rather than out of scope. The narrowed version shipped a card that
     did not do what it says — a resolving Lightning Bolt went to the graveyard.
 
@@ -1811,7 +1811,7 @@ section never asked.
     introduces a type surface, a registry, a sweep, a predicate, a primitive and
     a candidate filter cannot come out negative on lines**, and the doc's own
     anchors already predicted +300. The remaining ~640 over that estimate is
-    §4.9's candidate filter (which needed `Primitive::Sacrifice` to have any
+    §4.9's candidate filter (which needed `EffectPrimitive::Sacrifice` to have any
     prompt to suppress), two cards, and this project's doc-comment density.
 
     **The rule worth keeping: size a phase in mechanisms *or* in lines, and say
@@ -1825,11 +1825,11 @@ section never asked.
     `cant-effects-architecture.md` §7's row, which cites it: size in mechanisms
     or in lines, and say which.
 
-37. **`Primitive::Sacrifice` had to ship for RS-1's headline to be observable,
+37. **`EffectPrimitive::Sacrifice` had to ship for RS-1's headline to be observable,
     and that was not in the plan.** §4.9 makes "Sigarda produces no prompt" a
-    rules requirement (CR 608.2d), and `Primitive::Sacrifice` was a stub — so
+    rules requirement (CR 608.2d), and `EffectPrimitive::Sacrifice` was a stub — so
     "no prompt" and "no code path" were the same board and no test could tell
-    them apart. It shipped narrow: `Primitive::Sacrifice(SelectionFilter)` plus
+    them apart. It shipped narrow: `EffectPrimitive::Sacrifice(ObjectOrPlayerFilter)` plus
     `resolve.rs::sacrifice_one_of_choice`, which is Diabolic Edict and nothing
     else.
 
@@ -1847,7 +1847,7 @@ section never asked.
     targeting sites.
 
     **Sized:** none.
-    **Slotted:** none — a record of why `Primitive::Sacrifice` carries two
+    **Slotted:** none — a record of why `EffectPrimitive::Sacrifice` carries two
     filters, read by `cant-cast-play-or-activate` and `cant-be-targeted` when they take the cast-time and targeting sites.
 
 38. **~~The keyword-derived restriction sweep is asked only of the event's
@@ -2145,7 +2145,7 @@ section never asked.
     2026-09-14 (RE-5's review, theme A) — built.** `EntryCounters.by` and
     `EntryCountersTemplate.by`, the merge keyed on `(kind, putter)`, the entry
     door reading each row's putter ahead of the entry's controller, and a
-    `by: Option<PlayerRef>` on `Primitive::AddCounters` and `GetCounters` for
+    `by: Option<PlayerRef>` on `EffectPrimitive::AddCounters` and `GetCounters` for
     Bold Plagiarist's shape on a proposal. RE-5 had closed it on 2026-09-13
     on an empty Scryfall query, which the review's rule rejects — the CR is
     the customer, a printed card is the test (`engineering-practices.md#gaps-a-phase-finds`;
@@ -2343,7 +2343,7 @@ measurement; what follows is what a later phase has to know.
     not only a weak assertion: CR 614.13b bites only when two effects' zones
     chain.
 
-57. **`AmountExpr::SourcePower` has exactly one evaluator, and the other two
+57. **`AmountExpr::ThisObjectsPower` has exactly one evaluator, and the other two
     refuse it.** — ✅ closed, archived.
     **Reachability (2026-09-07):** closed — CM-2, and the answer is that there
     is no third evaluator. …
@@ -2397,7 +2397,7 @@ measurement; what follows is what a later phase has to know.
 
 60. **~~Master Biomancer's Mutant clause is unimplemented, and it is not one
     field.~~ — ✅ CLOSED 2026-09-28 (RG).** — archived. The Mutant is a
-    `CharacteristicEdit` the creature enters as, kept in
+    `CharacteristicChange` the creature enters as, kept in
     `PermanentState::entered_as` and applied at layer 4 at its timestamp
     (`replacement-architecture.md` §3.5). It is no ability's effect, so a
     Mutant that loses every ability, Biomancer's included, stays one.
@@ -2451,7 +2451,7 @@ measurement; what follows is what a later phase has to know.
 **Shipped:** CR 601.2f whole — assembly and modification — as
 `engine/cost_determination/`, the cost effects discovered off
 effective ability lists behind a three-leg gate; `Effect::CostModification`,
-`Condition::SourceUntapped`, `Question::OrderCostReductions`; the castability
+`Condition::ThisObjectUntapped`, `Question::OrderCostReductions`; the castability
 preview reading the locked cost; Thalia (pooled), Goblin Electromancer,
 Trinisphere. `plans/cost-architecture.md` has the design, the sizing of
 CM-2–4 and `hybrid-and-phyrexian-payment`, and the Krark-Clan Ironworks loop as the casting pipeline's
@@ -2545,7 +2545,7 @@ games; with Humility forced beside her, both are on the board in 52%.
 **Shipped:** CR 113.6d and 702.41a — a spell's own cost ability as CR 601.2f's
 second gather source (`CostSubject::Itself`), `CostChange::ReduceGeneric` with
 `engine::layers::compute::settled_amount` behind it, `CardDataBuilder::
-affinity_for`, and the `keyword` → `keyword_flag` rename that made room for it;
+affinity_for`, and the `keyword` → `flag_keyword` rename that made room for it;
 Myr Enforcer (pooled) and Frogmite. Three of `cost-architecture.md`'s claims
 were corrected in place by the building, and §3.7's argument survived intact.
 Main item 57 closes here.
@@ -2683,7 +2683,7 @@ empty set to act on, and the reason is a property rather than a rewind:
   `rollback_ability_activation` has nothing to cancel. The Ironworks
   activation stands with its mana and its cost, which is what both readings of
   the open judge question agree on.
-- **No second chokepoint exemption.** `// CAST-ROLLBACK:` stays the only one.
+- **No second chokepoint exemption.** `// ALLOW(write, cast-rollback):` stays the only one.
   Un-sacrificing would mean retracting an emitted, already-replaced
   `ZoneChange` from the stream the trigger phase reads, and restoring a
   `PermanentState` the move destroyed — a system, not an arm. `CLAUDE.md`'s
@@ -2964,7 +2964,7 @@ the derived order.
 with `Multiplier`, `Halve` and `PreventHalf`, and `Rounding`; `Rider` carrying
 an `EventSubject` and the replaced event's amount, with
 `AmountExpr::ReplacedAmount` and `Multiply`; `GameAction::LoseLife.cause`;
-`Primitive::Mill`; and CR 120.3's results decomposed off the target's effective
+`EffectPrimitive::Mill`; and CR 120.3's results decomposed off the target's effective
 types. Five cards registered — Furnace of Rath (pooled), Ghosts of the
 Innocent, Gisela, Blade of Goldnight, Angel of Suffering, and the Loyalty Probe
 fixture. Item 27 closes here; items 86 and 87 are placed.
@@ -2992,7 +2992,7 @@ consequences, and only the first was designed:
    bookkeeping the CR does not have, invisible while the arm was shaped as
    "object or player".
 3) It is unreachable from the registered pool, because
-   `SelectionFilter::Any` offers only creatures, planeswalkers and players, and
+   `ObjectOrPlayerFilter::Any` offers only creatures, planeswalkers and players, and
    combat cannot attack anything else. It is pinned by a test anyway
    (`damage_to_a_noncreature_nonplaneswalker_marks_nothing`), because the
    wither, infect and toxic arms land in this same struct and will be written
@@ -3064,7 +3064,7 @@ worth more than the comments it corrects.
 
 ### Found by RD-2 — CR 615.7 prevention shields, and the loop's unit (2026-09-09)
 
-**Shipped:** `Primitive::CreateReplacement(def, Duration)`, filling its rows
+**Shipped:** `EffectPrimitive::CreateReplacement(def, Duration)`, filling its rows
 from a target, a filter recipient (CR 615.11) or as authored;
 `Uses::NextDamage`, `AmountRewrite::{PreventUpTo, PreventRemaining}`,
 `ReplacementDef::is_prevention()`; `Rider.prevented` and
@@ -3079,7 +3079,7 @@ architecture.md` §11 items 22, 24, 29 and 30 close. Trace page:
 
 90. **A resolution-created row keeps its targets, and no rider reads them
     yet.** `RegisteredReplacementEffect.targets` is written by
-    `Primitive::CreateReplacement` because the targets are unrecoverable a
+    `EffectPrimitive::CreateReplacement` because the targets are unrecoverable a
     moment later and Divine Deflection's rider — "deals that much damage to
     any target", chosen at cast — needs them beside the event's subject
     (this item is the record; the handoff that first carried it is gone).
@@ -3166,23 +3166,23 @@ architecture.md` §11 items 22, 24, 29 and 30 close. Trace page:
     over the player list. One customer, so it waits.
 
     **Reachability (2026-10-23):** unreachable —
-    `EffectRecipient::EachOf(PlayerGroup)` exists (item 122's) and
+    `EffectRecipient::EachOf(Players)` exists (item 122's) and
     `CreateReplacement` refuses it by name; Kitsune Palliator is unregistered.
 
     **Sized:** ~30 — an each-player `EffectRecipient` arm (or a `PlayerSet`
     beside the filter) and one more branch in the primitive.
 
     **Reachability (2026-09-24, TR-2a):** still unreachable.
-    `EffectRecipient::EachOf(PlayerGroup)` exists now (item 122's), and
+    `EffectRecipient::EachOf(Players)` exists now (item 122's), and
     `CreateReplacement` refuses it by name. What is left is the per-player
     rows, ~15 lines, with Kitsune Palliator.
     **Slotted:** `resolution-recipients-and-amounts` builds it (the card-homed triage, 2026-10-23):
     per-player rows in `CreateReplacement` over
-    `EffectRecipient::EachOf(PlayerGroup)`, ~15 lines, with a fixture shield
+    `EffectRecipient::EachOf(Players)`, ~15 lines, with a fixture shield
     for "each creature and each player", a row per player as CR 615.11's are
     per creature.
 
-95. **~~The row a `Primitive::Regenerate` makes still names the ephemeral
+95. **~~The row an `EffectPrimitive::Regenerate` makes still names the ephemeral
     ability object; a `CreateReplacement` row names the permanent.~~ — ✅
     CLOSED 2026-10-08 (PR #234, TR-3b, with item 223's row half).** —
     archived. The shield's row names the permanent whose ability made it,
@@ -3227,7 +3227,7 @@ Five items from building CR 609.7's source predicate and the eight cards that
 write it. Item 91 is closed here; item 47's condition (d) is re-derived because
 this PR added the fields it names.
 
-99. **`SelectionFilter::DamageSource` reaches three of CR 609.7a's four source
+99. **`ObjectOrPlayerFilter::DamageSource` reaches three of CR 609.7a's four source
     categories; the fourth, a face-up object in the command zone, waits for
     that zone.** `oracle::legality::damage_sources` is the one enumeration:
     a permanent, a spell on the stack (one resolving now among them), and an
@@ -3244,10 +3244,10 @@ this PR added the fields it names.
     **Slotted:** `game-formats`, the Commander PR that fills the command zone; re-slotted
     2026-10-09, since "the Commander PR" named no route code.
 
-100. **~~`Primitive::DealDamage` proposes one batch, and that is now a
+100. **~~`EffectPrimitive::DealDamage` proposes one batch, and that is now a
      property.~~ — ✅ CLOSED 2026-10-09 (PR #238).** — archived.
      Done: every multi-object primitive proposes one batch with its CR cited,
-     `Primitive::Untap` (RE-10) among them.
+     `EffectPrimitive::Untap` (RE-10) among them.
      **Reachability (2026-10-09):** closed — PR #238.
      Full entry: `plans/archive/codebase-state-closed.md`, "Item 100".
 
@@ -3404,8 +3404,8 @@ audit is at the end.
      Full entry: `plans/archive/codebase-state-closed.md`, "Found by RD-4 —
      redirection and unpreventable damage (2026-09-09)" item 108.
 
-109. **~~The `NotSource` fix stopped one site short of the sites that have a
-     source, and the biggest one is `Primitive`'s filter recipient.~~ — ✅
+109. **~~The `NotThisObject` fix stopped one site short of the sites that have a
+     source, and the biggest one is `EffectPrimitive`'s filter recipient.~~ — ✅
      CLOSED 2026-10-23 (found fixed at the item 6 audit's card-homed triage:
      PR #239, TR-3c, and PR #250, A6m).** — archived.
      Done: a resolution's filters are asked with its effect's source
@@ -3591,7 +3591,7 @@ so it is a mechanic the surface cannot express and not debt. Trace page:
 
 122. **~~CR 121.2c's two-player draw order is unexpressible, and RE-2 shipped its
      first customer.~~ — ✅ CLOSED 2026-09-24 (TR-2a).** — archived.
-     `EffectRecipient::EachOf(PlayerGroup)` resolves to the seats in the game
+     `EffectRecipient::EachOf(Players)` resolves to the seats in the game
      in APNAP order, and Alms Collector's rider draws the
      active player's card first (`triggers-architecture.md` §6.6).
      **Reachability (2026-09-24):** closed — TR-2a, `0e5f34a`.
@@ -3963,14 +3963,14 @@ actual blocker — none of them is a card-selection problem:
 | Never exercised | Blocked by |
 |---|---|
 | 704.5m/n Aura SBAs; 608.3c Aura ETB attach | `engine/put_on_stack.rs` never reads `enchant_filter` (0 references). A cast Aura reaches `resolve_popped` with no targets and the Aura branch errors. **Registering an Aura today would produce fuzz errors**, not coverage. Sibling of item 8 |
-| 704.5d token cease-to-exist | `Primitive::CreateToken` is a stub |
-| 704.5q counter annihilation | `Primitive::AddCounters` / `RemoveCounters` are stubs |
+| 704.5d token cease-to-exist | `EffectPrimitive::CreateTokens` is a stub |
+| 704.5q counter annihilation | `EffectPrimitive::AddCounters` / `RemoveCounters` are stubs |
 | 704.5p Equipment detach | ✅ LH-2 (2026-09-06) — 15 per 200 stress games |
 | 704.5i planeswalker zero loyalty | loyalty abilities need the special-action path, and CR 120.3c (damage → loyalty) is unimplemented, so a planeswalker can never die |
-| Mass removal; multi-member `Destroy` batches | `EffectRecipient::FilteredPermanents` is read only by `register_static_effects` — it is a *static-ability* recipient. At resolution `ctx.targets` is empty, so `Primitive::Destroy` over a filter destroys nothing. Wrath of God cannot be written. The CR 608.2f batch added 2026-08-26 is correct and reachable only from a multi-target spell, of which the pool has none |
+| Mass removal; multi-member `Destroy` batches | `EffectRecipient::FilteredPermanents` is read only by `register_static_effects` — it is a *static-ability* recipient. At resolution `ctx.targets` is empty, so `EffectPrimitive::Destroy` over a filter destroys nothing. Wrath of God cannot be written. The CR 608.2f batch added 2026-08-26 is correct and reachable only from a multi-target spell, of which the pool has none |
 
-**One gap was card-fixable and was closed: indestructible.** `KeywordFlag::Indestructible`
-is read in two places — SBA 704.5g and `Primitive::Destroy` — and no card in any
+**One gap was card-fixable and was closed: indestructible.** `FlagKeyword::Indestructible`
+is read in two places — SBA 704.5g and `EffectPrimitive::Destroy` — and no card in any
 card file carried it, so neither branch was ever taken. **Darksteel Myr** ({3}
 Artifact Creature — Myr, 0/1, Indestructible) is registered as of 2026-08-26 and
 the SBA branch now fires ~15,000 times per 50-game run. Chosen over other
@@ -4008,7 +4008,7 @@ Zombie tokens. Rules: `plans/engineering-practices.md#cards-and-pools`; both bas
 
 **Two of the six paths the audit above calls unreachable had already closed, and
 nobody had re-measured.** That audit is prose, and prose does not expire loudly:
-it was written when `Primitive::CreateToken` was a stub and before combat could
+it was written when `EffectPrimitive::CreateTokens` was a stub and before combat could
 produce a batch. The instrument this time is 200 stress games at seed 12345 with
 `--dump-events`, counting each path's own event signature in the log, so every
 row below is a number someone else can reproduce.
@@ -4056,7 +4056,7 @@ is one shared helper that takes the object rather than a fourth copy.
 **But fixing it still would not make an Aura registerable, which is the new
 finding.** No `ObjectSet` can name the permanent an Aura is attached to:
 `static_object_set` has exactly two productive arms, `FilteredPermanents` →
-`Filter` and `Implicit` → `SourceOnly`, and `register_static_effects` runs
+`Filter` and `NoneNamed` → `ThisObjectOnly`, and `register_static_effects` runs
 inside `place_on_battlefield` — *before* `resolve_taken` attaches the Aura, so
 even `Fixed` has nothing to capture. `Duration::WhileEnchanted` exists and has
 no consumer. Every faithful Aura's text is about its host, so the Aura half
@@ -4295,19 +4295,19 @@ The layer system's designated single-point change site is `oracle/characteristic
 
     **Both remaining sites corrected 2026-09-02 (CV-1): `compute.rs`'s `LAYER_ORDER` doc and `layers-architecture.md` §7 with its `Layer` code block.** `Layer1Copy` still collapses the two, and now has a producer in 1a; `face-down-and-morph` splits it, and `layers::copy::END_OF_LAYER_1` is the one integer the split moves — pinned by a `debug_assert` that fires the moment `LAYER_ORDER[1]` stops being `Layer2Control`. The three sites had shared one wrong derivation: *"a Clone copying a face-down creature copies the 2/2 colorless characteristics, not the printed card (CR 707.2)"* is a **correct conclusion from a wrong premise**. The 2/2 does not come from face-down applying first; it is CR 708.2's own "Any listed characteristics are the copiable values of that object's characteristics", with CR 708.10 covering the copy-of-a-face-down case directly. Where it bites is exactly one integer: `copy-effects-architecture.md` §4.6 captures copiable values at the end of layer 1, and a reader who believes 1b is copy takes the ceiling one sublayer too early — a bug that appears only on boards with a face-down creature being copied.
 
-    **~~Keywords are abilities, and we model some of them as markers.~~ ✅ resolved (2026-08-23, Layer 6 phase).** The old entry framed this as "`Primitive::GrantKeyword(Equip)` would set a flag and grant no ability", which understated it. CR 702 has 189 keyword abilities and they do not want one representation. The axis is **does the engine branch on the keyword, or execute it**, crossed with whether it takes a parameter: ① branch/no-param is a flag (flying, trample, vigilance); ② branch/param is a set of *values* (protection from [quality], [type]walk); ③ execute/no-param is a plain `AbilityDef` (storm, prowess, **devoid** — already modelled this way in `phase_le_cards`); ④ execute/param is an `AbilityDef` with args (equip [cost], ward [cost], cycling [cost]).
+    **~~Keywords are abilities, and we model some of them as markers.~~ ✅ resolved (2026-08-23, Layer 6 phase).** The old entry framed this as "`EffectPrimitive::GrantKeyword(Equip)` would set a flag and grant no ability", which understated it. CR 702 has 189 keyword abilities and they do not want one representation. The axis is **does the engine branch on the keyword, or execute it**, crossed with whether it takes a parameter: ① branch/no-param is a flag (flying, trample, vigilance); ② branch/param is a set of *values* (protection from [quality], [type]walk); ③ execute/no-param is a plain `AbilityDef` (storm, prowess, **devoid** — already modelled this way in `phase_le_cards`); ④ execute/param is an `AbilityDef` with args (equip [cost], ward [cost], cycling [cost]).
 
-    `KeywordAbility` was renamed **`KeywordFlag`** and narrowed to quadrant ① — 16 variants, every one consumed by combat, SBA, casting or damage. `Enchant`, `Equip`, `Landwalk`, `Protection` and `Ward` were removed; none had a single construction anywhere in the crate, and there was no exhaustive `match` over the type, so it cost nothing. The full quadrant map lives in the type's doc comment, which is where the next person will need it.
+    `KeywordAbility` was renamed **`FlagKeyword`** and narrowed to quadrant ① — 16 variants, every one consumed by combat, SBA, casting or damage. `Enchant`, `Equip`, `Landwalk`, `Protection` and `Ward` were removed; none had a single construction anywhere in the crate, and there was no exhaustive `match` over the type, so it cost nothing. The full quadrant map lives in the type's doc comment, which is where the next person will need it.
 
     Why it mattered *here* rather than at Phase 8: the printed case is the common one. `equip {3}` on every Sword and `equip {1}` on Skullclamp can't put the cost in a fieldless variant, and CR 702.6d lets a permanent hold several equip abilities, which a `HashSet` of one variant structurally cannot express. Enchant was worse than unmodelled — it duplicated `CardData::enchant_filter`, which already works and is what the Aura targeting path reads. And leaving `Protection` in place would have made `GrantKeyword(Protection)` look like the way to write "target creature gains protection from the color of your choice" — common Magic, and inexpressible.
 
     Where the removed five go when their mechanics land: Equip → `AbilityType::Activated` with its cost; Protection and Landwalk → quadrant-② frame fields (`protections: HashSet<Quality>`, `landwalk`); Ward → `AbilityType::Triggered`, so it waits on CR 603; Enchant → nothing to build.
 
-    **Residue, all small and all recorded rather than built:** quadrant ② has no frame representation (build it with the first card that needs one); naming an ability by its keyword wants a separate complete-CR-702 `KeywordName` enum, a different type doing a different job, wanted by UI display and keyword-matters cards; and `KeywordFlag::Hexproof` is CR 702.11's fieldless base form, while "hexproof from [quality]" (702.11d) is quadrant ② and unmodelled.
+    **Residue, all small and all recorded rather than built:** quadrant ② has no frame representation (build it with the first card that needs one); naming an ability by its keyword wants a separate complete-CR-702 `KeywordName` enum, a different type doing a different job, wanted by UI display and keyword-matters cards; and `FlagKeyword::Hexproof` is CR 702.11's fieldless base form, while "hexproof from [quality]" (702.11d) is quadrant ② and unmodelled.
 
     **~~Keyword counters carry no timestamp.~~ ✅ fixed (2026-08-23), in the same PR that introduced it.** CR 122.1b keyword counters are layer 6 effects and CR 613.7c timestamps every counter, so they have to interleave with the layer's registry rows rather than follow them — Humility with a later timestamp than a flying counter really does strip that flying.
 
-    `PermanentState::counters` is now `HashMap<CounterType, CounterStack>`, carrying a count and a timestamp. CR 613.7c's second sentence — "each counter of that kind receives a new timestamp identical to that of the new counter" — is what makes one timestamp *per kind* exact rather than a simplification, and it is applied on every add. `GameState::add_counters(id, kind, n)` is the entry point; `PermanentState::add_counters` still takes an explicit timestamp because it cannot allocate one.
+    `PermanentState::counters` is now `HashMap<CounterKind, CounterStack>`, carrying a count and a timestamp. CR 613.7c's second sentence — "each counter of that kind receives a new timestamp identical to that of the new counter" — is what makes one timestamp *per kind* exact rather than a simplification, and it is applied on every add. `GameState::add_counters(id, kind, n)` is the entry point; `PermanentState::add_counters` still takes an explicit timestamp because it cannot allocate one.
 
     The sizing that made this look expensive was wrong and worth recording as a lesson: "17 `add_counters` call sites" counted 16 tests as if they were cost. There was **one** production caller (planeswalker loyalty at ETB) and **one** direct `.counters` reader outside `battlefield.rs`. Count production call sites, not grep hits.
 
@@ -4343,7 +4343,7 @@ The layer system's designated single-point change site is `oracle/characteristic
 13. **Layer 2 — control-changing effects (CR 613.1b) — ✅ done (2026-08-23);
     the residual ✅ CLOSED 2026-10-25 (PR #293, `durations-and-control`).** —
     archived.
-    `Primitive::GainControl { to, duration }` names who gains control; "an
+    `EffectPrimitive::GainControl { to, duration }` names who gains control; "an
     opponent" an instruction does not target is chosen as it applies, through
     `player_the_instruction_names`, asked only above two players
     (`Question::ChooseOpponent`; CR 608.2d, the Akroan Horse ruling).
@@ -4426,11 +4426,11 @@ invite a "cleanup" that quietly changes what a test runs against:**
   `put_on_battlefield_this_turn`, which does not. `GameState::new` starts at `turn_number:
   1`, so `layers::cda`'s two-argument version really was the second one, not a shorter
   spelling of the first.
-- `continuous_effect_on` (`ObjectSet::Fixed(vec![id])`) vs the `SourceOnly` row
+- `continuous_effect_on` (`ObjectSet::Fixed(vec![id])`) vs the `ThisObjectOnly` row
   `state::continuous_effects`' tests build inline (its one caller; the helper
   `registered_source_only` was folded in, #342). These agree in `effect_applies_to` when
   the source is the only member, so they are interchangeable *today* — but they are
-  different variants, and those tests were written against `SourceOnly`.
+  different variants, and those tests were written against `ThisObjectOnly`.
 - `setup_game_with_creature` in `engine/actions.rs` vs `engine/resolve.rs` — same name,
   different bodies (the first uses `place_on_battlefield`, the second inserts with
   timestamp 0 / turn 1).
@@ -4474,21 +4474,21 @@ type.
    **Reachability (2026-10-09):** closed — PR #238.
    Full entry: `plans/archive/codebase-state-closed.md`, "'Before card breadth' item 2".
 
-3. **Named counters have no representation — `CounterType` is a closed enum.** CR 122.1 lets a counter be named anything, and "counters with the same name or description are interchangeable" makes the *name* the identity. Most named counters have no rules meaning at all: the card counts its own counters and nothing in the engine cares what they are called.
+3. **Named counters have no representation — `CounterKind` is a closed enum.** CR 122.1 lets a counter be named anything, and "counters with the same name or description are interchangeable" makes the *name* the identity. Most named counters have no rules meaning at all: the card counts its own counters and nothing in the engine cares what they are called.
 
    **Breadth, measured 2026-08-23:** a ~1000-card Scryfall sample of `o:/counters? on/` yields **115 distinct counter-name words** — charge, time, oil, quest, age, storage, lore, doom, plan, flood, bounty, egg, energy, scream, page, delay, gold, fuse, mire, ice, verse, luck, ki, collection, spore, slumber, book, burden, filibuster, and on. One sample, not the whole set. A variant per name is not viable.
 
-   **The split is the same one `KeywordFlag` uses.** CR 122 enumerates every counter the rules branch on, and it is a short closed list: 122.1a +X/+Y, 122.1b keyword, 122.1c shield, 122.1d stun, 122.1e loyalty, 122.1f poison, 122.1g defense, 122.1h finality, 122.1i rad, plus 122.3's +1/+1 ÷ -1/-1 annihilation. Those stay variants because engine code is keyed on them. Everything else is a name and a count.
+   **The split is the same one `FlagKeyword` uses.** CR 122 enumerates every counter the rules branch on, and it is a short closed list: 122.1a +X/+Y, 122.1b keyword, 122.1c shield, 122.1d stun, 122.1e loyalty, 122.1f poison, 122.1g defense, 122.1h finality, 122.1i rad, plus 122.3's +1/+1 ÷ -1/-1 annihilation. Those stay variants because engine code is keyed on them. Everything else is a name and a count.
 
-   **`CounterType::Charge` is already on the wrong side of that line** — no CR entry, the single most common vanilla counter in Magic, a variant only because one card needed it. It moves with this work.
+   **`CounterKind::Charge` is already on the wrong side of that line** — no CR entry, the single most common vanilla counter in Magic, a variant only because one card needed it. It moves with this work.
 
-   **Shape:** `CounterType::Named(...)` carrying a `&'static str`. The constraint is that `CounterType` is `Copy` and a `HashMap` key with five by-value signatures, so `String` and `Arc<str>` are both out — they would ripple through all of them. `&'static str` is correct permanently: every card is a `CardDataBuilder` call compiled into the binary, there is no serde, no file I/O and no deserialization anywhere in `src/`, and Scryfall is a research tool for contributors, never a runtime dependency.
+   **Shape:** `CounterKind::Named(...)` carrying a `&'static str`. The constraint is that `CounterKind` is `Copy` and a `HashMap` key with five by-value signatures, so `String` and `Arc<str>` are both out — they would ripple through all of them. `&'static str` is correct permanently: every card is a `CardDataBuilder` call compiled into the binary, there is no serde, no file I/O and no deserialization anywhere in `src/`, and Scryfall is a research tool for contributors, never a runtime dependency.
 
    The one open question is whether to wrap it in a `CounterName` newtype with `const` values per name. The argument for it is typo discipline, not future-proofing: with 100+ hand-authored names spread across `src/cards/*.rs`, `"charge"` misspelled once silently creates a second, unrelated counter kind that no test would catch. Decide when the first named counter lands.
 
    Nothing is lost to a catchall: CR 122.4 ("can't have more than N counters of a certain kind") and CR 122.7 ("when the Nth [kind] counter is put on") are both generic over *kind* and never need to know what a counter means.
 
-   **Build it with the first card that needs a named counter, not before** — there is no consumer today, `CounterType::keyword_granted()` already returns `None` for anything unrecognized, and a representation with nothing to test against is what item 9 warns about.
+   **Build it with the first card that needs a named counter, not before** — there is no consumer today, `CounterKind::keyword_granted()` already returns `None` for anything unrecognized, and a representation with nothing to test against is what item 9 warns about.
 
    **And CR 122.1a's other kinds (2026-10-22, the item 6 audit's pass 3).** A +X/+Y counter other than +1/+1 and -1/-1 (+2/+2, +1/+0, +0/+1) is a variant on the rules side of the split above, and two catch-alls drop one silently today: the Layer 7c arm in `engine/layers/board.rs`, whose `TODO` points here, and `add_counter_kind` in `engine/replacement/pipeline.rs`, which says what a counter feeds. A new kind gets its arm in both.
 
@@ -4497,11 +4497,11 @@ type.
    `Charge`, which no card uses, and since TR-5b `Growth` (Simic Ascendancy)
    are variants, which is the drift this item records.
 
-   **Sized:** `CounterType::Named(&'static str)` and moving
+   **Sized:** `CounterKind::Named(&'static str)` and moving
    `Charge` across the line, ~80 lines, with the first card that needs a named
    counter.
    **Slotted:** `layers-combat-and-counters` builds it (the
-card-homed triage, 2026-10-23): `CounterType::Named` with `Charge` and
+card-homed triage, 2026-10-23): `CounterKind::Named` with `Charge` and
 `Growth` moved across the line, and CR 122.1a's other +X/+Y kinds given their
 arms at the two catch-alls above, with a fixture that puts a named counter and
 one that puts a +1/+0 counter. The newtype question is decided there.
@@ -4943,7 +4943,7 @@ What the *shape* says, as opposed to what one endpoint suggested:
 
 **The perf protocol is trustworthy again.** "200 games / seed 12345, back to back, ±3% band" now compares equal work, so avg-turns is a *check* rather than a variable: if two runs at the same seed report different turn counts, something reintroduced process state into a decision, and the perf reading is meaningless until it is found. Median-of-five ms/turn remains the better statistic, but for machine noise now, not for divergence.
 
-123. **~~`Primitive::SetLifeTotal` does not exist, and three registered cards'
+123. **~~`EffectPrimitive::SetLifeTotal` does not exist, and three registered cards'
      rulings wait on it.~~ — ✅ closed 2026-09-12 (RE-6).** One arm that
      proposes the difference as a `GainLife` or a `LoseLife` and never writes
      the total, so the three rulings are three tests:
@@ -4968,8 +4968,8 @@ What the *shape* says, as opposed to what one endpoint suggested:
 237. **Quadrant ① keyword abilities are frame characteristics, so CR 113.6
     never sees them — a card in a graveyard still reports its printed
     flying.** (Numbered 133 until 2026-10-09, when the number was found twice.)
-    `seed_frame` seeds `keyword_flags` off the card in every zone,
-    and `engine::zone_function` takes an `AbilityDef`; a `KeywordFlag` is not
+    `seed_frame` seeds `flag_keywords` off the card in every zone,
+    and `engine::zone_function` takes an `AbilityDef`; a `FlagKeyword` is not
     one (`plans/glossary.md`, “quadrant”, and `types::keywords`' own doc). So the
     default arm of CR 113.6 — "abilities of all other objects usually function
     only while that object is on the battlefield" — applies to every static
@@ -5051,7 +5051,7 @@ chokepoint, the state-based check and the priority loop; CR 104.4b's draw as
 a cap on the state-based loop; CR 800.4j at the priority rotation and the
 three turn-based actions a departed active player has nobody to perform;
 CR 800.4a at the target rule and the attack-target list;
-`Primitive::{LoseGame, WinGame, SetLifeTotal}`, `Primitive::Exile` for the
+`EffectPrimitive::{LoseGame, WinGame, SetLifeTotal}`, `EffectPrimitive::Exile` for the
 effect's own source and for a targeted card wherever it is,
 `AmountExpr::StartingLifeTotal`, `Condition::YourLibraryEmpty` and the CR 604.2
 leg in both static sweeps through `settled_holds`; `fuzz_games --players N`.
@@ -5122,10 +5122,10 @@ creates the objects and proposes every entry as one contained batch,
 un-creating a dropped member (CR 111.5); `GameAction::CreateTokenIn {
 object, zone }` as the substitute for a token's entry, with
 `GameState::put_token_into` and `GameEvent::TokenCreated` (two callers of one
-emitter — the entry performer's token arm and `CreateTokenIn`'s); `TokenDef`
+emitter — the entry performer's token arm and `CreateTokenIn`'s); `TokenDefinition`
 with `abilities`, `supertypes`, `rules_text`, `enchant_filter`,
 `enters_tapped`, an `Option` name (CR 111.4's default) and `Option` power and
-toughness (CR 208.3), lowered by `TokenDef::card_data`; Parallel Lives, Raise
+toughness (CR 208.3), lowered by `TokenDefinition::card_data`; Parallel Lives, Raise
 the Alarm (both pooled), Hordeling Outburst, Hallowed Moonlight, Divine
 Visitation, Bard, King of Dale. Items 46 and 52 and "Before card breadth"
 item 8 closed. **The review's rule** (`engineering-practices.md#gaps-a-phase-finds`): an arm
@@ -5171,7 +5171,7 @@ with its customer named:**
      printed customers takes a route row).
 
 128. **~~"Create … tapped and attacking" has the first half and not the second.~~ — ✅ CLOSED 2026-10-17 (PR #257, TR-5f).** — archived.
-     "Tapped and attacking" is the creating effect's word, on `TokenDef` and
+     "Tapped and attacking" is the creating effect's word, on `TokenDefinition` and
      `ReturnToBattlefield`, read into the one entry, which asks the
      defender and writes the attack (CR 508.4, 506.3).
      **Reachability (2026-10-17):** closed — PR #257.
@@ -5196,9 +5196,9 @@ the rule does; `EntryCounters { counter, n, by }` rows on `EnterMods`, merged
 on `(kind, putter)`, and `by: Option<PlayerRef>` on the two counter
 primitives (the review's theme A); `Rewrite::Amount`'s two counter
 legs (a proposal's count; each matched kind in an entry's mods, a kind at
-zero leaving them); `PlayerState.counters: BTreeMap<CounterType, u32>` in
-place of `poison_counters`, `CounterType::{Poison, Energy}`, CR 704.5c
-reading the map; `Primitive::GetCounters`; the multiplier shape's entry
+zero leaving them); `PlayerState.counters: BTreeMap<CounterKind, u32>` in
+place of `poison_counters`, `CounterKind::{Poison, Energy}`, CR 704.5c
+reading the map; `EffectPrimitive::GetCounters`; the multiplier shape's entry
 clause (item 47's condition (c), §11 item 84). Doubling Season, Hardened
 Scales (pooled), Vorinclex, Monstrous Raider, Winding Constrictor, Live Fast,
 Primal Vigor. Item 43 closed and evicted; `backlog.md` §2.16 graduated.
@@ -5239,9 +5239,9 @@ commutation table that entry designed (§11 item 85).
 
 ### Found by RE-8 — the producers: discard and scry (2026-09-14)
 
-**Shipped:** `Primitive::Discard(AmountExpr, DiscardChooser)` with CR 701.9b's
+**Shipped:** `EffectPrimitive::Discard(AmountExpr, DiscardChooser)` with CR 701.9b's
 default and "at random" choosers, moving N cards as **one batch of N members**
-(`Primitive::Mill`'s argument, and CR 603.2c's unit); `GameState::
+(`EffectPrimitive::Mill`'s argument, and CR 603.2c's unit); `GameState::
 random_cards_from`, the first "at random" that is not a shuffle, drawn from the
 game's own `rng`; `GameAction::Scry { player, n }` with `EventPattern::Scry`,
 `GameEvent::Scried` and a performer that reorders the library in the arm and
@@ -5332,7 +5332,7 @@ made reachable by this phase.
 tapped_for_mana }` — CR 106.6a's "the amount of mana produced by a spell or
 ability", CR 106.12b's "the mana production event" — proposed by
 `resolve_mana_effect` (a mana ability, now with a source and a context) and
-`Primitive::ProduceMana` (a spell) and performed by one `perform_action` arm,
+`EffectPrimitive::ProduceMana` (a spell) and performed by one `perform_action` arm,
 the only `mana_pool.add` and `add_special` outside tests; `GameEvent::ManaAdded`
 emitted for the first time since the log was written, its `HashMap` a `Vec`
 in proposal order (`replacement-architecture.md` §11 item 96) and
@@ -6138,7 +6138,7 @@ Commander-scale board closes item 69.
      `DecisionOption` (12 variants) and `PriorityAction` (4), plus the four
      methods' scalars; its transitive closure over the crate's own types is
      **36 types, 788 definition lines**, and the `EffectRecipient` the
-     question asking for targets carried then is what drags most of it in — `SelectionFilter` →
+     question asking for targets carried then is what drags most of it in — `ObjectOrPlayerFilter` →
      `ObjectFilter` → `Subtype` → `CreatureType` (303 lines),
      `PlaneswalkerType`, `PlanarType` — while ids are `Uuid` (`uuid`'s
      `serde` feature) and `usize`. The crate: `serde` with `derive` and
@@ -6170,7 +6170,7 @@ Commander-scale board closes item 69.
      **The payload rule (the owner's review of PR #153, 2026-09-15).** A
      `Question` payload names things by id and by CR vocabulary — an
      `ObjectId`, a `PlayerId`, an `AbilityId`, a number, a `Zone`, a
-     `CounterType`, a `ManaCost` — and never embeds an engine AST: not an
+     `CounterKind`, a `ManaCost` — and never embeds an engine AST: not an
      `EffectRecipient`, an `ObjectFilter`, an `Effect` or a `Cost` tree.
      Arms are cheap (item 68: appending a variant is O(1)); payload depth is
      what costs, because everything in a payload must be serialized,
@@ -6179,7 +6179,7 @@ Commander-scale board closes item 69.
      question asking for targets carried an `EffectRecipient` (it holds
      `source` alone since it became `ChooseTargets` and
      `ChooseWithoutTargeting`, and the closure is not re-measured), which pulls in
-     `SelectionFilter`, `ObjectFilter` and every subtype enum,
+     `ObjectOrPlayerFilter`, `ObjectFilter` and every subtype enum,
      `CreatureType`'s 303 lines included, and `DecisionOption::AlternativeCost`
      and `AdditionalCost` carry `Cost` trees the same way. What a client
      needs is not the filter but what the engine already computed from it:
@@ -6534,7 +6534,7 @@ owner decided it the same day.
      asserts the map holds an exiled Colossus), but no registered card moves
      a card from exile into a graveyard. Since RH-1 the move needs no new
      vocabulary: its act is `ZoneChangeAct::Put` and its cause
-     `EventCause::Effect`. What the card brings is a `Primitive` that puts an
+     `EventCause::Effect`. What the card brings is an `EffectPrimitive` that puts an
      object into its owner's graveyard, which none does today. Pull from
      Eternity — "put target face-up exiled card into its owner's graveyard"
      — is the card. Raised at RF's review (2026-09-16).
@@ -6542,17 +6542,17 @@ owner decided it the same day.
      **Reachability (2026-10-23):** unreachable — no registered card moves a
      card from exile to a graveyard.
 
-     **Sized:** the card, its `Primitive` arm, and one test: a Colossus in exile under
+     **Sized:** the card, its `EffectPrimitive` arm, and one test: a Colossus in exile under
      Pull from Eternity is shuffled into its owner's library instead. Phase 8.
      **Re-sized (2026-10-25, #293's intake):**
      "target face-up exiled card" is a target outside the battlefield and
-     the stack, which no `SelectionFilter` arm selects and no registered card
+     the stack, which no `ObjectOrPlayerFilter` arm selects and no registered card
      asks for; its surface is ~260–400 lines for exile alone, in targeting,
      castability and the target prompt. 15 printed cards target an exiled
      card and 1,286 a card in a graveyard (Scryfall, 2026-10-25), so the
      surface is built for both zones at once.
      **Slotted:** `ironworks-loop`, which builds graveyard targets (Scrap
-     Trawler, Myr Retriever): the `Primitive` that puts an object into its
+     Trawler, Myr Retriever): the `EffectPrimitive` that puts an object into its
      owner's graveyard (`ZoneChangeAct::Put`, `EventCause::Effect`), with
      Pull from Eternity and the Colossus test, one in exile shuffled into its
      owner's library instead (the owner, at #293's review, 2026-10-25).
@@ -6718,7 +6718,7 @@ place.
      is not: any card whose targeting atom is not the first in its sequence had
      the same defect, and the probe says Skullcrack was the only one registered.
 
-153. **~~`effect_instances` walks `Atom` and `Sequence` and nothing else, so a
+153. **~~`effect_instances` walks `Instruction` and `Sequence` and nothing else, so a
      modal spell would announce the targets of modes nobody chose.~~ — ✅
      CLOSED 2026-11-07 (`modes-chosen-and-resolved`).** — archived. Each `Mode`
      keeps its own instance list, read off its effect as the mode is made, and
@@ -6726,8 +6726,8 @@ place.
      **Reachability (2026-11-07):** closed — `modes-chosen-and-resolved`.
      Full entry: `plans/archive/codebase-state-closed.md`, "Item 153".
 
-154. **~~`ObjectFilter::OtherThanInstance` is only asked of a `Permanent` filter, so "another target" over `SelectionFilter::Any` or `Player` is not expressible.~~ — ✅ CLOSED 2026-11-07 (`mode-rules-and-costs`).** — archived.
-     "Another target" is `SelectionFilter::Another` over any filter (Arc
+154. **~~`ObjectFilter::OtherThanInstance` is only asked of a `Permanent` filter, so "another target" over `ObjectOrPlayerFilter::Any` or `Player` is not expressible.~~ — ✅ CLOSED 2026-11-07 (`mode-rules-and-costs`).** — archived.
+     "Another target" is `ObjectOrPlayerFilter::Another` over any filter (Arc
      Trail), and "each mode must target a different player" a rule of the
      modal node (Vindictive Lich).
      **Reachability (2026-11-07):** closed — `mode-rules-and-costs`.
@@ -6797,7 +6797,7 @@ place.
 
      **Not to be confused with "as many as possible"** (CR 101.3, 701.17b,
      701.23d, the 601.2h discard example), which is a *clamp* rather than an
-     optimization and is already implemented — `Primitive::Mill`,
+     optimization and is already implemented — `EffectPrimitive::Mill`,
      `sacrifice_of_choice`'s `count.min(candidates.len())`. Nothing in that
      family needs a search.
 
@@ -6826,7 +6826,7 @@ place.
      - **Across modes of one object**, 8 cards: *"Each mode must target a
        different player"* — Balor, Chaos Balor, Casey & Raph, Donnie & April,
        Mikey & Mona and kin. This is item 154's gap (the exclusion is an
-       `ObjectFilter` leaf and `SelectionFilter::Player` carries none) plus modal
+       `ObjectFilter` leaf and `ObjectOrPlayerFilter::Player` carries none) plus modal
        spells (`backlog.md` §2.7). **Item 154 said this gap had no named
        customer; it has these eight.**
      - **Across separate stack objects**, 13 cards: *"Each copy targets a
@@ -6838,7 +6838,7 @@ place.
        `copy-effects-architecture.md`'s and not this one's.
 
      **Reachability (2026-11-07):** unreachable for the copy axis — nothing
-     copies a spell. The across-instances axis is `SelectionFilter::Another`
+     copies a spell. The across-instances axis is `ObjectOrPlayerFilter::Another`
      and the across-modes axis `ModeRules::each_mode_targets_a_different_player`
      since `mode-rules-and-costs` (item 154, Vindictive Lich registered), so one
      axis of three is left.
@@ -6847,8 +6847,8 @@ place.
      **Slotted:** `spell-copies`, whose CR 707.10d/e per-target copies carry the copy
      axis; the modal axis closed with item 154 (2026-11-07).
 
-159. **~~`SelectionFilter::Spell` accepts an activated ability on the stack,
-     and `Primitive::CounterSpell` then puts the ephemeral ability object into
+159. **~~`ObjectOrPlayerFilter::Spell` accepts an activated ability on the stack,
+     and `EffectPrimitive::CounterSpell` then puts the ephemeral ability object into
      a graveyard as a card~~ ✅ CLOSED 2026-09-18 (A4o, PR #163) — the filter
      asks `is_spell_on_stack`, at all three sites.** CR 112.1's "a spell is a
      card on the stack", asked of the `StackEntry` rather than of stack
@@ -6863,7 +6863,7 @@ place.
      triggered ability on the stack will be the same ephemeral object with
      `is_spell: false`, so "counter target spell" cannot name one as long as
      that stays true, and the complement filter Stifle's class wants
-     (`Primitive::CounterAbility`, built, no registered card) negates exactly
+     (`EffectPrimitive::CounterAbility`, built, no registered card) negates exactly
      this predicate.
      → `plans/archive/codebase-state-closed.md`;
      `fuzz-record.md`, the A4o block.
@@ -7230,9 +7230,9 @@ amended, and `fuzz-record.md`'s theme E block (PR #178).
      **Reachability (2026-10-09):** closed — PR #238.
      Full entry: `plans/archive/codebase-state-closed.md`, "Item 171".
 
-172. **~~The three bound-fact leaves are `TriggeringObject`, `TriggeringPlayer`
-     and `TriggeringAmount`; `TriggeringPower` waits.~~ — ✅ CLOSED 2026-09-24 (TR-2a).** — archived.
-     `AmountExpr::TriggeringPower` and `TriggeringToughness` read the record's
+172. **~~The three bound-fact leaves are `TriggeringObject`, `TriggerEventPlayer`
+     and `TriggerEventAmount`; `TriggerEventPower` waits.~~ — ✅ CLOSED 2026-09-24 (TR-2a).** — archived.
+     `AmountExpr::TriggerEventPower` and `TriggerEventToughness` read the record's
      frame when the matched event was the departure, and the live object
      otherwise (CR 608.2h). Paladin of Atonement reads its toughness.
      **Reachability (2026-09-24):** closed — TR-2a, `ff01e29`.
@@ -7305,7 +7305,7 @@ keeps the cost decisions).
      binding takes its subject's identity at dispatch.~~ — ✅ CLOSED 2026-10-12
      (PR #245, RH-3).** — archived.
      Done: the record carries `new_epoch`, and the binding's subject, "them",
-     `Effect::Remember` and CR 610.3's returns read each record's new object.
+     a delayed trigger's reference (then `Effect::Remember`) and CR 610.3's returns read each record's new object.
      **Reachability (2026-10-12):** closed — PR #245.
      Full entry: `plans/archive/codebase-state-closed.md`, "Item 177".
 
@@ -7319,10 +7319,10 @@ closed; 169 is TR-2b's. Two fixes rode in, each with a test that fails on the
 tree before it: lifelink gains once per source per batch (CR 702.15e), and a
 Layer 4 row is an ability-list source (CR 305.7; §4.10).
 
-178. **~~`Primitive::Attach` finds its Equipment by id, so an Equipment that
+178. **~~`EffectPrimitive::Attach` finds its Equipment by id, so an Equipment that
      left and came back would be attached (CR 400.7).~~ — ✅ CLOSED 2026-10-14
      (PR #252, TR-4b).** — archived.
-     `Primitive::Attach` finds its source through `this_object`, by identity.
+     `EffectPrimitive::Attach` finds its source through `this_object`, by identity.
      **Reachability (2026-10-14):** closed — PR #252.
      Full entry: `plans/archive/codebase-state-closed.md`, "Item 178".
 
@@ -7466,7 +7466,7 @@ Layer 4 row is an ability-list source (CR 305.7; §4.10).
        It shows only through an effect that a discard reads and cleanup ends,
        such as an "until end of turn" maximum hand size or a "this turn"
        discard trigger. Confirmed 2026-11-04 as item 369.
-     - **`Primitive::ChangeType` was lowered in two places.** Fixed at the
+     - **`EffectPrimitive::ChangeType` was lowered in two places.** Fixed at the
        review: `resolve.rs` calls `TypeChange::modifications`.
 
      Eight more are candidates, each to be confirmed:
@@ -7485,7 +7485,7 @@ Layer 4 row is an ability-list source (CR 305.7; §4.10).
      - attack legality written twice (`legal_attackers`,
        `validate_attackers`);
      - a stack ability's removal written by hand at six sites;
-     - `AmountExpr::SourcePower` answered two ways for an object with no
+     - `AmountExpr::ThisObjectsPower` answered two ways for an object with no
        power: none in `settled_amount`, zero in `evaluate_enter_template`.
 
      **Reachability (2026-10-22):** nothing owed until a candidate is confirmed.
@@ -7531,7 +7531,7 @@ Layer 4 row is an ability-list source (CR 305.7; §4.10).
      Archpriest of Iona) and 7 toughness (Daxos, Blessed by the Sun, Aven
      Trailblazer), beside 155 that define both (Scryfall, `(pow=* or tou=*)
      game:paper -is:funny`, counted by the printed `*` on each face). The
-     only primitive a CDA can carry, `Primitive::SetPowerToughness`, sets
+     only primitive a CDA can carry, `EffectPrimitive::SetPowerToughness`, sets
      both, so such a card is written with its printed other side, which layer
      7a then re-sets. `cda::CdaCharacteristic` keys the two as one for the
      same reason (CV-2b's CR 707.9d drop).
@@ -7544,7 +7544,7 @@ Layer 4 row is an ability-list source (CR 305.7; §4.10).
      re-set. It would show only under an effect or a copy exception that sets
      one side while the CDA survives, and none is printed: every printed P/T
      exception sets both (Quicksilver Gargantuan's "it's 7/7"), as
-     `CharacteristicEdit::PowerToughness` does. A fixture can stage one.
+     `CharacteristicChange::PowerToughness` does. A fixture can stage one.
 
      **Sized:** ~60–100 lines: a CDA that names the side it defines (one-sided
      amounts on the primitive and on `EffectModification::SetPowerToughness`,
@@ -8056,7 +8056,8 @@ Layer 4 row is an ability-list source (CR 305.7; §4.10).
      five sites, one more than counted above: `sacrifice_candidates`
      (`engine/costs.rs`), the untap step (`engine/turns.rs`),
      `ChoiceScope::ChoosersPermanents` (`engine/resolve.rs`, since
-     2026-09-26), `legal_blockers` and the why panel's blockers. The
+     2026-09-26; gone 2026-12-28, when the edict folded into the choose
+     step's picker), `legal_blockers` and the why panel's blockers. The
      opponents are built twice: `replacement::pipeline`'s private
      `opponents_of`, and inline in `engine/resolve.rs`'s single-opponent
      recipient; `SetController(Opponent)` in `layers/compute.rs` counts seats
@@ -8101,7 +8102,7 @@ Layer 4 row is an ability-list source (CR 305.7; §4.10).
 ### Found by CV-1b (2026-10-06)
 
 219. **A target inside an `Effect::Conditional` a kicker or a mode gates is
-     never announced.** `Effect::instances` (`for_each_instance`) walks into
+     never announced.** `Effect::target_instances` (`for_each_target_instance`) walks into
      `Optional` since CV-1b, and into a sequence, a remembered effect and a
      reflexive trigger's. CR 601.2c announces a target that a cost or a mode
      requires only when that cost was paid or mode chosen (a kicker's), and
@@ -8270,7 +8271,7 @@ source live is corrected in place.
      **Reachability (2026-10-08):** closed — PR #237.
      Full entry: `plans/archive/codebase-state-closed.md`, "Item 231".
 
-232. **~~`bound_reads` files `Primitive::ExileUntil` as reading nothing, and it
+232. **~~`bound_reads` files `EffectPrimitive::ExileUntil` as reading nothing, and it
      reads its source.~~ — ✅ CLOSED 2026-10-08 (PR #237).** — archived.
      The arm reads `SOURCE`, so an ordering that decides whose leaving returns
      a card is asked.
@@ -8383,7 +8384,7 @@ ones on the last-known-information and zone-change surface are items 176 and
      entry answering yes or no. Six answers moved, on boards no registered
      card reaches: a powerless object under `Not` (CR 208.3), `PowerLE` of
      one as the rules' no, Kleene's `Or`, `Owner` as the source's owner,
-     `NotSource` where an asker now passes its source, and an entry copy's
+     `NotThisObject` where an asker now passes its source, and an entry copy's
      condition with no answer.
      **Reachability (2026-10-14):** closed — PR #250.
      Full entry: `plans/archive/codebase-state-closed.md`, "Item 245".
@@ -8594,7 +8595,7 @@ filed. Its other findings went to the route: `roadmap-v2.md` A6q and `route-revi
      tokens a seat, which is item 354's.
 
 265. **A card cast from a graveyard carries no frame.** CR 601.2a's move is
-     silent (`// CAST-ROLLBACK:`) and announced at 601.2i, so no batch frames
+     silent (`// ALLOW(write, cast-rollback):`) and announced at 601.2i, so no batch frames
      it, and a card leaving a graveyard by being cast (flashback, escape) would
      reach a "leaves your graveyard" trigger with `lki: None` (CR 603.10a's
      second class; Syr Konrad, the Grim).
@@ -8638,7 +8639,7 @@ with no batch between them; written at the item 6 audit's pass 5.
 268. **"That player" is one projection per arm, and two records give it two
      candidates.** Since TR-5a each instruction names the object participant
      it reads (TR-5a's decision 2, `plans/archive/triggers-architecture-landed.md`; CR 608.2c).
-     `EffectRecipient::TriggeringPlayer` still reads one fixed player per arm
+     `EffectRecipient::TriggerEventPlayer` still reads one fixed player per arm
      (`TriggerEvent::player_of`), and a zone change's is its owner. 4 cards
      mean the controller as it left, `(o:"when" or o:"whenever") o:"opponent
      controls dies" o:"that player"`, beside 4 that mean the owner,
@@ -8650,7 +8651,7 @@ with no batch between them; written at the item 6 audit's pass 5.
      **Sized:** ~40 lines of code and ~60 of tests: "that player" names its
      participant as the object readers do, a player the record names or an
      object participant's owner or controller, and the existing
-     `TriggeringPlayer` uses migrate.
+     `TriggerEventPlayer` uses migrate.
      **Re-checked 2026-10-16 (TR-5e's re-count, `triggers-architecture.md`
      §12):** the attack arm's "that player" is this item's too. One
      declaration holds a triggering event for each attacker or each
@@ -8668,14 +8669,14 @@ with no batch between them; written at the item 6 audit's pass 5.
      #295's design note records the change before its player half builds.
      **Slotted:** `resolution-recipients-and-amounts` builds it (the card-homed triage, 2026-10-23):
      "that player" names its participant as the object readers do (CR 608.2c)
-     and the existing `TriggeringPlayer` uses migrate, with fixtures for a
+     and the existing `TriggerEventPlayer` uses migrate, with fixtures for a
      stolen creature dying under "whenever a creature an opponent controls
      dies, that player …" and an attack trigger's "that player" at three
      seats.
 
 269. **A value of an object is seven `AmountExpr` variants, one per object and
-     value.** `SourcePower`, `SourceCounters`, `TargetPower`, `TargetToughness`,
-     `TriggeringPower`, `TriggeringToughness` and `AffectedManaValue` are each
+     value.** `ThisObjectsPower`, `ThisObjectsCounters`, `TargetPower`, `TargetToughness`,
+     `TriggerEventPower`, `TriggerEventToughness` and `AffectedManaValue` are each
      "a value of some object": which object (the source, a target, a
      triggering event's participant, the object affected) crossed with which
      value (power, toughness, mana value, counters of a kind). A new pairing
@@ -8688,10 +8689,10 @@ with no batch between them; written at the item 6 audit's pass 5.
      registered card's pairing has its variant; the cost is the next one.
      **Sized:** ~60 lines of code and ~40 of tests, most of them the card
      files' literals: one `AmountExpr::ValueOf(which object, which value)`,
-     the object word shared with `Antecedent` (`ConditionObject` until
+     the object word shared with `ObjectAntecedent` (`ConditionObject` until
      TR-5e's review) and TR-5e's `AttackedBy`.
      **Slotted:** `resolution-recipients-and-amounts`,
-     beside item 299, which reads `SourcePower` at resolution.
+     beside item 299, which reads `ThisObjectsPower` at resolution.
 
 270. **~~"Defending player" for a creature that left combat and stayed on the battlefield names nobody.~~ — ✅ CLOSED 2026-10-17 (PR #257, TR-5f).** — archived.
      Removal from combat is a record, and the combat's history keeps what
@@ -8825,7 +8826,7 @@ Number 277 was withdrawn in #260 and is not reused.
      result of an effect" and 509.4's creature put onto the battlefield
      blocking (Aetherplasm) each trigger, or do not, by rules the block arm
      reads off its record. CR 509.3c's "becomes blocked by an effect" is
-     built (`Primitive::BecomeBlocked`, `GameEvent::BecameBlocked`, and the
+     built (`EffectPrimitive::BecomeBlocked`, `GameEvent::BecameBlocked`, and the
      debug check that a performer's new block has its record; PR #284).
      What is left needs the arm first: "whenever a creature blocks a
      creature" (CR 509.3b, which an entered blocker never triggers) and
@@ -8886,17 +8887,17 @@ Number 277 was withdrawn in #260 and is not reused.
      **Reachability (2026-10-19):** closed — PR #262.
      Full entry: `plans/archive/codebase-state-closed.md`, "Item 280".
 
-281. **`EffectRecipient::Group` refuses an instance of "target".** "Exile
+281. **`EffectRecipient::AllOf` refuses an instance of "target".** "Exile
      this creature and target creature without flying that's attacking you"
      (Hunting Kavu) groups a target with this object. A target member needs
-     its place in the announcement's order (`Effect::instances`) and its own
+     its place in the announcement's order (`Effect::target_instances`) and its own
      CR 608.2b fizzle, so `resolve_group_member` refuses it loudly.
      **Reachability (2026-10-23):** unreachable — no registered card joins a
      target.
-     **Sized:** the instance walk into `Group`, and the member's fizzle,
+     **Sized:** the instance walk into `AllOf`, and the member's fizzle,
      ~30 lines of code and ~50 of tests.
      **Slotted:** `resolution-recipients-and-amounts` builds it (the card-homed triage, 2026-10-23):
-     the instance walk into `Group` and the target member's own fizzle (CR
+     the instance walk into `AllOf` and the target member's own fizzle (CR
      608.2b), with a fixture "exile this creature and target creature without
      flying that's attacking you".
 
@@ -9085,7 +9086,7 @@ scan of the history log, and the place in a turn that reads a tally since
      which was the same shape.
      **Row 39 (2026-10-22, the item 6 audit's pass 3):** two more of the
      shape. `named_player` (`engine/resolve.rs`) answers `Ok(None)` for a
-     `TriggeringPlayer` on an arm with no player where `resolve_player_for_self`
+     `TriggerEventPlayer` on an arm with no player where `resolve_player_for_self`
      answers the controller, who draws; and `EntersAttacking::Player`. Both
      inside the 60–80 lines below.
      **Reachability (2026-11-15):** closed — PR #330, brought forward with
@@ -9168,7 +9169,7 @@ scan of the history log, and the place in a turn that reads a tally since
      **Slotted:** `permission-design`, whose design sizes casting from a zone other than the
      hand, with item 265.
 
-299. **"Equal to its power" is refused at resolution.** `AmountExpr::SourcePower`
+299. **"Equal to its power" is refused at resolution.** `AmountExpr::ThisObjectsPower`
      is answered at an entry (CR 614.12's frame, `replacement/pipeline.rs`)
      and in a cost (`layers/compute.rs`), and `evaluate_amount` returns `Err`
      for it (`engine/resolve.rs`). CR 113.7a's case, "{T}: this creature
@@ -9179,12 +9180,12 @@ scan of the history log, and the place in a turn that reads a tally since
      such an ability still resolves. Moved from `triggers-architecture.md`
      §15.15.
      **Reachability (2026-10-23):** unreachable — no registered resolving
-     effect names `SourcePower`; its two card uses are an entry's counters and
+     effect names `ThisObjectsPower`; its two card uses are an entry's counters and
      a cost reduction.
      **Sized:** ~20 lines: the arm, and a test whose source is sacrificed
      before its ability resolves.
      **Slotted:** `resolution-recipients-and-amounts` builds it (the card-homed triage, 2026-10-23):
-     `AmountExpr::SourcePower` at resolution reads the source's power while it
+     `AmountExpr::ThisObjectsPower` at resolution reads the source's power while it
      is on the battlefield and its kept last known information once it has
      left (CR 113.7a), with a fixture "{T}: this creature deals damage equal
      to its power to any target" sacrificed in response.
@@ -9484,7 +9485,7 @@ keyed by its event.
 329. **A replacement's rider names no ability source, so `ExileUntil`
      refuses its "this".** `resolve_rider` builds the rider's
      `ResolutionContext` with `ability_source: None`, and
-     `Primitive::ExileUntil` takes a context with none for a spell's, so a
+     `EffectPrimitive::ExileUntil` takes a context with none for a spell's, so a
      rider that exiles "until this leaves the battlefield" errors ("a spell
      is never on the battlefield to leave it"), where CR 603.7f's reading for
      a delayed trigger makes the static ability's object the source. Found
@@ -9510,10 +9511,10 @@ keyed by its event.
 
 ### Found by `one-fact-one-type` (2026-10-25)
 
-331. **`Duration::WhileSourceOnBattlefield` holds two durations, and a static
+331. **`Duration::WhileThisObjectOnBattlefield` holds two durations, and a static
      ability's body writes one nothing reads.** `register_static_effects`
-     stamps every static ability's row `WhileSourceOnBattlefield`, and the
-     static lowering drops each atom's own duration (`GrantKeywordFlag(kw,
+     stamps every static ability's row `WhileThisObjectOnBattlefield`, and the
+     static lowering drops each atom's own duration (`GrantFlagKeyword(kw,
      _dur)`), so the duration a static body passes says nothing, and
      Wonder's, Pocket Griffin's and Exiled Ancestor's, whose sources function
      off the battlefield, read as false. The variant also means CR 611.2b's
@@ -9779,7 +9780,7 @@ folds and 345–347 the gaps the duplicates hid.
      Full entry: `plans/archive/codebase-state-closed.md`, "Item 344".
 
 345. **~~"Target opponent" can't be written.~~ — ✅ CLOSED 2026-11-07 (`mode-rules-and-costs`).** — archived.
-     `SelectionFilter::Player` takes a `PlayerSet`; "target opponent" is
+     `ObjectOrPlayerFilter::Player` takes a `PlayerSet`; "target opponent" is
      `Player(PlayerSet::Opponents)` (Demonic Pact).
      **Reachability (2026-11-07):** closed — `mode-rules-and-costs`.
      Full entry: `plans/archive/codebase-state-closed.md`, "Item 345".
@@ -9799,7 +9800,7 @@ folds and 345–347 the gaps the duplicates hid.
      player, built before the decks for Curse of Opulence (`route-review`,
      2026-10-29).
 
-347. **Two target families have no `SelectionFilter` arm.** "Target player or
+347. **Two target families have no `ObjectOrPlayerFilter` arm.** "Target player or
      planeswalker", 130 printed cards (`o:"target player or planeswalker"`),
      and "target activated or triggered ability", 39
      (`o:/target (activated|triggered|activated or triggered) ability/`), both
@@ -9822,7 +9823,7 @@ folds and 345–347 the gaps the duplicates hid.
      of an entering object's counters (`named_for_an_entry`). Each reader is
      right for its role, as item 342's two readings of "an opponent" are.
      The per-object reading's antecedent is the object acted on, #295's
-     `Antecedent::Affected`, and the source's reading keeps the arm. Found
+     `ObjectAntecedent::Affected`, and the source's reading keeps the arm. Found
      building #297.
      **Reachability (2026-10-27):** unreachable — no registered card names
      the owner of the objects it acts on.
@@ -9839,8 +9840,8 @@ folds and 345–347 the gaps the duplicates hid.
      played it, put it into its owner's graveyard" and Mnemonic Betrayal's
      "if any of those cards remain exiled" name it in the condition; the
      query `o:/at the beginning of (the|your) next [a-z ]+, if /` finds 8
-     (`game:paper -is:funny`, 2026-10-27). `Antecedent` holds `ThisObject`
-     and `Triggering`, so `ConditionReferents::object_for` has no word for a
+     (`game:paper -is:funny`, 2026-10-27). `ObjectAntecedent` holds `ThisObject`
+     and `TriggerEventObject`, so `ConditionReferents::object_for` has no word for a
      remembered object (#297's decision 7).
      **Reachability (2026-10-27):** unreachable — no registered delayed
      trigger has an intervening "if".
@@ -10354,7 +10355,7 @@ and no row before it.
 
 391. **"This creature is dealt damage" has no word.** `TriggerEvent::DamageDealt`'s
      recipient takes a filter, so Hornet Nest writes itself as
-     `non(ObjectFilter::NotSource)`. A board shows it works, but the card reads as
+     `non(ObjectFilter::NotThisObject)`. A board shows it works, but the card reads as
      nothing it says.
 
      **Reachability (2026-11-06):** unreachable — no registered card writes it.
@@ -10371,11 +10372,11 @@ doubtful ones written alone, which is where items 405 and 406 came from. The cen
 sees a card's blockers only as far as that, so a list here can grow as rows land.
 
 392. **A target can't be a card off the battlefield, or an ability.**
-     `SelectionFilter` offers permanents, players, spells and damage sources, so
+     `ObjectOrPlayerFilter` offers permanents, players, spells and damage sources, so
      "target creature card from your graveyard" cannot be asked (CR 115.1, 601.2c):
      a spell written with the nearest word refuses to cast with a creature only in
      a graveyard. 18 deck cards print it, and no doc named it. "Target activated or
-     triggered ability" (Sublime Epiphany) is the same family: `Primitive::CounterAbility`
+     triggered ability" (Sublime Epiphany) is the same family: `EffectPrimitive::CounterAbility`
      exists and nothing can aim it.
 
      **Reachability (2026-11-06):** unreachable — no registered card targets either.
@@ -10453,7 +10454,7 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      among permanents (Faeburrow Elder); cards put into or leaving a graveyard this
      turn (Welcome the Dead, Essence Anchor); tokens created this turn (Thalisse, Idol
      of Oblivion); and an X/X
-     token (Manaform Hellkite), since `TokenDef`'s power and toughness are fixed.
+     token (Manaform Hellkite), since `TokenDefinition`'s power and toughness are fixed.
 
      **Reachability (2026-11-06):** unreachable — no registered card writes one.
      **Sized:** ~295–445 lines, the value over a set the largest.
@@ -10532,7 +10533,7 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      **Slotted:** `tarkir-dragonstorm-decks`.
 
 405. **No instruction exiles the top of a library.** `Mill` and
-     `PutTopCardsIntoHand` name top cards and `Primitive::Exile` takes a recipient,
+     `PutTopCardsIntoHand` name top cards and `EffectPrimitive::Exile` takes a recipient,
      and no recipient is "the top N": `exile` over `each_in` resolves and moves nothing
      (item 350). Atsushi, Gix, Grenzo, Neriv, Parapet Thrasher and Zenith Festival print
      it, each the first half of an impulse draw whose second half is a cast.
@@ -10541,7 +10542,7 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      **Sized:** ~40–70 lines: the primitive and its zone-change act.
      **Slotted:** `casting-from-other-zones`, whose permission is its other half.
 
-406. **Only an ability's source can deal its damage.** `Primitive::DealDamage` holds an
+406. **Only an ability's source can deal its damage.** `EffectPrimitive::DealDamage` holds an
      amount and no source, so "it deals" of another object has no word (CR 120.1): the
      entering Dragon on Dragon Tempest, the goaded attacker on Vengeful Ancestor.
 
@@ -10653,12 +10654,13 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      third mode, "Target player puts a +1/+1 counter on each creature they
      control": "they" is the target player, as a filter's controller and as
      who puts the counters (`AddCounters.by`), and "target player" is the
-     sentence's subject, which no atom acts on, so `Effect::instances` never
+     sentence's subject, which no atom acts on, so `Effect::target_instances` never
      declares it. A `PlayerRef` arm naming the player instance k chose is
      small (six exhaustive matches; `matches_for_effect` would hand the
      filter the resolution's survivors); declaring the instance is the shape
      question: a recipient arm, "each [filter] [target player] controls",
-     which declares its player the way `ChosenBy`'s chooser is declared.
+     which declares its player the way an edict's sacrificer is declared
+     (`EffectPrimitive::Sacrifice { sacrificed_by }`).
      Splinter & Leo ("each other creature target player controls"),
      Requisition Raid and Rustler Rampage print the same shape, and 223 cards
      say "that player controls" (item 342).
@@ -10762,7 +10764,7 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
 423. **An amount paid as an effect resolves is paid in mana alone.**
      `Cost::AnyAmountOfMana` holds one `ManaSymbol`, Leyline Tyrant's {R}
      or `Generic` for "any amount of mana"; it was a field beside
-     the costs on `Primitive::Pay` and on the payment's question until #346
+     the costs on `EffectPrimitive::Pay` and on the payment's question until #346
      made it a cost among them, and a `ManaCost` until the owner ruled in
      that PR that "any amount of" names one symbol. Only `offer_payment` chooses its amount: one
      among a spell's or an ability's costs to cast or activate, a variable
@@ -10801,10 +10803,10 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
 ### Found by `choose-as-an-effect-resolves` (2026-11-14)
 
 425. **A player chosen as an effect applies is refused.** — ✅ closed. A
-     choose step chooses a player (`ValueChoice::Player`, asked as
+     choose step chooses a player (`Choice::Player`, asked as
      `ChoosePlayer` or drawn at random), keeps them, and a verb on "the
      chosen" acts on them while they are in the game. As filed:
-     `EffectRecipient::Choose` over `SelectionFilter::Player` or `Any` errs at
+     `EffectRecipient::Choose` over `ObjectOrPlayerFilter::Player` or `Any` errs at
      resolution: "choose a player" is decision 7's `ChoosePlayer`, a value with
      its own kind and words, and a player verb finds its player through
      `resolve_player_for_self`, which no choice reaches. The Black Gate's
@@ -10819,7 +10821,7 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      choose step, so a chain on "the chosen" never chooses again, and the
      builder's refusal of a chain went with the shape it guarded. As filed:
      a later instruction naming what a `Choose` chose cannot be written:
-     `SameInstanceAs` names an instance of "target", which a choice is not,
+     `SameTargetInstanceAs` names an instance of "target", which a choice is not,
      and nothing keeps a resolution's picks for a later atom. A chained
      change ("choose a creature you control; it gets +2/+2 and gains
      trample") would choose again, so the registry refuses the chain. 68 of
@@ -11026,7 +11028,7 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      Gluntch.
 
 439. **A total limits a choose step's objects, at most or at least, and
-     nothing else.** `PickTotal` is read where a choose step picks objects
+     nothing else.** `ChoiceTotalBound` is read where a choose step picks objects
      (Slaughter the Strong; Destined Confrontation is the other printed
      one). Not written: a total on targets (15 cards, The War in Heaven's
      "up to three target creature cards with total mana value 8 or less"),
@@ -11058,8 +11060,10 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      **Slotted:** `resolution-recipients-and-amounts`.
 
 441. **"Each player sacrifices all …" has two spellings coming.** It is
-     written as the edict's `Choice` with `PickCount::All` (`sacrifice_all`):
-     each player's own, all of them, nothing chosen. `resolution-recipients-and-amounts`
+     written as `EffectPrimitive::Sacrifice { sacrificed_by }` on
+     `FilteredPermanents` (`sacrifice_all`; until 2026-12-28 an edict whose
+     count was all): each player's own, all of them, nothing chosen.
+     `resolution-recipients-and-amounts`
      settled a body done once for each player as
      `Effect::ForEach(Over::Players(..), body)`, decided for each player and
      performed as one event, built first for a token body. A sacrifice
@@ -11073,8 +11077,7 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      **Reachability (2026-11-18):** reachable, not wrong — both cards play
      right; what is owed is one spelling.
      **Sized:** ~30–60 lines once `ForEach` over players takes a sacrifice
-     body: two cards re-pointed and the arm deleted, or the reason both
-     stay written down.
+     body: the cards re-pointed, or the reason both stay written down.
      **Slotted:** `resolution-recipients-and-amounts`.
 
 442. **A second choice of one kind is kept under a name of its own.** —
@@ -11121,7 +11124,7 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
 
 443. **A chosen number with no top reaches performers written for small
      ones.** "Choose a number" with no most printed
-     (`ValueChoice::Number { most: None }`) is any u64. The two life
+     (`Choice::Number { most: None }`) is any u64. The two life
      performers take one at their edge (#334); no other performer was read
      for it. `GameAction::DrawCards` loops once a card, so "draw that many"
      would not return, and damage to a planeswalker narrows its amount to a
@@ -11290,9 +11293,9 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      for each player of a walk.
      **Reachability (2026-12-03):** closed — `separate-into-piles`.
 
-453. **A target as a walk's start is not announced.** `TurnOrderStart::Named`
-     takes any recipient, and the walk of an effect's instances of "target"
-     (`Effect::instances`) reads a choose step's chooser and not its walk's
+453. **A target as a walk's start is not announced.** `PlayersInTurnOrder::starting_with`
+     is a `PlayerRef`, whose `NamedBy` takes any recipient, and the walk of an effect's instances of "target"
+     (`Effect::target_instances`) reads a choose step's chooser and not its walk's
      start, so "starting with target opponent, each player votes" is cast
      with no target and errs as it resolves ("names no one player"). Found
      answering the owner's review round 1, which asked whether a vote can
@@ -11311,7 +11314,7 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
 
 454. **A target inside a filter is not announced.** "Creatures target
      player controls" would be `controlled_by(target_player())`, but the
-     walk of an effect's instances of "target" (`Effect::instances`)
+     walk of an effect's instances of "target" (`Effect::target_instances`)
      reads recipients and choosers, never a filter, so a card writing it
      is cast with no target and errs as it resolves ("names no player").
      Do or Die declares its target on the pile step's chooser and reads it

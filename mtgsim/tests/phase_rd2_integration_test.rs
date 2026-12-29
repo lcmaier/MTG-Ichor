@@ -32,8 +32,8 @@ use mtgsim::test_support::{
     put_on_battlefield, set_attacking, set_blocked_by, set_blocking, setup_two_player_game, test_dp, RecordingDecisionProvider, life_total, damage_left_to_prevent, place_damage_source, damage_marked_on, add_counters, resolve_uncast_from_hand, add_replacement_effect,
 };
 use mtgsim::types::effects::{
-    AffectedSet, ObjectSet, AmountExpr, CounterType, Duration, Effect, EffectRecipient, ObjectFilter,
-    PatternFill, PlayerRef, PlayerSet, Primitive, SelectionFilter, TargetCount,
+    AffectedSet, ObjectSet, AmountExpr, CounterKind, Duration, Effect, EffectRecipient, ObjectFilter,
+    PatternFill, PlayerRef, PlayerSet, EffectPrimitive, ObjectOrPlayerFilter, TargetCount,
 };
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::replacement::{
@@ -74,7 +74,7 @@ fn bolt(game: &mut GameState, source: ObjectId, target: ObjectOrPlayerId, amount
 }
 
 fn shield_counters(game: &GameState, id: ObjectId) -> u32 {
-    game.battlefield[&id].counter_count(CounterType::Shield)
+    game.battlefield[&id].counter_count(CounterKind::Shield)
 }
 
 /// `(source, amount)` of every damage dealt since `from`.
@@ -121,7 +121,7 @@ fn two_shield_counters_under_two_blockers_lose_one_counter_and_take_no_damage() 
     let mut game = setup_two_player_game();
     game.active_player = 0;
     let attacker = place_vanilla_creature(&mut game, 0, 3, 3, &[]);
-    add_counters(&mut game, attacker, CounterType::Shield, 2);
+    add_counters(&mut game, attacker, CounterKind::Shield, 2);
     let first = place_vanilla_creature(&mut game, 1, 2, 2, &[]);
     let second = place_vanilla_creature(&mut game, 1, 2, 2, &[]);
     set_attacking(&mut game, attacker, 1);
@@ -154,7 +154,7 @@ fn two_shield_counters_under_a_first_striker_and_a_regular_blocker_lose_two() {
     let mut game = setup_two_player_game();
     game.active_player = 0;
     let attacker = place_vanilla_creature(&mut game, 0, 3, 3, &[]);
-    add_counters(&mut game, attacker, CounterType::Shield, 2);
+    add_counters(&mut game, attacker, CounterKind::Shield, 2);
     let regular = place_vanilla_creature(&mut game, 1, 2, 2, &[]);
     let knight = put_on_battlefield(&mut game, knight_of_meadowgrain(), 1);
     set_attacking(&mut game, attacker, 1);
@@ -477,8 +477,8 @@ fn a_fixture_rider_reads_the_prevented_amount_until_reverse_damage_lands_in_rd_3
     let mut game = setup_two_player_game();
     let source = place_damage_source(&mut game, 0);
     let spell = put_in_hand(&mut game, mending_hands(), 1);
-    let effect = Effect::Atom(
-        Primitive::CreateReplacement(
+    let effect = Effect::Instruction(
+        EffectPrimitive::CreateReplacement(
             Box::new(
                 ReplacementDef::new(
                     EventPattern::DealDamage { source: None, combat: None },
@@ -486,15 +486,15 @@ fn a_fixture_rider_reads_the_prevented_amount_until_reverse_damage_lands_in_rd_3
                     Rewrite::Amount(AmountRewrite::PreventRemaining),
                 )
                 .next_damage(3)
-                .with_then(Effect::Atom(
-                    Primitive::GainLife(AmountExpr::DamagePrevented),
-                    EffectRecipient::Target(SelectionFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
+                .with_then(Effect::Instruction(
+                    EffectPrimitive::GainLife(AmountExpr::DamagePrevented),
+                    EffectRecipient::Target(ObjectOrPlayerFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
                 )),
             ),
             Duration::UntilEndOfTurn,
             PatternFill::Authored,
         ),
-        EffectRecipient::Target(SelectionFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
+        EffectRecipient::Target(ObjectOrPlayerFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
     );
     let ctx = ResolutionContext {
         source: spell,
@@ -550,9 +550,9 @@ fn a_once_prevention_that_prevents_nothing_is_not_used_up_dark_sphere_is_rd_3s()
             Rewrite::Amount(AmountRewrite::PreventHalf(Rounding::Down)),
         )
         .once()
-        .with_then(Effect::Atom(
-            Primitive::GainLife(AmountExpr::DamagePrevented),
-            EffectRecipient::Target(SelectionFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
+        .with_then(Effect::Instruction(
+            EffectPrimitive::GainLife(AmountExpr::DamagePrevented),
+            EffectRecipient::Target(ObjectOrPlayerFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
         )),
     );
     let before = game.recorded_events().len();

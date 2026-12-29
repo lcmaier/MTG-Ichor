@@ -30,8 +30,8 @@ use mtgsim::test_support::{
 use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{
-    AffectedSet, ObjectSet, AmountExpr, CounterType, Duration, Effect, EffectRecipient, ObjectFilter,
-    PlayerRef, Primitive,
+    AffectedSet, ObjectSet, AmountExpr, CounterKind, Duration, Effect, EffectRecipient, ObjectFilter,
+    PlayerRef, EffectPrimitive,
 };
 use mtgsim::types::ids::{new_ability_id, ObjectId};
 use mtgsim::types::mana::{ManaCost, ManaType};
@@ -95,7 +95,7 @@ fn kinds_and_batches(game: &GameState, start: usize) -> Vec<(&'static str, Optio
 fn grants_devour(name: &str, n: u32) -> Arc<CardData> {
     let mut devour = textless_static(Effect::Replacement(Box::new(ReplacementDef::new(
         EventPattern::EnterBattlefield { cast: None },
-        ObjectSet::SourceOnly,
+        ObjectSet::ThisObjectOnly,
         Rewrite::EnterAfterMoving(AuxiliaryMove {
             from: Zone::Battlefield,
             filter: ObjectFilter::And(
@@ -105,7 +105,7 @@ fn grants_devour(name: &str, n: u32) -> Arc<CardData> {
             to: Zone::Graveyard,
             act: ZoneChangeAct::Sacrificed,
             up_to: None,
-            per_chosen: Some((CounterType::PlusOnePlusOne, PerChosen::Fixed(n))),
+            per_chosen: Some((CounterKind::PlusOnePlusOne, PerChosen::Fixed(n))),
         }),
     ))));
     devour.id = new_ability_id();
@@ -114,8 +114,8 @@ fn grants_devour(name: &str, n: u32) -> Arc<CardData> {
         .color(Color::Red)
         .card_type(CardType::Enchantment)
         .rules_text("Creatures have devour N.")
-        .ability(textless_static(Effect::Atom(
-            Primitive::GrantAbility(Arc::new(devour), Duration::WhileSourceOnBattlefield),
+        .ability(textless_static(Effect::Instruction(
+            EffectPrimitive::GrantAbility(Arc::new(devour), Duration::WhileThisObjectOnBattlefield),
             EffectRecipient::FilteredPermanents(ObjectFilter::ByType(CardType::Creature)),
         )))
         .build()
@@ -151,10 +151,10 @@ fn enters_with_counters_equal_to_its_own_power(name: &str, p: i32, t: i32) -> Ar
         .power_toughness(p, t)
         .ability(textless_static(Effect::Replacement(Box::new(ReplacementDef::new(
             EventPattern::EnterBattlefield { cast: None },
-            ObjectSet::SourceOnly,
+            ObjectSet::ThisObjectOnly,
             Rewrite::EnterWith(EnterModsTemplate::with_counter_amount(
-                CounterType::PlusOnePlusOne,
-                AmountExpr::SourcePower,
+                CounterKind::PlusOnePlusOne,
+                AmountExpr::ThisObjectsPower,
             )),
         )))))
         .build()
@@ -170,11 +170,11 @@ fn elf_lord(name: &str) -> Arc<CardData> {
         .subtype(Subtype::Creature(CreatureType::Elf))
         .power_toughness(2, 2)
         .rules_text("Other Elf creatures you control get +1/+1.")
-        .ability(textless_static(Effect::Atom(
-            Primitive::ModifyPowerToughness(
+        .ability(textless_static(Effect::Instruction(
+            EffectPrimitive::ModifyPowerToughness(
                 AmountExpr::Fixed(1),
                 AmountExpr::Fixed(1),
-                Duration::WhileSourceOnBattlefield,
+                Duration::WhileThisObjectOnBattlefield,
             ),
             EffectRecipient::FilteredPermanents(ObjectFilter::And(
                 Box::new(ObjectFilter::BySubtype(Subtype::Creature(CreatureType::Elf))),
@@ -296,11 +296,11 @@ fn anthem(name: &str) -> Arc<CardData> {
         .color(Color::White)
         .card_type(CardType::Enchantment)
         .rules_text("Creatures you control get +1/+1.")
-        .ability(textless_static(Effect::Atom(
-            Primitive::ModifyPowerToughness(
+        .ability(textless_static(Effect::Instruction(
+            EffectPrimitive::ModifyPowerToughness(
                 AmountExpr::Fixed(1),
                 AmountExpr::Fixed(1),
-                Duration::WhileSourceOnBattlefield,
+                Duration::WhileThisObjectOnBattlefield,
             ),
             EffectRecipient::FilteredPermanents(ObjectFilter::And(
                 Box::new(ObjectFilter::ByType(CardType::Creature)),
@@ -364,7 +364,7 @@ fn test_the_same_creature_cannot_be_devoured_twice() {
         .expect("it enters");
 
     assert_eq!(
-        counters(&game, elder, CounterType::PlusOnePlusOne),
+        counters(&game, elder, CounterKind::PlusOnePlusOne),
         3,
         "CR 614.13b: one Bear, chosen once — devour 3 gets it and devour 5 does not, \
          so the Elder is 3 counters and never 8"
@@ -410,7 +410,7 @@ fn test_devour_choice_in_a_four_player_game_asks_only_the_entering_controller() 
         .expect("it enters");
 
     assert_eq!(
-        counters(&game, elder, CounterType::PlusOnePlusOne),
+        counters(&game, elder, CounterKind::PlusOnePlusOne),
         5,
         "the granted devour 5 was chosen first and took the one legal candidate"
     );
@@ -529,7 +529,7 @@ fn test_two_biomancers_entering_together_give_each_other_nothing() {
 
     for (id, other) in [(a, b), (b, a)] {
         assert_eq!(
-            counters(&game, id, CounterType::PlusOnePlusOne),
+            counters(&game, id, CounterKind::PlusOnePlusOne),
             0,
             "CR 614.12 / §5b: {:?} was not on the battlefield when {:?}'s entry was \
              decided, so its 'each other creature you control' gave nothing",
@@ -563,7 +563,7 @@ fn test_an_elf_lord_entering_under_biomancer_gets_two_counters_not_three() {
     let lord = reanimate(&mut game, elf_lord("Elvish Lord"), 0);
 
     assert_eq!(
-        counters(&game, lord, CounterType::PlusOnePlusOne),
+        counters(&game, lord, CounterKind::PlusOnePlusOne),
         2,
         "CR 614.12 / §5b: the entering lord's own anthem is in its own frame and in \
          nothing else's, so the Biomancer is read as a 2/4 and not as a 3/5"
@@ -602,7 +602,7 @@ fn test_devour_sacrifices_happen_before_the_entry_and_set_its_counters() {
         .expect("it enters");
 
     assert_eq!(
-        counters(&game, elder, CounterType::PlusOnePlusOne),
+        counters(&game, elder, CounterKind::PlusOnePlusOne),
         6,
         "devour 3, two creatures sacrificed: three times that many counters"
     );
@@ -684,7 +684,7 @@ fn test_devour_declined_enters_with_no_counters_and_asks_once() {
     game.change_zone(elder, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp))
         .expect("it enters");
 
-    assert_eq!(counters(&game, elder, CounterType::PlusOnePlusOne), 0);
+    assert_eq!(counters(&game, elder, CounterKind::PlusOnePlusOne), 0);
     assert!(game.battlefield.contains_key(&bear), "nothing was sacrificed");
     assert!(dp.answer_queue_is_empty(), "one prompt, and no optional-replacement prompt beside it");
 }
@@ -701,7 +701,7 @@ fn test_devour_with_no_creatures_asks_nothing() {
     game.change_zone(elder, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp))
         .expect("it enters");
 
-    assert_eq!(counters(&game, elder, CounterType::PlusOnePlusOne), 0);
+    assert_eq!(counters(&game, elder, CounterKind::PlusOnePlusOne), 0);
     assert_eq!(
         mtgsim::oracle::characteristics::get_effective_power(&game, elder),
         Some(1),
@@ -730,7 +730,7 @@ fn test_a_cant_be_sacrificed_effect_removes_devour_candidates() {
 
     assert!(game.battlefield.contains_key(&bear), "the Bear could not be sacrificed");
     assert_eq!(
-        counters(&game, elder, CounterType::PlusOnePlusOne),
+        counters(&game, elder, CounterKind::PlusOnePlusOne),
         0,
         "CR 101.2 wins over CR 614.13's choice, and the Elder counts nothing"
     );
@@ -765,7 +765,7 @@ fn test_sigarda_does_not_stop_your_own_devour() {
         !game.battlefield.contains_key(&sigarda) && !game.battlefield.contains_key(&bear),
         "your own ability may sacrifice both — Sigarda's restriction names spells and abilities your *opponents* control"
     );
-    assert_eq!(counters(&game, elder, CounterType::PlusOnePlusOne), 6);
+    assert_eq!(counters(&game, elder, CounterKind::PlusOnePlusOne), 6);
 }
 
 /// An opponent's devour creature cannot eat your board: the candidate filter is
@@ -781,7 +781,7 @@ fn test_devour_cannot_choose_a_creature_you_do_not_control() {
         .expect("it enters");
 
     assert!(game.battlefield.contains_key(&theirs));
-    assert_eq!(counters(&game, elder, CounterType::PlusOnePlusOne), 0);
+    assert_eq!(counters(&game, elder, CounterKind::PlusOnePlusOne), 0);
 }
 
 /// The moves go through the whole CR 614 pipeline with fresh applied sets, so a
@@ -794,7 +794,7 @@ fn test_devour_cannot_choose_a_creature_you_do_not_control() {
 fn test_a_devoured_creature_with_a_finality_counter_is_exiled_and_still_counts() {
     let mut game = setup_two_player_game();
     let bear = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
-    game.add_counters(bear, CounterType::Finality, 1);
+    game.add_counters(bear, CounterKind::Finality, 1);
     let elder = put_in_graveyard(&mut game, thunder_thrash_elder(), 0);
 
     let dp = test_dp();
@@ -811,7 +811,7 @@ fn test_a_devoured_creature_with_a_finality_counter_is_exiled_and_still_counts()
          trip through the pipeline, not a direct write"
     );
     assert_eq!(
-        counters(&game, elder, CounterType::PlusOnePlusOne),
+        counters(&game, elder, CounterKind::PlusOnePlusOne),
         3,
         "a redirected move still happened, so the creature was still sacrificed and \
          devour still counts it"
@@ -830,7 +830,7 @@ fn test_biomancer_gives_counters_equal_to_its_current_power() {
     let biomancer = put_on_battlefield(&mut game, master_biomancer(), 0);
 
     let first = reanimate(&mut game, vanilla_creature(1, 1, &[]), 0);
-    assert_eq!(counters(&game, first, CounterType::PlusOnePlusOne), 2);
+    assert_eq!(counters(&game, first, CounterKind::PlusOnePlusOne), 2);
 
     // An anthem makes the Biomancer a 3/5. The amount is read off the *effective*
     // characteristics, so the next creature gets three counters and not the
@@ -844,7 +844,7 @@ fn test_biomancer_gives_counters_equal_to_its_current_power() {
 
     let second = reanimate(&mut game, vanilla_creature(1, 1, &[]), 0);
     assert_eq!(
-        counters(&game, second, CounterType::PlusOnePlusOne),
+        counters(&game, second, CounterKind::PlusOnePlusOne),
         3,
         "'equal to this creature's power' is the layer walk's answer, not the printed 2"
     );
@@ -852,12 +852,12 @@ fn test_biomancer_gives_counters_equal_to_its_current_power() {
 
 /// The Biomancer does not give itself counters, and it needs no "other" clause
 /// to say so: gather source 1 sweeps the battlefield, where an entering object
-/// is not, and source 1a admits only `ObjectSet::SourceOnly`.
+/// is not, and source 1a admits only `ObjectSet::ThisObjectOnly`.
 #[test]
 fn test_a_biomancer_entering_alone_gives_itself_nothing() {
     let mut game = setup_two_player_game();
     let biomancer = reanimate(&mut game, master_biomancer(), 0);
-    assert_eq!(counters(&game, biomancer, CounterType::PlusOnePlusOne), 0);
+    assert_eq!(counters(&game, biomancer, CounterKind::PlusOnePlusOne), 0);
 }
 
 /// An opponent's Biomancer gives your creatures nothing: "creature **you**
@@ -868,7 +868,7 @@ fn test_an_opponents_biomancer_gives_nothing() {
     put_on_battlefield(&mut game, master_biomancer(), 1);
 
     let mine = reanimate(&mut game, vanilla_creature(1, 1, &[]), 0);
-    assert_eq!(counters(&game, mine, CounterType::PlusOnePlusOne), 0);
+    assert_eq!(counters(&game, mine, CounterKind::PlusOnePlusOne), 0);
 }
 
 // ===========================================================================
@@ -895,7 +895,7 @@ fn test_a_biomancer_bucket_is_still_order_invariant() {
     game.change_zone(id, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp))
         .expect("it enters");
 
-    assert_eq!(counters(&game, id, CounterType::PlusOnePlusOne), 2, "both applied");
+    assert_eq!(counters(&game, id, CounterKind::PlusOnePlusOne), 2, "both applied");
     assert!(game.battlefield.get(&id).unwrap().tapped, "and so did the other one");
 }
 
@@ -922,10 +922,10 @@ fn test_a_self_read_amount_forces_the_ordering_prompt() {
 
     assert!(
         dp.answer_queue_is_empty(),
-        "CR 616.1's prompt was asked: a `SourcePower` amount on the entering object's \
+        "CR 616.1's prompt was asked: a `ThisObjectsPower` amount on the entering object's \
          own effect reads the frame, so the two applications do not commute"
     );
-    assert_eq!(counters(&game, id, CounterType::PlusOnePlusOne), 2);
+    assert_eq!(counters(&game, id, CounterKind::PlusOnePlusOne), 2);
 }
 
 // ===========================================================================
@@ -960,7 +960,7 @@ fn test_the_exclusion_sets_do_not_leak_between_batches() {
     game.change_zone(second, Zone::Battlefield, ZoneChangeAct::Put, &ActionContext::new(&dp))
         .expect("it enters");
 
-    assert_eq!(counters(&game, second, CounterType::PlusOnePlusOne), 6);
+    assert_eq!(counters(&game, second, CounterKind::PlusOnePlusOne), 6);
     assert!(
         !game.battlefield.contains_key(&bear) || !game.battlefield.contains_key(&cub),
         "the second Elder ate two of the three creatures available to it"
@@ -1088,7 +1088,7 @@ fn test_a_prevented_sacrifice_is_not_counted() {
         "CR 614.6: the move did not happen, so the Bear is where it was"
     );
     assert_eq!(
-        counters(&game, elder, CounterType::PlusOnePlusOne),
+        counters(&game, elder, CounterKind::PlusOnePlusOne),
         0,
         "and it was never sacrificed, so devour counts nothing — the count is what the \
          nested batch performed, not what the prompt returned"
@@ -1104,7 +1104,7 @@ fn test_a_prevented_sacrifice_is_not_counted() {
 /// passes either way and this one does not.
 ///
 /// The effect's controller is the entering permanent's for devour, printed or
-/// granted: it is `ObjectSet::SourceOnly`, so `gather` source 1a hands it the
+/// granted: it is `ObjectSet::ThisObjectOnly`, so `gather` source 1a hands it the
 /// proposal's controller (a granted devour's test is in
 /// `phase_batch_legality_and_entry_choices_integration_test.rs`).
 #[test]
@@ -1123,5 +1123,5 @@ fn test_the_cr_101_2_cause_is_the_effects_controller() {
         game.battlefield.contains_key(&bear),
         "the restriction names abilities *you* control, devour is one, and the candidate filter asked CR 101.2 with the effect's controller"
     );
-    assert_eq!(counters(&game, elder, CounterType::PlusOnePlusOne), 0);
+    assert_eq!(counters(&game, elder, CounterKind::PlusOnePlusOne), 0);
 }

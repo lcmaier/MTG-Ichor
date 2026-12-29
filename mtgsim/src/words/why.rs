@@ -31,7 +31,7 @@ use crate::types::card_types::CardType;
 use crate::types::colors::Color;
 use crate::types::costs::Cost;
 use crate::types::ids::{AbilityId, ObjectId, PlayerId, RowId};
-use crate::types::keywords::KeywordFlag;
+use crate::types::keywords::FlagKeyword;
 use crate::oracle::x_values::{LegalXValues, XStop};
 use crate::types::mana::{ManaCost, ManaSymbol, ManaType};
 use crate::decision::ask::most_each_mana_type_can_pay_to_generic;
@@ -248,7 +248,7 @@ fn option_objects(option: &DecisionOption) -> Vec<ObjectId> {
         | DecisionOption::CreatureType(_)
         | DecisionOption::CardType(_)
         | DecisionOption::Word(_)
-        | DecisionOption::CounterType(_)
+        | DecisionOption::CounterKind(_)
         | DecisionOption::ManaTypeToPayGeneric(_) => Vec::new(),
     }
 }
@@ -660,7 +660,7 @@ fn copy_refusal(game: &GameState, source: ObjectId, id: ObjectId) -> WhyLine {
         .iter()
         .find(|ability| ability.effect.replacements().any(|(_, def)| def.class == ReplacementClass::CopyAsEnters))
         .map(|ability| ability.rules_text.words);
-    // AS PRINTED: a resolving spell's words, for a line no rule reads.
+    // ALLOW(printed, as printed): a resolving spell's words, for a line no rule reads.
     let resolving = || {
         let card = &game.objects.get(&source)?.card_data;
         card.abilities.iter().find(|ability| ability.ability_type == AbilityType::Spell).map(|ability| ability.rules_text.words)
@@ -774,7 +774,7 @@ fn priority_refusals(game: &GameState, open: &OpenQuestion, id: ObjectId) -> Vec
         }
         Zone::Stack => Vec::new(),
         Zone::Hand | Zone::Library | Zone::Graveyard | Zone::Exile | Zone::Command => {
-            // PRE-LAYER ZONE: a card is played or cast by what it is in its
+            // ALLOW(printed, pre-layer zone): a card is played or cast by what it is in its
             // zone, before it is a permanent or a spell.
             if obj.card_data.types.contains(&CardType::Land) {
                 can_play_land(game, player, id)
@@ -1065,7 +1065,7 @@ fn step_words(game: &GameState, step: &LayerStep) -> Option<&'static str> {
             static_ability_words(game, source, ability)
         }
         AppliedBy::Effect { source, origin: EffectOrigin::Resolution, .. } => {
-            // AS PRINTED: the resolved spell's words, for a line no rule reads.
+            // ALLOW(printed, as printed): the resolved spell's words, for a line no rule reads.
             let card = &game.objects.get(&source)?.card_data;
             card.abilities.iter().find(|ability| ability.ability_type == AbilityType::Spell).map(|ability| ability.rules_text.words)
         }
@@ -1088,7 +1088,7 @@ fn step_words(game: &GameState, step: &LayerStep) -> Option<&'static str> {
 /// does by layer 7b.
 fn static_ability_words(game: &GameState, source: ObjectId, ability: AbilityId) -> Option<&'static str> {
     let now = crate::oracle::characteristics::effective_ability(game, source, ability).map(|a| a.rules_text.words);
-    // AS PRINTED: the ability's printed words, for a line no rule reads.
+    // ALLOW(printed, as printed): the ability's printed words, for a line no rule reads.
     now.or_else(|| {
         let card = &game.objects.get(&source)?.card_data;
         crate::objects::card_data::printed_place(&card.abilities, ability).map(|place| card.abilities[place].rules_text.words)
@@ -1117,10 +1117,10 @@ fn summary(frame: &EffectiveCharacteristics, shows_controller: bool) -> String {
 }
 
 /// A frame's keywords and abilities, one line under its summary: its keywords
-/// in `KeywordFlag`'s order, then each ability's words, an ability built as
+/// in `FlagKeyword`'s order, then each ability's words, an ability built as
 /// several parts once.
 fn abilities_lines(frame: &EffectiveCharacteristics) -> Vec<WhyLine> {
-    let keywords = keywords_words(&frame.keyword_flags);
+    let keywords = keywords_words(&frame.flag_keywords);
     let abilities = ability_words(&frame.abilities);
     if keywords.is_empty() && abilities.is_empty() {
         return vec![WhyLine::under("No abilities.")];
@@ -1144,7 +1144,7 @@ fn changes(before: &EffectiveCharacteristics, after: &EffectiveCharacteristics) 
         types,
         subtypes,
         supertypes,
-        keyword_flags,
+        flag_keywords,
         abilities,
         power,
         toughness,
@@ -1166,8 +1166,8 @@ fn changes(before: &EffectiveCharacteristics, after: &EffectiveCharacteristics) 
         let was = type_line(&before.supertypes, &before.types, &before.subtypes);
         out.push(format!("Type line from {was} to {}", type_line(supertypes, types, subtypes)));
     }
-    let gained: HashSet<KeywordFlag> = keyword_flags.difference(&before.keyword_flags).copied().collect();
-    let lost: HashSet<KeywordFlag> = before.keyword_flags.difference(keyword_flags).copied().collect();
+    let gained: HashSet<FlagKeyword> = flag_keywords.difference(&before.flag_keywords).copied().collect();
+    let lost: HashSet<FlagKeyword> = before.flag_keywords.difference(flag_keywords).copied().collect();
     if !gained.is_empty() {
         out.push(format!("Gains {}", keywords_words(&gained).join(", ")));
     }
@@ -1216,8 +1216,8 @@ fn ability_words(abilities: &[AbilityDef]) -> Vec<&'static str> {
     shown.into_iter().map(|(words, _, _)| if words.is_empty() { "an ability with no text" } else { words }).collect()
 }
 
-fn keywords_words(flags: &HashSet<KeywordFlag>) -> Vec<&'static str> {
-    let mut flags: Vec<KeywordFlag> = flags.iter().copied().collect();
+fn keywords_words(flags: &HashSet<FlagKeyword>) -> Vec<&'static str> {
+    let mut flags: Vec<FlagKeyword> = flags.iter().copied().collect();
     flags.sort();
     flags.into_iter().map(keyword_name).collect()
 }

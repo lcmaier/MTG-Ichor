@@ -1,7 +1,7 @@
 //! Phase RE-4 — tokens.
 //!
 //! CR 614.16's token half, CR 111.5, CR 616.1g and CR 111.4, against the four
-//! printed cards that watch a token's creation and `Primitive::CreateToken`'s new
+//! printed cards that watch a token's creation and `EffectPrimitive::CreateTokens`'s new
 //! shape: one proposal, whose performer proposes every token's entry as one
 //! batch.
 //!
@@ -36,11 +36,11 @@ use mtgsim::types::card_types::{
 };
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{
-    AffectedSet, ObjectSet, AmountExpr, CounterType, Effect, EffectRecipient, ObjectFilter, PlayerRef,
-    PlayerSet, Primitive, SelectionFilter, TokenDef,
+    AffectedSet, ObjectSet, AmountExpr, CounterKind, Effect, EffectRecipient, ObjectFilter, PlayerRef,
+    PlayerSet, EffectPrimitive, ObjectOrPlayerFilter, TokenDefinition,
 };
 use mtgsim::types::ids::{ObjectId, PlayerId};
-use mtgsim::types::keywords::KeywordFlag;
+use mtgsim::types::keywords::FlagKeyword;
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::replacement::{
     AmountRewrite, EventPattern, GameActionTemplate, ReplacementDef, Rewrite, TemplateAmount,
@@ -56,9 +56,9 @@ use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
 // ---------------------------------------------------------------------------
 
 /// "Create `n` of these", as a resolving spell says it.
-fn create(game: &mut GameState, player: PlayerId, def: TokenDef, n: u64, dp: &dyn DecisionProvider) {
-    let effect = Effect::Atom(
-        Primitive::CreateToken(def, AmountExpr::Fixed(n)),
+fn create(game: &mut GameState, player: PlayerId, def: TokenDefinition, n: u64, dp: &dyn DecisionProvider) {
+    let effect = Effect::Instruction(
+        EffectPrimitive::CreateTokens(def, AmountExpr::Fixed(n)),
         EffectRecipient::Controller,
     );
     resolve_for(game, player, &effect, vec![], dp);
@@ -322,14 +322,14 @@ fn two_soldiers_under_master_biomancer_each_get_its_counters() {
     let soldiers = tokens(&game);
     assert_eq!(soldiers.len(), 2);
     for id in &soldiers {
-        assert_eq!(counters(&game, *id, CounterType::PlusOnePlusOne), 2, "Biomancer's power is 2");
+        assert_eq!(counters(&game, *id, CounterKind::PlusOnePlusOne), 2, "Biomancer's power is 2");
     }
 }
 
 /// RC-5's `test_two_biomancers_entering_together_give_each_other_nothing`,
 /// reached from a producer rather than a hand-built batch — which is what
 /// `codebase-state.md` item 46 was waiting for. The tokens carry Master
-/// Biomancer's ability (the first use of `TokenDef::abilities`), enter as one
+/// Biomancer's ability (the first use of `TokenDefinition::abilities`), enter as one
 /// batch, and each is decided against a board the other is not on (CR 614.12,
 /// §5b), so neither gets the other's counters.
 ///
@@ -339,7 +339,7 @@ fn two_soldiers_under_master_biomancer_each_get_its_counters() {
 #[test]
 fn two_biomancer_tokens_entering_together_give_each_other_nothing() {
     let mut game = setup_two_player_game();
-    let biomancer_token = TokenDef {
+    let biomancer_token = TokenDefinition {
         name: Some("Biomancer Token".to_string()),
         colors: vec![Color::Green, Color::Blue],
         types: vec![CardType::Creature],
@@ -350,7 +350,7 @@ fn two_biomancer_tokens_entering_together_give_each_other_nothing() {
         supertypes: Vec::new(),
         power: Some(2),
         toughness: Some(4),
-        keyword_flags: Vec::new(),
+        flag_keywords: Vec::new(),
         abilities: master_biomancer().abilities.to_vec(),
         rules_text: String::new(),
         enchant_filter: None,
@@ -364,7 +364,7 @@ fn two_biomancer_tokens_entering_together_give_each_other_nothing() {
     assert_eq!(biomancers.len(), 2);
     for id in &biomancers {
         assert_eq!(
-            counters(&game, *id, CounterType::PlusOnePlusOne),
+            counters(&game, *id, CounterKind::PlusOnePlusOne),
             0,
             "CR 614.12 / §5b: neither token was on the battlefield when the other's entry was decided"
         );
@@ -377,7 +377,7 @@ fn two_biomancer_tokens_entering_together_give_each_other_nothing() {
     assert_eq!(soldiers.len(), 2);
     for id in &soldiers {
         assert_eq!(
-            counters(&game, *id, CounterType::PlusOnePlusOne),
+            counters(&game, *id, CounterKind::PlusOnePlusOne),
             4,
             "two Biomancer tokens of power 2 on the board, and the def's abilities function"
         );
@@ -432,7 +432,7 @@ fn two_devour_tokens_created_together_are_each_asked_and_never_offered_each_othe
     let mut game = setup_two_player_game();
     let bear_a = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     let bear_b = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
-    let devourer = TokenDef {
+    let devourer = TokenDefinition {
         name: Some("Devourer Token".to_string()),
         colors: vec![Color::Red],
         types: vec![CardType::Creature],
@@ -440,7 +440,7 @@ fn two_devour_tokens_created_together_are_each_asked_and_never_offered_each_othe
         supertypes: Vec::new(),
         power: Some(3),
         toughness: Some(3),
-        keyword_flags: Vec::new(),
+        flag_keywords: Vec::new(),
         abilities: thunder_thrash_elder().abilities.to_vec(),
         rules_text: String::new(),
         enchant_filter: None,
@@ -456,7 +456,7 @@ fn two_devour_tokens_created_together_are_each_asked_and_never_offered_each_othe
     assert!(dp.kinds().iter().any(|k| k == "ChooseOtherObjectsToMoveAsObjectEnters"), "{:?}", dp.kinds());
     assert!(!game.battlefield.contains_key(&bear_a) && !game.battlefield.contains_key(&bear_b));
     let counters_on: Vec<u32> =
-        devourers.iter().map(|id| counters(&game, *id, CounterType::PlusOnePlusOne)).collect();
+        devourers.iter().map(|id| counters(&game, *id, CounterKind::PlusOnePlusOne)).collect();
     assert_eq!(
         counters_on,
         vec![6, 0],
@@ -635,7 +635,7 @@ fn a_creation_is_reported_as_decided_and_the_log_counts_what_was_created() {
     );
     let start = game.recorded_events().records().len();
     let objects_before = game.objects.len();
-    let proposed = GameAction::CreateTokens { defs: vec![TokenDef::creature(1, 1, &[Color::White], &[CreatureType::Soldier]); 2], controller: 0, attacking: None };
+    let proposed = GameAction::CreateTokens { defs: vec![TokenDefinition::creature(1, 1, &[Color::White], &[CreatureType::Soldier]); 2], controller: 0, attacking: None };
 
     let performed = game
         .execute_actions(vec![proposed.clone()], &ActionContext::new(&dp))
@@ -689,7 +689,7 @@ fn amount_over_a_creation_admits_a_multiplier_and_refuses_the_rest() {
 #[test]
 fn a_legendary_token_created_twice_meets_the_legend_rule() {
     let mut game = setup_two_player_game();
-    let boo = TokenDef {
+    let boo = TokenDefinition {
         name: Some("Boo".to_string()),
         colors: vec![Color::Red],
         types: vec![CardType::Creature],
@@ -697,7 +697,7 @@ fn a_legendary_token_created_twice_meets_the_legend_rule() {
         supertypes: vec![Supertype::Legendary],
         power: Some(1),
         toughness: Some(1),
-        keyword_flags: vec![KeywordFlag::Trample, KeywordFlag::Haste],
+        flag_keywords: vec![FlagKeyword::Trample, FlagKeyword::Haste],
         abilities: Vec::new(),
         rules_text: String::new(),
         enchant_filter: None,
@@ -728,7 +728,7 @@ fn a_legendary_token_created_twice_meets_the_legend_rule() {
 fn an_artifact_token_enters_tapped_under_root_maze() {
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, root_maze(), 1);
-    let trinket = TokenDef {
+    let trinket = TokenDefinition {
         name: Some("Trinket".to_string()),
         colors: Vec::new(),
         types: vec![CardType::Artifact],
@@ -736,7 +736,7 @@ fn an_artifact_token_enters_tapped_under_root_maze() {
         supertypes: Vec::new(),
         power: None,
         toughness: None,
-        keyword_flags: Vec::new(),
+        flag_keywords: Vec::new(),
         abilities: Vec::new(),
         rules_text: String::new(),
         enchant_filter: None,
@@ -757,8 +757,8 @@ fn an_artifact_token_enters_tapped_under_root_maze() {
 /// added reaching the `CardData` — a Role-shaped Aura token with an enchant
 /// filter, a static ability and rules text.
 #[test]
-fn a_token_def_lowers_every_field_it_carries() {
-    let dwarves = TokenDef {
+fn a_token_definition_lowers_every_field_it_carries() {
+    let dwarves = TokenDefinition {
         name: None,
         colors: vec![Color::Red],
         types: vec![CardType::Creature],
@@ -769,7 +769,7 @@ fn a_token_def_lowers_every_field_it_carries() {
         supertypes: Vec::new(),
         power: Some(2),
         toughness: Some(1),
-        keyword_flags: Vec::new(),
+        flag_keywords: Vec::new(),
         abilities: Vec::new(),
         rules_text: String::new(),
         enchant_filter: None,
@@ -782,7 +782,7 @@ fn a_token_def_lowers_every_field_it_carries() {
     assert_eq!((data.power, data.toughness), (Some(2), Some(1)));
     assert!(data.mana_cost.is_none(), "CR 111.6");
 
-    let role = TokenDef {
+    let role = TokenDefinition {
         name: Some("Cursed".to_string()),
         colors: Vec::new(),
         types: vec![CardType::Enchantment],
@@ -793,14 +793,14 @@ fn a_token_def_lowers_every_field_it_carries() {
         supertypes: vec![Supertype::Legendary],
         power: None,
         toughness: None,
-        keyword_flags: Vec::new(),
+        flag_keywords: Vec::new(),
         abilities: vec![textless_static(Effect::Replacement(Box::new(ReplacementDef::new(
             EventPattern::Untap,
             ObjectSet::Host,
             Rewrite::Prevent,
         ))))],
         rules_text: "Enchanted creature has base power and toughness 1/1.".to_string(),
-        enchant_filter: Some(SelectionFilter::Creature),
+        enchant_filter: Some(ObjectOrPlayerFilter::Creature),
         enters_tapped: false,
         enters_attacking: None,
     };
@@ -816,12 +816,12 @@ fn a_token_def_lowers_every_field_it_carries() {
 
 /// The two RE-4 defs, as registered: what the cards say, lowered.
 #[test]
-fn the_registered_token_defs_say_what_the_cards_say() {
-    let soldier = TokenDef::creature(1, 1, &[Color::White], &[CreatureType::Soldier]).card_data();
+fn the_registered_token_definitions_say_what_the_cards_say() {
+    let soldier = TokenDefinition::creature(1, 1, &[Color::White], &[CreatureType::Soldier]).card_data();
     assert_eq!(soldier.name, "Soldier Token");
     assert!(soldier.colors.contains(&Color::White));
     assert_eq!((soldier.power, soldier.toughness), (Some(1), Some(1)));
-    let goblin = TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]).card_data();
+    let goblin = TokenDefinition::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]).card_data();
     assert_eq!(goblin.name, "Goblin Token");
     assert!(goblin.colors.contains(&Color::Red));
     assert!(goblin.subtypes.contains(&Subtype::Creature(CreatureType::Goblin)));
@@ -852,8 +852,8 @@ fn a_riders_draw_carries_the_replaced_events_applied_set() {
     put_on_battlefield(&mut game, alms_collector(), 0);
     put_on_battlefield(&mut game, thought_reflection(), 1);
     put_on_battlefield(&mut game, alms_collector(), 1);
-    let effect = Effect::Atom(
-        Primitive::DrawCards(AmountExpr::Fixed(1)),
+    let effect = Effect::Instruction(
+        EffectPrimitive::DrawCards(AmountExpr::Fixed(1)),
         EffectRecipient::Controller,
     );
 
@@ -874,8 +874,8 @@ fn one_reflection_beside_one_collector_ends() {
     fill_library(&mut game, 1, 60);
     put_on_battlefield(&mut game, thought_reflection(), 0);
     put_on_battlefield(&mut game, alms_collector(), 1);
-    let effect = Effect::Atom(
-        Primitive::DrawCards(AmountExpr::Fixed(1)),
+    let effect = Effect::Instruction(
+        EffectPrimitive::DrawCards(AmountExpr::Fixed(1)),
         EffectRecipient::Controller,
     );
 
@@ -893,8 +893,8 @@ fn one_reflection_beside_one_collector_ends() {
 
 /// An artifact token with no abilities, to sit beside creatures in one
 /// creation. Its name is its own; no printed token is being imitated.
-fn trinket() -> TokenDef {
-    TokenDef {
+fn trinket() -> TokenDefinition {
+    TokenDefinition {
         name: Some("Trinket".to_string()),
         colors: Vec::new(),
         types: vec![CardType::Artifact],
@@ -902,7 +902,7 @@ fn trinket() -> TokenDef {
         supertypes: Vec::new(),
         power: None,
         toughness: None,
-        keyword_flags: Vec::new(),
+        flag_keywords: Vec::new(),
         abilities: Vec::new(),
         rules_text: String::new(),
         enchant_filter: None,
@@ -913,7 +913,7 @@ fn trinket() -> TokenDef {
 
 /// A creation of several kinds at once, proposed directly: Academy
 /// Manufactor's shape, which no registered card produces yet.
-fn create_mixed(game: &mut GameState, player: PlayerId, defs: Vec<TokenDef>, dp: &dyn DecisionProvider) {
+fn create_mixed(game: &mut GameState, player: PlayerId, defs: Vec<TokenDefinition>, dp: &dyn DecisionProvider) {
     game.execute_actions(
         vec![GameAction::CreateTokens { defs, controller: player, attacking: None }],
         &ActionContext::new(dp),
@@ -946,7 +946,7 @@ fn divine_visitation_replaces_the_creatures_and_keeps_how_they_entered() {
     assert_eq!(dp.prompts(), 0);
 
     // The same effect, said to enter tapped: the Angels do.
-    let tapped_soldier = TokenDef { enters_tapped: true, ..TokenDef::creature(1, 1, &[Color::White], &[CreatureType::Soldier]) };
+    let tapped_soldier = TokenDefinition { enters_tapped: true, ..TokenDefinition::creature(1, 1, &[Color::White], &[CreatureType::Soldier]) };
     create(&mut game, 0, tapped_soldier, 1, &test_dp());
     let all = tokens(&game);
     assert_eq!(all.len(), 3);
@@ -965,7 +965,7 @@ fn divine_visitation_reads_the_def_and_not_the_frame() {
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, divine_visitation(), 0);
 
-    create_mixed(&mut game, 0, vec![trinket(), TokenDef::creature(1, 1, &[Color::White], &[CreatureType::Soldier]), trinket()], &test_dp());
+    create_mixed(&mut game, 0, vec![trinket(), TokenDefinition::creature(1, 1, &[Color::White], &[CreatureType::Soldier]), trinket()], &test_dp());
 
     let names: Vec<String> = tokens(&game).iter().map(|id| get_effective_name(&game, *id)).collect();
     assert_eq!(names, vec!["Trinket", "Angel Token", "Trinket"], "only the creature def is replaced, in its place");
@@ -1021,7 +1021,7 @@ fn an_append_template_keeps_the_creation_and_joins_its_own_def() {
     )));
     put_on_battlefield(&mut game, enchantment_with("One More Trinket", one_more), 0);
 
-    create_mixed(&mut game, 0, vec![trinket(), TokenDef::creature(1, 1, &[Color::White], &[CreatureType::Soldier])], &test_dp());
+    create_mixed(&mut game, 0, vec![trinket(), TokenDefinition::creature(1, 1, &[Color::White], &[CreatureType::Soldier])], &test_dp());
 
     let names: Vec<String> = tokens(&game).iter().map(|id| get_effective_name(&game, *id)).collect();
     assert_eq!(names, vec!["Trinket", "Soldier Token", "Trinket"], "the creation, then the extra");
@@ -1038,7 +1038,7 @@ fn an_append_template_keeps_the_creation_and_joins_its_own_def() {
 #[test]
 fn a_def_that_enters_tapped_does() {
     let mut game = setup_two_player_game();
-    let tapped_trinket = TokenDef { enters_tapped: true, ..trinket() };
+    let tapped_trinket = TokenDefinition { enters_tapped: true, ..trinket() };
 
     create(&mut game, 0, tapped_trinket, 2, &test_dp());
 
@@ -1060,7 +1060,7 @@ fn two_bards_quadruple_both_halves() {
     assert_eq!(tokens(&game).len(), 8, "four times the number of tokens");
 
     let hand_before = game.players[0].hand.len();
-    let draw = Effect::Atom(Primitive::DrawCards(AmountExpr::Fixed(1)), EffectRecipient::Controller);
+    let draw = Effect::Instruction(EffectPrimitive::DrawCards(AmountExpr::Fixed(1)), EffectRecipient::Controller);
     resolve_for(&mut game, 0, &draw, vec![], &dp);
     assert_eq!(game.players[0].hand.len(), hand_before + 1 + 4, "the fixture spell, and one draw made four");
     assert_eq!(dp.prompts(), 0, "two multipliers, and two draw doublers, commute");
@@ -1074,7 +1074,7 @@ fn bard_doubles_each_kind_of_a_mixed_creation() {
     let mut game = setup_two_player_game();
     put_on_battlefield(&mut game, bard_king_of_dale(), 0);
 
-    create_mixed(&mut game, 0, vec![TokenDef::creature(1, 1, &[Color::White], &[CreatureType::Soldier]), trinket()], &test_dp());
+    create_mixed(&mut game, 0, vec![TokenDefinition::creature(1, 1, &[Color::White], &[CreatureType::Soldier]), trinket()], &test_dp());
 
     let names: Vec<String> = tokens(&game).iter().map(|id| get_effective_name(&game, *id)).collect();
     assert_eq!(names, vec!["Soldier Token", "Soldier Token", "Trinket", "Trinket"]);
@@ -1095,7 +1095,7 @@ fn a_multiplier_on_a_kind_repeats_only_that_kind() {
     )));
     put_on_battlefield(&mut game, enchantment_with("Creatures Twice", creatures_twice), 0);
 
-    create_mixed(&mut game, 0, vec![trinket(), TokenDef::creature(1, 1, &[Color::White], &[CreatureType::Soldier])], &test_dp());
+    create_mixed(&mut game, 0, vec![trinket(), TokenDefinition::creature(1, 1, &[Color::White], &[CreatureType::Soldier])], &test_dp());
     let names: Vec<String> = tokens(&game).iter().map(|id| get_effective_name(&game, *id)).collect();
     assert_eq!(names, vec!["Trinket", "Soldier Token", "Soldier Token"]);
 

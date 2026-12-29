@@ -14,8 +14,8 @@ use std::ops::BitOr;
 use crate::types::costs::Cost;
 use crate::types::history::{HistoryCount, ObjectFact};
 use crate::types::effects::{
-    ObjectSet, AmountExpr, AnsweredBy, Antecedent, Condition, Duration, Effect, EffectRecipient, ObjectFilter, PickCount, PlayerFact,
-    PlayerAntecedent, PlayerRef, Primitive, TargetCount, TurnOrderStart, ValueChoice, };
+    ObjectSet, AmountExpr, AnsweredBy, Choosers, ObjectAntecedent, Condition, Duration, Effect, EffectRecipient, ObjectFilter, PlayerFact,
+    PlayerAntecedent, PlayerRef, EffectPrimitive, ObjectOrPlayerFilter, TargetCount, Choice, };
 use crate::types::triggers::{
     BlockOccurrence, DamageRecipient, EventRole, Multiplicity, TargetedBy, TriggerDef, TriggerEvent, TriggerLimit, TriggerSubject,
 };
@@ -224,19 +224,19 @@ fn can_tell_a_first_time_each_turn(arm: &TriggerEvent) -> bool {
 fn reads_a_counter_threshold(condition: &Condition) -> bool {
     match condition {
         Condition::CounterCountReached { .. } => true,
-        Condition::All(all) => all.iter().any(reads_a_counter_threshold),
-        Condition::Not(clause) => reads_a_counter_threshold(clause),
+        Condition::AllOf(conditions) => conditions.iter().any(reads_a_counter_threshold),
+        Condition::Not(condition) => reads_a_counter_threshold(condition),
         _ => false,
     }
 }
 
 fn effect_reads(e: &Effect) -> TriggerBindingReads {
     match e {
-        Effect::Atom(verb, recipient_of) => primitive_reads(verb) | recipient_reads(recipient_of),
+        Effect::Instruction(verb, recipient_of) => primitive_reads(verb) | recipient_reads(recipient_of),
         Effect::Sequence(effects) => effects.iter().fold(TriggerBindingReads::NONE, |reads, e| reads | effect_reads(e)),
         Effect::Conditional(test, inner) => condition_reads(test) | effect_reads(inner),
         Effect::Optional { chooser, effect: inner } => player_ref_reads(chooser) | effect_reads(inner),
-        Effect::Remember(inner) => effect_reads(inner),
+
         Effect::ForEach(over, inner) => object_set_reads(over) | effect_reads(inner),
         Effect::Repeat(times, inner) => amount_reads(times) | effect_reads(inner),
         // CR 603.3c's modes are chosen at placement, so a modal def is never
@@ -264,39 +264,66 @@ fn recipient_reads(r: &EffectRecipient) -> TriggerBindingReads {
     match r {
         // An instance is never elided, and "you" is one player across the
         // entries the elision compares.
-        EffectRecipient::Implicit
+        EffectRecipient::NoneNamed
         | EffectRecipient::Controller
-        | EffectRecipient::SameInstanceAs(_)
+        | EffectRecipient::SameTargetInstanceAs(_)
         | EffectRecipient::EachOf(_)
         | EffectRecipient::TheChosen(_)
-        | EffectRecipient::ChosenThisWay(_) => TriggerBindingReads::NONE,
+        | EffectRecipient::ChosenThisWay(_)
+        | EffectRecipient::MovedOrMadeThisWay => TriggerBindingReads::NONE,
         // How many targets, where the text defines it: "where X is the number
         // of cards looked at while scrying this way".
-        EffectRecipient::Target(_, count) | EffectRecipient::Choose(_, count) => count_reads(count),
+        EffectRecipient::Target(_, count) => count_reads(count),
         EffectRecipient::ThisObject | EffectRecipient::Host => TriggerBindingReads::SOURCE,
-        EffectRecipient::Triggering(p) => TriggerBindingReads::TRIGGERING_OBJECTS | TriggerBindingReads::event_role(*p),
-        EffectRecipient::TriggeringPlayer => TriggerBindingReads::PLAYER,
+        EffectRecipient::TriggerEventObject(p) => TriggerBindingReads::TRIGGERING_OBJECTS | TriggerBindingReads::event_role(*p),
+        EffectRecipient::TriggerEventPlayer => TriggerBindingReads::PLAYER,
         EffectRecipient::AttackedBy(creature) | EffectRecipient::DefendingPlayer(creature) => creature_reads(*creature),
-        EffectRecipient::Referred => TriggerBindingReads::REFERRED,
-        EffectRecipient::Group(members) => members.iter().fold(TriggerBindingReads::NONE, |reads, member| reads | recipient_reads(member)),
+        EffectRecipient::Referenced => TriggerBindingReads::REFERRED,
+        EffectRecipient::AllOf(members) => members.iter().fold(TriggerBindingReads::NONE, |reads, member| reads | recipient_reads(member)),
         EffectRecipient::FilteredPermanents(among) | EffectRecipient::FilteredObjectsIn(among, _) => filter_reads(among),
-        EffectRecipient::ChosenBy(choice) => choice.picks.iter().fold(recipient_reads(&choice.chooser), |reads, pick| {
-            let count = match &pick.count {
-                PickCount::Exactly(n) => amount_reads(n),
-                PickCount::All => TriggerBindingReads::NONE,
+        // An edict's choice: the choosers and the count as a choose step's
+        // are read, and the permanents it is among.
+        EffectRecipient::Choose { choice, choosers } => {
+            let among = match choice.as_ref() {
+                Choice::Objects { among: ObjectOrPlayerFilter::Permanent(among), .. } => filter_reads(among),
+                _ => TriggerBindingReads::NONE,
             };
-            reads | filter_reads(&pick.filter) | count
-        }),
+            choice_and_choosers_reads(choice, choosers) | among
+        }
     }
 }
 
-/// A creature the def names by `Antecedent` and reads a fact of as it
+/// Who makes a choice, a choose step's or an instruction's own, and how many
+/// objects where the text defines it.
+fn choice_and_choosers_reads(value: &Choice, choosers: &Choosers) -> TriggerBindingReads {
+    // The players asked in turn order are a group, one set of players
+    // across the entries the elision compares, as `EachOf` is; the player
+    // it starts with is read as a chooser is.
+    let answering = match &choosers.answered_by {
+        AnsweredBy::Player(chooser) => recipient_reads(chooser),
+        AnsweredBy::EachPlayerForThemselves | AnsweredBy::AtRandom => TriggerBindingReads::NONE,
+    };
+    let start = choosers
+        .in_turn_order
+        .as_ref()
+        .map_or(TriggerBindingReads::NONE, |in_turn_order| player_ref_reads(&in_turn_order.starting_with));
+    let chooser = answering | start;
+    match value {
+        Choice::Objects { count, total, .. } => {
+            let total = total.as_ref().map_or(TriggerBindingReads::NONE, |total| amount_reads(total.is.amount()));
+            chooser | count_reads(count) | total
+        }
+        _ => chooser,
+    }
+}
+
+/// A creature the def names by `ObjectAntecedent` and reads a fact of as it
 /// is now: its attack.
-fn creature_reads(creature: Antecedent) -> TriggerBindingReads {
+fn creature_reads(creature: ObjectAntecedent) -> TriggerBindingReads {
     match creature {
-        Antecedent::ThisObject => TriggerBindingReads::SOURCE,
-        Antecedent::Triggering(p) => TriggerBindingReads::TRIGGERING_OBJECTS | TriggerBindingReads::needs_one(p),
-        Antecedent::PaidWith(_) => TriggerBindingReads::NONE,
+        ObjectAntecedent::ThisObject => TriggerBindingReads::SOURCE,
+        ObjectAntecedent::TriggerEventObject(p) => TriggerBindingReads::TRIGGERING_OBJECTS | TriggerBindingReads::needs_one(p),
+        ObjectAntecedent::PaidWith(_) => TriggerBindingReads::NONE,
     }
 }
 
@@ -321,9 +348,9 @@ fn amount_reads(a: &AmountExpr) -> TriggerBindingReads {
         AmountExpr::CountOf(over) | AmountExpr::CardTypesAmong(over) => object_set_reads(over),
         AmountExpr::Plus(inner, _) | AmountExpr::Multiply(inner, _) => amount_reads(inner),
         AmountExpr::History(_, history) => history_count_reads(history),
-        AmountExpr::SourcePower | AmountExpr::SourceCounters(_) => TriggerBindingReads::SOURCE,
-        AmountExpr::TriggeringAmount => TriggerBindingReads::AMOUNT,
-        AmountExpr::TriggeringPower(p) | AmountExpr::TriggeringToughness(p) => {
+        AmountExpr::ThisObjectsPower | AmountExpr::ThisObjectsCounters(_) => TriggerBindingReads::SOURCE,
+        AmountExpr::TriggerEventAmount => TriggerBindingReads::AMOUNT,
+        AmountExpr::TriggerEventPower(p) | AmountExpr::TriggerEventToughness(p) => {
             TriggerBindingReads::CHARACTERISTICS | TriggerBindingReads::needs_one(*p)
         }
     }
@@ -334,7 +361,7 @@ fn amount_reads(a: &AmountExpr) -> TriggerBindingReads {
 fn object_set_reads(set: &ObjectSet) -> TriggerBindingReads {
     match set {
         ObjectSet::Filter { filter, .. } => filter_reads(filter),
-        ObjectSet::SourceOnly | ObjectSet::Host => TriggerBindingReads::SOURCE,
+        ObjectSet::ThisObjectOnly | ObjectSet::Host => TriggerBindingReads::SOURCE,
         ObjectSet::Fixed(_) => TriggerBindingReads::NONE,
     }
 }
@@ -346,12 +373,13 @@ fn player_ref_reads(p: &PlayerRef) -> TriggerBindingReads {
         PlayerRef::You
         | PlayerRef::Opponent
         | PlayerRef::Player(_)
+        | PlayerRef::ActivePlayer
         | PlayerRef::AnyDefendingPlayer
         | PlayerRef::AnyPlayer
         | PlayerRef::Named(PlayerAntecedent::ChoosingFor) => TriggerBindingReads::NONE,
         PlayerRef::Owner => TriggerBindingReads::SOURCE,
         PlayerRef::DefendingPlayer(creature) => creature_reads(*creature),
-        PlayerRef::NamedBy(recipient) => recipient_reads(recipient),
+        PlayerRef::NamedBy(recipient) | PlayerRef::ControllerOf(recipient) => recipient_reads(recipient),
     }
 }
 
@@ -385,7 +413,7 @@ fn filter_reads(f: &ObjectFilter) -> TriggerBindingReads {
         ObjectFilter::WithValue { is, .. } => amount_reads(is.amount()),
         ObjectFilter::ThisTurn(fact) | ObjectFilter::ThisCombat(fact) => object_fact_reads(fact),
         ObjectFilter::ByController(whose) | ObjectFilter::ByOwner(whose) => player_ref_reads(whose),
-        ObjectFilter::NotSource => TriggerBindingReads::SOURCE,
+        ObjectFilter::NotThisObject => TriggerBindingReads::SOURCE,
         ObjectFilter::And(a, b) | ObjectFilter::Or(a, b) => filter_reads(a) | filter_reads(b),
         ObjectFilter::Not(inner) => filter_reads(inner),
     }
@@ -394,26 +422,23 @@ fn filter_reads(f: &ObjectFilter) -> TriggerBindingReads {
 fn condition_reads(c: &Condition) -> TriggerBindingReads {
     match c {
         Condition::Player { fact, .. } => player_fact_reads(fact),
-        Condition::DefendingPlayer { of, fact } => creature_reads(*of) | player_fact_reads(fact),
+        Condition::DefendingPlayer { attacker, fact } => creature_reads(*attacker) | player_fact_reads(fact),
         Condition::SpellWasKicked
-        | Condition::SourceUntapped
-        | Condition::SourceTapped
-        | Condition::CounterCount { object: Antecedent::ThisObject, .. } => TriggerBindingReads::SOURCE,
+        | Condition::ThisObjectUntapped
+        | Condition::ThisObjectTapped
+        | Condition::CounterCount { object: ObjectAntecedent::ThisObject, .. } => TriggerBindingReads::SOURCE,
         Condition::HostMatches(among) => TriggerBindingReads::SOURCE | filter_reads(among),
         // "It had": the object, as the record it left with framed it.
-        Condition::CounterCount { object: Antecedent::Triggering(p), .. } => {
+        Condition::CounterCount { object: ObjectAntecedent::TriggerEventObject(p), .. } => {
             TriggerBindingReads::CHARACTERISTICS | TriggerBindingReads::needs_one(*p)
         }
-        Condition::CounterCount { object: Antecedent::PaidWith(_), .. } => TriggerBindingReads::NONE,
-        Condition::All(all) => all.iter().fold(TriggerBindingReads::NONE, |reads, c| reads | condition_reads(c)),
-        Condition::Not(clause) => condition_reads(clause),
+        Condition::CounterCount { object: ObjectAntecedent::PaidWith(_), .. } => TriggerBindingReads::NONE,
+        Condition::AllOf(conditions) => conditions.iter().fold(TriggerBindingReads::NONE, |reads, condition| reads | condition_reads(condition)),
+        Condition::Not(condition) => condition_reads(condition),
         Condition::ResolvedThisTurn(_) => TriggerBindingReads::ABILITY,
         // The counts its records left, as "that many" reads their counters.
         Condition::CounterCountReached { .. } => TriggerBindingReads::AMOUNT,
-        Condition::ThisTurn(history, _)
-        | Condition::LastTurn(history, _)
-        | Condition::SinceYourLastTurn(history, _)
-        | Condition::ThisGame(history, _) => history_count_reads(history),
+        Condition::History(_, history, _) => history_count_reads(history),
         // A mode makes the def modal, which reads everything; the walk's
         // answer is one player's, the same for each entry.
         Condition::ModeChosen(_) | Condition::CostAnswer(_) => TriggerBindingReads::NONE,
@@ -449,106 +474,86 @@ fn history_count_reads(history: &HistoryCount) -> TriggerBindingReads {
 fn player_fact_reads(f: &PlayerFact) -> TriggerBindingReads {
     match f {
         PlayerFact::ControlsPermanent(among) | PlayerFact::CardInGraveyard(among) => filter_reads(among),
-        PlayerFact::LifeAtLeast(n) | PlayerFact::LifeAtMost(n) => amount_reads(n),
+        PlayerFact::LifeAtLeast(amount) | PlayerFact::LifeAtMost(amount) => amount_reads(amount),
         PlayerFact::LibraryEmpty | PlayerFact::HandEmpty => TriggerBindingReads::NONE,
     }
 }
 
-fn primitive_reads(p: &Primitive) -> TriggerBindingReads {
+fn primitive_reads(p: &EffectPrimitive) -> TriggerBindingReads {
     match p {
         // The return watches the source, and CR 610.3a/b asks whether it has
         // already left: two sources' exiles differ in whose leaving returns.
-        Primitive::ExileUntil { .. } => TriggerBindingReads::SOURCE,
-        Primitive::RevealChoices(_)
-        | Primitive::Destroy { .. }
-        | Primitive::Exile
-        | Primitive::Sacrifice
-        | Primitive::ReturnToHand
-        | Primitive::ReturnToBattlefield { .. }
-        | Primitive::PutOnTopOfLibrary
-        | Primitive::PutOnBottomOfLibrary
-        | Primitive::ShuffleIntoLibrary
-        | Primitive::ShuffleLibrary
-        | Primitive::LoseGame
-        | Primitive::WinGame
-        | Primitive::ExtraTurn
-        | Primitive::ExtraPhases { .. }
-        | Primitive::Regenerate
-        | Primitive::RemoveFromCombat
-        | Primitive::BecomeBlocked
-        | Primitive::RemoveAllDamage
-        | Primitive::Tap
-        | Primitive::Untap
-        | Primitive::CounterSpell
-        | Primitive::CounterAbility
-        | Primitive::Counter => TriggerBindingReads::NONE,
-        Primitive::Pay { others, .. } => others.iter().fold(TriggerBindingReads::NONE, |reads, cost| reads | cost_reads(cost)),
-        // Who chooses, and how many objects where the text defines it.
-        Primitive::ChooseValue { value, how, .. } => {
-            // The players asked in turn order are a group, one set of players
-            // across the entries the elision compares, as `EachOf` is; the
-            // player it starts with is read as a chooser is.
-            let answering = match &how.answered_by {
-                AnsweredBy::Player(chooser) => recipient_reads(chooser),
-                AnsweredBy::EachPlayerForThemselves | AnsweredBy::AtRandom => TriggerBindingReads::NONE,
-            };
-            let start = match how.in_turn_order.as_ref().map(|in_turn_order| &in_turn_order.starting_with) {
-                Some(TurnOrderStart::Named(named)) => recipient_reads(named),
-                Some(TurnOrderStart::ActivePlayer) | None => TriggerBindingReads::NONE,
-            };
-            let chooser = answering | start;
-            match value {
-                ValueChoice::Objects { count, total, .. } => {
-                    let total = total.as_ref().map_or(TriggerBindingReads::NONE, |total| amount_reads(total.is.amount()));
-                    chooser | count_reads(count) | total
-                }
-                _ => chooser,
-            }
-        }
-        Primitive::Mill(n)
-        | Primitive::PutTopCardsIntoHand(n)
-        | Primitive::Discard(n, _)
-        | Primitive::GainLife(n)
-        | Primitive::LoseLife(n)
-        | Primitive::SetLifeTotal(n)
-        | Primitive::DrawCards(n)
-        | Primitive::Scry(n)
-        | Primitive::Surveil(n)
-        | Primitive::RemoveCounters(_, n)
-        | Primitive::CreateToken(_, n) => amount_reads(n),
-        Primitive::AddCounters { amount: n, by, .. } | Primitive::GetCounters { amount: n, by, .. } => {
-            amount_reads(n) | player_ref_reads(by)
+        EffectPrimitive::ExileUntil { .. } => TriggerBindingReads::SOURCE,
+        EffectPrimitive::RevealChoices(_)
+        | EffectPrimitive::Destroy { .. }
+        | EffectPrimitive::Exile
+        | EffectPrimitive::ReturnToHand
+        | EffectPrimitive::ReturnToBattlefield { .. }
+        | EffectPrimitive::PutOnTopOfLibrary
+        | EffectPrimitive::PutOnBottomOfLibrary
+        | EffectPrimitive::ShuffleIntoLibrary
+        | EffectPrimitive::ShuffleLibrary
+        | EffectPrimitive::LoseGame
+        | EffectPrimitive::WinGame
+        | EffectPrimitive::TakeExtraTurn
+        | EffectPrimitive::AddPhases { .. }
+        | EffectPrimitive::Regenerate
+        | EffectPrimitive::RemoveFromCombat
+        | EffectPrimitive::BecomeBlocked
+        | EffectPrimitive::RemoveAllDamage
+        | EffectPrimitive::Tap
+        | EffectPrimitive::Untap
+        | EffectPrimitive::CounterSpell
+        | EffectPrimitive::CounterAbility
+        | EffectPrimitive::CounterSpellOrAbility => TriggerBindingReads::NONE,
+        EffectPrimitive::Pay { others, .. } => others.iter().fold(TriggerBindingReads::NONE, |reads, cost| reads | cost_reads(cost)),
+        EffectPrimitive::Choose { choice, choosers, .. } => choice_and_choosers_reads(choice, choosers),
+        // Who sacrifices: "that player" of the triggering event.
+        EffectPrimitive::Sacrifice { sacrificed_by } => recipient_reads(sacrificed_by),
+        EffectPrimitive::Mill(amount)
+        | EffectPrimitive::PutTopCardsIntoHand(amount)
+        | EffectPrimitive::Discard(amount, _)
+        | EffectPrimitive::GainLife(amount)
+        | EffectPrimitive::LoseLife(amount)
+        | EffectPrimitive::SetLifeTotal(amount)
+        | EffectPrimitive::DrawCards(amount)
+        | EffectPrimitive::Scry(amount)
+        | EffectPrimitive::Surveil(amount)
+        | EffectPrimitive::RemoveCounters(_, amount)
+        | EffectPrimitive::CreateTokens(_, amount) => amount_reads(amount),
+        EffectPrimitive::AddCounters { amount, put_by, .. } | EffectPrimitive::GetCounters { amount, put_by, .. } => {
+            amount_reads(amount) | player_ref_reads(put_by)
         }
         // The source deals the damage and makes the mana, and lifelink,
         // deathtouch, protection and a mana restriction read it.
-        Primitive::DealDamage { amount: n, .. } => TriggerBindingReads::SOURCE | amount_reads(n),
-        Primitive::ProduceMana(_) | Primitive::Attach | Primitive::Fight => TriggerBindingReads::SOURCE,
-        Primitive::SetPowerToughness(p, t, lasts) | Primitive::ModifyPowerToughness(p, t, lasts) => {
+        EffectPrimitive::DealDamage { amount, .. } => TriggerBindingReads::SOURCE | amount_reads(amount),
+        EffectPrimitive::ProduceMana(_) | EffectPrimitive::Attach | EffectPrimitive::Fight => TriggerBindingReads::SOURCE,
+        EffectPrimitive::SetPowerToughness(p, t, lasts) | EffectPrimitive::ModifyPowerToughness(p, t, lasts) => {
             amount_reads(p) | amount_reads(t) | duration_reads(lasts)
         }
-        Primitive::SwitchPowerToughness(lasts)
-        | Primitive::GrantKeywordFlag(_, lasts)
-        | Primitive::RemoveKeywordFlag(_, lasts)
-        | Primitive::GrantAbility(_, lasts)
-        | Primitive::LoseAbility(_, lasts)
-        | Primitive::LoseAllAbilities(lasts)
-        | Primitive::ChangeColor(_, lasts)
-        | Primitive::ChangeType(_, lasts) => duration_reads(lasts),
-        Primitive::GainControl { to, duration } => player_ref_reads(to) | duration_reads(duration),
-        Primitive::CreateReplacement(..)
-        | Primitive::Restrict(..)
-        | Primitive::Copy { .. }
-        | Primitive::CreateDelayedTrigger(_) => TriggerBindingReads::EVERYTHING,
+        EffectPrimitive::SwitchPowerToughness(lasts)
+        | EffectPrimitive::GrantFlagKeyword(_, lasts)
+        | EffectPrimitive::LoseFlagKeyword(_, lasts)
+        | EffectPrimitive::GrantAbility(_, lasts)
+        | EffectPrimitive::LoseAbility(_, lasts)
+        | EffectPrimitive::LoseAllAbilities(lasts)
+        | EffectPrimitive::ChangeColor(_, lasts)
+        | EffectPrimitive::ChangeType(_, lasts) => duration_reads(lasts),
+        EffectPrimitive::GainControl { new_controller, duration } => player_ref_reads(new_controller) | duration_reads(duration),
+        EffectPrimitive::CreateReplacement(..)
+        | EffectPrimitive::Restrict(..)
+        | EffectPrimitive::Copy { .. }
+        | EffectPrimitive::CreateDelayedTrigger(_) => TriggerBindingReads::EVERYTHING,
     }
 }
 
 fn duration_reads(d: &Duration) -> TriggerBindingReads {
     match d {
         Duration::UntilEndOfTurn | Duration::UntilYourNextTurn | Duration::Indefinite => TriggerBindingReads::NONE,
-        Duration::WhileSourceOnBattlefield
+        Duration::WhileThisObjectOnBattlefield
         | Duration::WhileEnchanted
         | Duration::WhileEquipped
-        | Duration::WhileYouControlSource => TriggerBindingReads::SOURCE,
+        | Duration::WhileYouControlThisObject => TriggerBindingReads::SOURCE,
     }
 }
 
@@ -557,7 +562,7 @@ mod tests {
     use super::TriggerBindingReads;
     use crate::cards::authoring::{enters, leaves_the_battlefield, whenever};
     use crate::types::card_types::CardType;
-    use crate::types::effects::{Effect, EffectRecipient, ObjectFilter, Primitive, ReturnUnder};
+    use crate::types::effects::{Effect, EffectRecipient, ObjectFilter, EffectPrimitive, ReturnUnder};
     use crate::types::triggers::{EventRole, TriggerDef, TriggerSubject};
 
     /// "Whenever a creature enters, exile it until this leaves the
@@ -568,13 +573,13 @@ mod tests {
     fn exile_that_creature_until_this_leaves() -> TriggerDef {
         whenever(
             enters(TriggerSubject::Filter(ObjectFilter::ByType(CardType::Creature))),
-            Effect::Atom(
-                Primitive::ExileUntil {
+            Effect::Instruction(
+                EffectPrimitive::ExileUntil {
                     until: Box::new(leaves_the_battlefield(TriggerSubject::ThisObject).into()),
                     refers_to: None,
                     under: ReturnUnder::Owner,
                 },
-                EffectRecipient::Triggering(EventRole::Object),
+                EffectRecipient::TriggerEventObject(EventRole::Object),
             ),
         )
     }
@@ -587,11 +592,11 @@ mod tests {
     #[test]
     fn a_referred_object_named_where_its_arm_remembers_none_is_refused() {
         use crate::types::triggers::TriggerEvent;
-        let attaches = TriggerEvent::BecomesAttached { attachment: TriggerSubject::Referred, host: TriggerSubject::Any };
+        let attaches = TriggerEvent::BecomesAttached { attachment: TriggerSubject::Referenced, host: TriggerSubject::Any };
         let def = whenever(attaches, Effect::Sequence(Vec::new()));
         assert_eq!(def.readings_its_arms_cannot_give(), vec!["a referred object, named where its arm remembers none (CR 603.7c)"]);
 
-        let on_the_host = TriggerEvent::BecomesAttached { attachment: TriggerSubject::Any, host: TriggerSubject::Referred };
+        let on_the_host = TriggerEvent::BecomesAttached { attachment: TriggerSubject::Any, host: TriggerSubject::Referenced };
         assert!(whenever(on_the_host, Effect::Sequence(Vec::new())).readings_its_arms_cannot_give().is_empty(), "the subject is remembered");
     }
 
@@ -600,10 +605,10 @@ mod tests {
     /// targets may be, so the count reads the binding's amount.
     #[test]
     fn a_count_of_targets_reads_what_its_amount_reads() {
-        use crate::types::effects::{AmountExpr, CounterType, PlayerRef, SelectionFilter, TargetCount};
-        let up_to_x = EffectRecipient::Target(SelectionFilter::Creature, TargetCount::UpToAmount(AmountExpr::TriggeringAmount));
-        let counter = Primitive::AddCounters { counter: CounterType::PlusOnePlusOne, amount: AmountExpr::Fixed(1), by: PlayerRef::You };
-        let def = whenever(enters(TriggerSubject::ThisObject), Effect::Atom(counter, up_to_x));
+        use crate::types::effects::{AmountExpr, CounterKind, PlayerRef, ObjectOrPlayerFilter, TargetCount};
+        let up_to_x = EffectRecipient::Target(ObjectOrPlayerFilter::Creature, TargetCount::UpToAmount(AmountExpr::TriggerEventAmount));
+        let counter = EffectPrimitive::AddCounters { kind: CounterKind::PlusOnePlusOne, amount: AmountExpr::Fixed(1), put_by: PlayerRef::You };
+        let def = whenever(enters(TriggerSubject::ThisObject), Effect::Instruction(counter, up_to_x));
         assert!(def.trigger_binding_reads().contains(TriggerBindingReads::AMOUNT));
     }
 
@@ -620,7 +625,7 @@ mod tests {
     fn an_event_role_the_arm_lacks_is_named() {
         let def = whenever(
             crate::cards::authoring::dies(TriggerSubject::Any),
-            Effect::Atom(Primitive::Destroy { cant_be_regenerated: false }, EffectRecipient::Triggering(EventRole::DamageRecipient)),
+            Effect::Instruction(EffectPrimitive::Destroy { cant_be_regenerated: false }, EffectRecipient::TriggerEventObject(EventRole::DamageRecipient)),
         );
         assert_eq!(def.event_roles_its_arms_lack(), vec![EventRole::DamageRecipient]);
         assert!(exile_that_creature_until_this_leaves().event_roles_its_arms_lack().is_empty());
@@ -631,7 +636,7 @@ mod tests {
     fn a_plain_exile_reads_only_its_object() {
         let def = whenever(
             enters(TriggerSubject::Filter(ObjectFilter::ByType(CardType::Creature))),
-            Effect::Atom(Primitive::Exile, EffectRecipient::Triggering(EventRole::Object)),
+            Effect::Instruction(EffectPrimitive::Exile, EffectRecipient::TriggerEventObject(EventRole::Object)),
         );
         assert_eq!(def.trigger_binding_reads(), TriggerBindingReads::TRIGGERING_OBJECTS | TriggerBindingReads::event_role(EventRole::Object));
     }

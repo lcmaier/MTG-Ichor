@@ -110,7 +110,7 @@ the *options* that were presented. Examples:
 - `ask_declare_attackers` — only untapped, non-summoning-sick, non-defender creatures appear
 - `ask_declare_blockers` — only untapped creatures appear as blocker candidates
 - `ask_choose_priority_action` — legal actions include land play only in main phase with land drop remaining
-- `ask_choose_targets` with SelectionFilter — only matching permanents appear
+- `ask_choose_targets` with ObjectOrPlayerFilter — only matching permanents appear
 
 ### Class D: DP Contract Property Tests
 Fuzz/property tests that generate random game states and valid inputs, call
@@ -230,7 +230,7 @@ As of 2026-04-16 the following changes have been made to
 - **SPECIAL-6 (D32)** — `ask_*` option enumeration tests (Class C). Initial PR
   covers `ask_declare_attackers`, `ask_declare_blockers`,
   `ask_choose_priority_action`, `ask_select_objects`, `ask_choose_legend_to_keep`.
-  Living ticket: every future `ask_*` / `Question` / `SelectionFilter` /
+  Living ticket: every future `ask_*` / `Question` / `ObjectOrPlayerFilter` /
   `PermanentFilter` addition must add at least one Class C test in the same PR.
 
 - **Testing Conventions** section added to `implementation-plan-final.md` just

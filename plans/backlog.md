@@ -236,16 +236,16 @@ record, corrected where it was wrong.*
 - **Owner** — none yet: Phase 9, card breadth, with the first such card.
   The vote and the choice shapes graduated to `choices-architecture.md`.
 
-### 2.5 CR 701 keyword actions — the unimplemented half of `Primitive`
+### 2.5 CR 701 keyword actions — the unimplemented half of `EffectPrimitive`
 
 - **Rules** — CR 701.3 (attach/unattach), 701.10–701.11 (doubling/tripling
   P/T), 701.21 (sacrifice), 701.40 (manifest), 701.43 (exert), 701.58 (cloak),
   701.62 (manifest dread)
-- **Verdict** — `Primitive` is the type, and audit §4 already ruled it a
+- **Verdict** — `EffectPrimitive` is the type, and audit §4 already ruled it a
   **feature by contract**: one arm per keyword action, so nothing here makes an
   existing assumption false. Confirmed against the enum — `Destroy`, `Exile`,
   `Sacrifice`, `Mill`, `Discard`, `Scry`, `Surveil`, `Regenerate`,
-  `CreateToken` exist; **`Manifest`, `Cloak`, `ManifestDread`, `Exert` and
+  `CreateTokens` exist; **`Manifest`, `Cloak`, `ManifestDread`, `Exert` and
   `Unattach` do not**, and neither does a P/T-doubling arm. `Attach` exists
   without its inverse.
 - **Size** — per arm, batched a few to a PR. **One exception that is not
@@ -262,8 +262,8 @@ record, corrected where it was wrong.*
   `orphaned --bucket unbuilt` lists them under CR 701 (11 at the 2026-08-31
   re-count). Nothing of this section remains in `owed`.
 - **~~`Discard` and `Scry` are RE-8's (2026-09-11)~~ — ✅ built 2026-09-14.**
-  `Primitive::Discard(n, DiscardChooser)` with CR 701.9b's default and random
-  choosers, `Primitive::Scry` with `GameAction::Scry`, `GameEvent::Scried` and
+  `EffectPrimitive::Discard(n, DiscardChooser)` with CR 701.9b's default and random
+  choosers, `EffectPrimitive::Scry` with `GameAction::Scry`, `GameEvent::Scried` and
   CR 701.22a's three choices; the cause predicate landed as
   `ReplacementDef::by: Option<SourceFilter>` rather than a `caused_by` on the
   zone-change pattern, with Nephalia Academy as its printed customer. Mind Rot,
@@ -274,7 +274,7 @@ record, corrected where it was wrong.*
   a card in *hand* and so wants CR 113.6 — critical-path item 6a,
   `replacement-architecture.md` §11 item 87 — and 701.9b's third chooser,
   below. *Original entry:* — on RD-1's precedent
-  (`Primitive::Mill` landed inside a replacement PR because a rider needed it).
+  (`EffectPrimitive::Mill` landed inside a replacement PR because a rider needed it).
   The replacement arm for discards has existed since RB (`EventPattern::
   ZoneChange { cause: Some(Discarded) }`); RE-8 builds the producer with
   CR 701.9b's default and random choosers, a `caused_by` on the zone-change
@@ -288,7 +288,7 @@ record, corrected where it was wrong.*
   212's census:** that chooser, and exert as a cost (8 activated abilities),
   are C's, each with its first card.
 - **`Shuffle` (CR 701.24a) — ✅ built 2026-09-16 (RF)**, on RD-1's precedent
-  again: `Primitive::ShuffleLibrary` and `GameAction::ShuffleLibrary` landed
+  again: `EffectPrimitive::ShuffleLibrary` and `GameAction::ShuffleLibrary` landed
   inside a replacement PR because Darksteel Colossus's rider needed them
   (`replacement-architecture.md` §9, Phase RF, decision 6). Whose library is
   the recipient's: `Controller` is "shuffle your library", `ThisObject` the
@@ -301,7 +301,7 @@ record, corrected where it was wrong.*
   readiness census, 2026-10-30, `plans/references/replacement-kinds-census.py`):
   Bruvac the Grandiloquent's "if an opponent would mill one or more cards,
   they mill twice that many cards instead" replaces the instruction, CR
-  701.17a's number, where today `Primitive::Mill` proposes one zone change per
+  701.17a's number, where today `EffectPrimitive::Mill` proposes one zone change per
   card and no event carries the number. Two cards print it, The Water Crystal
   the other. Like a search and a die
   roll above and in §2.31, it arrives with a `GameAction` variant, whose
@@ -351,7 +351,7 @@ record, corrected where it was wrong.*
 - **Size** — the keywords are Phase 8 breadth. The mid-combat re-check is one
   focused change to the combat damage step; the LKI half rides item 6.
   **Infect/wither/toxic: ~200–300 with the first infect card** — three
-  `KeywordFlag`s, three result arms in `perform_action(DealDamage)`, and a
+  `FlagKeyword`s, three result arms in `perform_action(DealDamage)`, and a
   counter proposal whose subject is a *player* (§2.16's map; the same
   player-subject shape RD-1 gives `ReplacementDef`). **The seam is cut, as of
   2026-09-08**: `engine::actions::DamageResults` is the struct RD-1 built for
@@ -550,7 +550,7 @@ Nothing else here is owed early.
 
 **The surface that cannot express it.** An `Effect::Sequence` is CR 608.2c's
 instruction sequencing and threads nothing between its atoms;
-`Primitive::DrawCards` returns no object ids to a later one. So *"draw a card
+`EffectPrimitive::DrawCards` returns no object ids to a later one. So *"draw a card
 and reveal it. If it isn't a land card, discard it"* cannot be written at all,
 and CR 121.6c — the rule that says the additional action is **not** performed on
 a card that arrived by replacement instead — has nothing to govern.
@@ -564,9 +564,9 @@ types cannot say, which is this file's subject.
 | Field | |
 |---|---|
 | **Rules** | CR 121.6c, and CR 121.7's ordering beside it |
-| **Verdict** | `Effect::Sequence` carries no result between atoms; `Primitive` returns nothing to the tree |
-| **Size** | one field on `ResolutionContext`, written by the draw performer through the resolution that proposed it, plus a `SelectionFilter` leaf that reads it — the shape `ResolutionContext::replaced_event` already has. ~80 lines, and the same field is what CR 701's "the cards milled this way" and "the token created this way" will want |
-| **Blocks** | the "draw and reveal" four — Fa'adiyah Seer, Sindbad, Pact Weapon, Breathstealer's Crypt (Scryfall, 2026-09-12) — each of which *also* needs `Primitive::Discard` (RE-8) or the information model (§2.9), so none is unblocked by this alone |
+| **Verdict** | `Effect::Sequence` carries no result between atoms; `EffectPrimitive` returns nothing to the tree |
+| **Size** | one field on `ResolutionContext`, written by the draw performer through the resolution that proposed it, plus an `ObjectOrPlayerFilter` leaf that reads it — the shape `ResolutionContext::replaced_event` already has. ~80 lines, and the same field is what CR 701's "the cards milled this way" and "the token created this way" will want |
+| **Blocks** | the "draw and reveal" four — Fa'adiyah Seer, Sindbad, Pact Weapon, Breathstealer's Crypt (Scryfall, 2026-09-12) — each of which *also* needs `EffectPrimitive::Discard` (RE-8) or the information model (§2.9), so none is unblocked by this alone |
 | **Atoms** | `ATOM-614.11b-001`, uncovered with this reason in `tests/phase_re2_integration_test.rs`'s module doc |
 | **Owner** | after v0.5, wider card work, after `information-model`: each card it unblocks draws and reveals, so it waits on the reveal (the note below), and no `tdc` card draws and reveals (Scryfall, `e:tdc o:"draw a card" o:"reveal it"`, 0) |
 
@@ -930,7 +930,7 @@ kept as written for the record.*
 - **Rules** — CR 306.5 (loyalty as a characteristic), 306.5d (activation),
   306.8 (damage), 209.2
 - **Verdict** — **the counter half is built and the ability half is not.**
-  `CounterType::Loyalty` exists, CR 704.5i's zero-loyalty SBA is implemented and
+  `CounterKind::Loyalty` exists, CR 704.5i's zero-loyalty SBA is implemented and
   tested (`engine/sba.rs`, act `Put`, cause `StateBasedAction::ZeroLoyalty`), and combat
   already targets planeswalkers (`AttackTarget::Planeswalker`). What is absent
   is any notion of a *loyalty ability*: nothing in the tree names one, so
@@ -953,7 +953,7 @@ kept as written for the record.*
 
 - **Rules** — CR 500.4, 500.5, 500.5a, 511.2, 511.3, 513.2, 703.4p, 703.4q
 - **Verdict** — **`Duration` has six variants and not one of them is a step or
-  a phase**: `UntilEndOfTurn`, `UntilYourNextTurn`, `WhileSourceOnBattlefield`,
+  a phase**: `UntilEndOfTurn`, `UntilYourNextTurn`, `WhileThisObjectOnBattlefield`,
   `WhileEnchanted`, `WhileEquipped`, `Indefinite`. "Until end of combat" — the
   common case, and the one CR 500.5a names — is **inexpressible today**.
 - **Size** — an additive variant plus expiry hooks, so a feature; the care is in
@@ -1008,7 +1008,7 @@ triage's thirteen entries plus one.*
 - **Verdict** — nothing can say "this permanent doesn't untap during its
   controller's untap step." `Duration` has no such shape, and the untap step's
   sweep consults nothing before proposing untaps. The *seam* exists —
-  `Primitive::Untap`'s contract is already "performers are loud; callers check
+  `EffectPrimitive::Untap`'s contract is already "performers are loud; callers check
   legality," and RB's stun counters already intercept the untap **event** as a
   replacement — what is missing is the static-restriction flavour and the
   query the sweep would ask.
@@ -1070,10 +1070,10 @@ Misanthropic Guide, whose hand-size clause is CR 613.11's own worked example.*
 ### 2.16 Counters on players (CR 122.1) — ✅ graduated 2026-09-13 (RE-5)
 
 *Built as this entry designed it: `PlayerState.counters` is the kind → count
-map (a `BTreeMap`, so a walk is process-independent) sharing `CounterType`
-with a permanent's, `CounterType::{Poison, Energy}` are its first kinds,
+map (a `BTreeMap`, so a walk is process-independent) sharing `CounterKind`
+with a permanent's, `CounterKind::{Poison, Energy}` are its first kinds,
 CR 704.5c reads it, `GameAction::AddCounters { subject: CounterSubject::Player
-(..) }` puts them on and `Primitive::GetCounters` is Oracle's "you get". Live
+(..) }` puts them on and `EffectPrimitive::GetCounters` is Oracle's "you get". Live
 Fast is the producer; Vorinclex's and Winding Constrictor's player halves the
 watchers. Costs paid in energy wait for their first card
 (`cost-architecture.md`'s `hybrid-and-phyrexian-payment` slot). The entry is kept as written for the
@@ -1085,7 +1085,7 @@ record.*
   Commander-native), rad. A kind → count map plus a handful of reader
   migrations (the poison SBA today; proliferate later).
 - **Size** — small; the one design decision is whether player counters share
-  `CounterType` with object counters — they should, because CR 701.34a
+  `CounterKind` with object counters — they should, because CR 701.34a
   iterates permanents and players in a single sweep.
 - **Blocks** — every energy card; the experience-counter commanders;
   proliferate reaching players; the "or player" halves of Vorinclex,
@@ -1104,7 +1104,7 @@ record.*
 > **The phase half graduated 2026-09-14 to `replacement-architecture.md`
 > (RE-10) and is struck below.** `GameState.turn_plan` is CR 500.1's
 > sequence as a `Vec` the drainer indexes, rebuilt per turn;
-> `Primitive::ExtraPhases` splices at `cursor + 1`; `next_phase`'s chain is
+> `EffectPrimitive::AddPhases` splices at `cursor + 1`; `next_phase`'s chain is
 > deleted; Aggravated Assault is the producer. CR 500.8's *"most recently
 > created phase will occur first"* needs no comparator — a later splice at
 > the same index pushes the earlier one back. **This entry stays open for
@@ -1112,7 +1112,7 @@ record.*
 > `PlannedPhase` and whose only producer is a triggered ability.
 
 **The turn half graduated 2026-09-11 to `replacement-architecture.md` (RE-1):**
-`GameState::turn_queue` is CR 500.7's stack, pushed by `Primitive::ExtraTurn`,
+`GameState::turn_queue` is CR 500.7's stack, pushed by `EffectPrimitive::TakeExtraTurn`,
 drained by `advance_turn`'s `next_turn_taker`, with `turn_rotation` beside it
 so an extra turn does not move the natural rotation. CR 500.7's APNAP sentence
 has no producer — no `EffectRecipient` that primitive accepts resolves to more
@@ -1133,13 +1133,13 @@ mechanic rather than a migration, which is why it is here and not in
   cursor indexes, spliced by a new producer. **So `advance_turn` is rewritten a
   second time** — see `replacement-architecture.md` §11 item 49, which is the
   finding this entry exists to carry.
-- ~~**Size** — the plan plus its index cursor, one `Primitive`, and the per-turn
+- ~~**Size** — the plan plus its index cursor, one `EffectPrimitive`, and the per-turn
   clear: ~250–350 additions, plus a card and its tests. Well inside one PR.~~
   *(shipped at +1,066 / −171; the additions this line did not price are the
   46 sites that write `GameState.phase` by hand — see RE-10's findings)*
   **Aggravated Assault is the cheapest whole card** ({2}{R} enchantment,
   `{3}{R}{R}` activated, `ActivationRestriction::OnlyAsSorcery`, which exists):
-  its only other need is `Primitive::Untap` accepting an
+  its only other need is `EffectPrimitive::Untap` accepting an
   `EffectRecipient::FilteredPermanents`, the arm `DealDamage` and
   `CreateReplacement` already have. Seize the Day needs flashback and World at
   War needs rebound and "creatures that attacked this turn"; Obeka needs item
@@ -1441,8 +1441,8 @@ mechanic rather than a migration, which is why it is here and not in
 ### 2.20 Several target clauses on one spell — **shipped 2026-09-17 (A4i), CR 601.2d 2026-11-03**
 
 - **What shipped.** CR 115.3's instance is the unit: `StackEntry.chosen_targets`
-  is a `Vec<TargetInstance>`, `Effect::instances` walks an effect's
-  clauses in printed order, `EffectRecipient::SameInstanceAs` is how a later atom
+  is a `Vec<TargetInstance>`, `Effect::target_instances` walks an effect's
+  clauses in printed order, `EffectRecipient::SameTargetInstanceAs` is how a later atom
   refers back to one — by the clause's position in that list — and
   `resolve_effect` hands each atom its own instance as a flat slice.
   `ObjectFilter::OtherThanInstance` is "another target"; CR 608.2b is asked per
@@ -2051,7 +2051,7 @@ mechanic rather than a migration, which is why it is here and not in
 - **Rules** — CR 111.10a–v (the twenty predefined token types), CR 111.11
   (a token created by name), CR 111.4 (a token has the characteristics the
   effect that created it says), CR 701.16a (investigate = create a Clue).
-- **Verdict** — `TokenDef` (`types/effects.rs`) has **seven** fields — name,
+- **Verdict** — `TokenDefinition` (`types/effects.rs`) has **seven** fields — name,
   colors, types, subtypes, power, toughness, keyword flags — and
   `resolve.rs::token_card_data` lowers it into a `CardData` that has
   **seventeen**. Six of the ten it cannot fill are right to be absent:
@@ -2078,7 +2078,7 @@ mechanic rather than a migration, which is why it is here and not in
 - **Size** — small for the vocabulary, a phase for the library. The type change
   is ~6 fields plus ~20 lines of `token_card_data`, and a `cards::tokens` module
   holding CR 111.10's twenty is one constructor each — but eleven of the twenty
-  need `Primitive::Sacrifice` as a *cost* (CM-3 shipped it), Treasure and Gold
+  need `EffectPrimitive::Sacrifice` as a *cost* (CM-3 shipped it), Treasure and Gold
   need **§2.19's any-color mana** and are blocked on it, Wicked Role needs
   CR 603 and is blocked on critical-path item 6, and the Roles need an Aura
   token to attach on creation. So: **the type in RE-4's PR, the library in a
@@ -2110,18 +2110,18 @@ mechanic rather than a migration, which is why it is here and not in
   characteristics atoms are covered where they are. The twenty types do not
   each owe an atom — CR 111.10 is one rule with twenty rows, and the corpus
   files it as `BOUNDARY-DEF` with two examples, which is the right granularity.
-- **Owner** — **the type half landed with RE-4 (2026-09-13)**: `TokenDef`
+- **Owner** — **the type half landed with RE-4 (2026-09-13)**: `TokenDefinition`
   carries `abilities`, `supertypes`, `rules_text` and `enchant_filter`, and
   two things the field count above had not seen — the name is an `Option`,
   since CR 111.4 names an unnamed token "[subtypes] Token" (Kalitas's Zombie
   is "Zombie Token"), and power and toughness are `Option`s, since CR 208.3
   gives a noncreature none and the lowering had been writing `Some(0)` onto
-  one. `resolve.rs::token_card_data` is `TokenDef::card_data`, and every one
+  one. `resolve.rs::token_card_data` is `TokenDefinition::card_data`, and every one
   of the twenty predefined tokens is now *expressible* as a def: a token that
   carries Master Biomancer's static ability is a test, Boo's supertype meets
   the legend rule, and a Role-shaped Aura def lowers with its enchant filter.
   **What is left is the library and the lookup**, both unowned: `cards::tokens`
-  with CR 111.10's twenty as constructors — eleven need `Primitive::Sacrifice`
+  with CR 111.10's twenty as constructors — eleven need `EffectPrimitive::Sacrifice`
   as a cost (CM-3 shipped it), Treasure and Gold need §2.19's any-color mana,
   Wicked Role needs CR 603, and the Roles need an Aura token to attach on
   creation; and CR 111.11's by-name lookup, ~40 lines against `CardRegistry`,
@@ -2131,8 +2131,8 @@ mechanic rather than a migration, which is why it is here and not in
 - **Plan** (2026-09-13, the RE-4 review's question about Clue and Treasure) —
   **three steps, in this order.** (1) `cards::tokens`, one small PR: Walker,
   Clue, Food, Blood, Map, Junk, Lander, Mutagen, Shard and Powerstone as
-  `TokenDef` constructors — every one needs only `Primitive::Sacrifice` as a
-  cost, which CM-3 shipped — with `Primitive::Investigate` (138 printed
+  `TokenDefinition` constructors — every one needs only `EffectPrimitive::Sacrifice` as a
+  cost, which CM-3 shipped — with `EffectPrimitive::Investigate` (138 printed
   "investigate" say Clue without the word) and one card per token type that
   makes it. (2) **§2.19, next on the mana side**: a Treasure def needs "add one
   mana of any color", and so does every Commander mana base; Treasure and
@@ -2262,7 +2262,7 @@ design. The entry is kept as written for the record.*
 ### 2.30 Enters as an additional type (CR 614.1c, and a Layer 4 effect with no row) — ✅ graduated 2026-09-28 (RG)
 
 *Built as this entry designed it (`replacement-architecture.md` §3.5).
-`EnterMods::edits` holds a `CharacteristicEdit`, and the permanent keeps it in
+`EnterMods::edits` holds a `CharacteristicChange`, and the permanent keeps it in
 `PermanentState::entered_as`. The board pass applies it at layer 4 at the
 permanent's timestamp, after the permanent's own rows there (CR 613.7n), with
 no row. Master Biomancer's clause is registered. One claim below was
@@ -2324,12 +2324,12 @@ adopts, and the one fixture the PR should pin.
 | **Size** | ~150–200 lines, one PR: the two fields and their merge, one write in `place_on_battlefield`, one read in `board.rs`'s Layer 4 seeding, one in `Lookahead::new`, the three filter arms made mods-aware, Master Biomancer's clause registered, and three tests (the type is there, a `BySubtype` filter beside it asks, a later Layer 4 row wins) |
 | **Blocks** | five printed cards say "enters … as a [type] in addition to its other types" (Scryfall, 2026-09-15: Master Biomancer, Eluge, the Shoreless Sea, Minas Morgul, Dark Fortress, Tarrian's Journal, Xolatoyac, the Smiling Flood); Master Biomancer is registered without the clause, in the stress pool, and wrong unobservably. Not to be confused with CR 707.9d's "in addition to its other types" on a *copy*, which is CV-2's exception path |
 | **Atoms** | none filed; the corpus has no CR 614.1c atom for the type half — the PR files one |
-| **Owner** | the entry-state PR, `roadmap-v2.md` A6c (the owner, 2026-09-28, at CV-2a's review), whose shared `CharacteristicEdit` this is the first placement of |
+| **Owner** | the entry-state PR, `roadmap-v2.md` A6c (the owner, 2026-09-28, at CV-2a's review), whose shared `CharacteristicChange` this is the first placement of |
 
 ### 2.31 Dice and coins (CR 705, 706)
 
 **The surface that cannot express it.** Nothing rolls: there is no
-`Primitive` for a die or a coin, no `GameAction` for the roll (so nothing a
+`EffectPrimitive` for a die or a coin, no `GameAction` for the roll (so nothing a
 "would roll … instead" replacement could watch — `replacement-architecture.md`
 §8a's fourth missing kind), and no reader of `GameState.rng` outside
 shuffling and the random provider. CR 706.2's re-roll replacements and
@@ -2378,7 +2378,7 @@ comment sweep found the `TODO` in `Game::setup` with no owner.
 non-targeting selection — CR 303.4a's Aura put onto the battlefield without being
 cast, "sacrifice a creature of your choice", the player or creature type a spell
 names without targeting. `announce_targets` asks it **at cast time**, in the same
-match arm as `Target` (`put_on_stack.rs:302`), and `Effect::instances` collects it
+match arm as `Target` (`put_on_stack.rs:302`), and `Effect::target_instances` collects it
 as an instance of "target". The CR makes a plain "choose"
 at **resolution** (CR 608.2c); only a clause that says so is announced early
 (CR 601.2b). One enum arm is doing two rules' work and nothing on it says which.
@@ -2388,7 +2388,7 @@ replaced already matched `Target(..) | Choose(..)` in one arm, so the timing
 predates the instance model. And **no registered card constructs a `Choose`** —
 its one construction site is `resolve.rs:1807`, inside the sacrifice-of-choice
 path, built at resolution and never announced — so the `Choose` leg of the
-instance model, collected by `Effect::instances`, announced by `announce_targets`
+instance model, collected by `Effect::target_instances`, announced by `announce_targets`
 and exempted from CR 608.2b's re-check by `surviving_targets`, is exercised by no
 card at all. The wrong timing and the dead leg are the same fact.
 
@@ -2407,8 +2407,9 @@ or the pool, and there should be.
 
 **Soul Shatter's rank (TR-2b's review, 2026-09-27).** *"Each opponent sacrifices a
 creature or planeswalker with the greatest mana value among creatures and
-planeswalkers they control"* is a `ChosenBy`, and its pick is what cannot be
-written: `Pick`'s filter tests one object alone, where "the greatest … among"
+planeswalkers they control"* is an edict (`EffectRecipient::Choose` over a
+`Choice::Objects`), and its pick is what cannot be
+written: the choice's `among` filter tests one object alone, where "the greatest … among"
 compares each candidate with the chooser's other permanents. The pick needs a
 filter that compares within the chooser's own permanents: the census's "a
 constructor on `Pick`", 22 cards, built with the first of them
@@ -2417,7 +2418,7 @@ constructor on `Pick`", 22 cards, built with the first of them
 | Field | |
 |---|---|
 | **Rules** | CR 601.2b (modes, and the other choices made "as you cast"), 601.2c (targets, announced per instance), 608.2c (a resolving spell's instructions, in the order written — where a plain "choose" is made), 303.4a/303.4c (an Aura *spell* targets; an Aura put onto the battlefield without being cast does not), 700.2 (modal, which 601.2b sends first) |
-| **Verdict** | `EffectRecipient::Choose` carries a filter and a count and no timing, and `announce_targets` reads it in `Target`'s arm; `Effect::instances` makes it an instance. A card whose "choose" is a resolution choice cannot say so |
+| **Verdict** | `EffectRecipient::Choose` carries a filter and a count and no timing, and `announce_targets` reads it in `Target`'s arm; `Effect::target_instances` makes it an instance. A card whose "choose" is a resolution choice cannot say so |
 | **Size** | the survey is a sitting. The change after it is small if `Choose` leaves the instance list — one arm and its readers — and medium if it gains a timing axis: a second recipient kind, `announce_targets` filtering on it, and `resolve_effect` asking the rest |
 | **Blocks** | nothing today — zero cards. The first card with a non-targeting choice, and the Black Gate class that carries both timings in one ability. **And A6**: CR 603.3d hands `announce_targets` its clauses, so a triggered ability with a "choose" clause inherits whatever this decides. Pool scale (Scryfall, `game:paper`, 2026-09-18): `o:"choose a player"` 17, `o:"choose a creature type"` 91, `o:"as you cast this spell"` 37 |
 | **Atoms** | none filed under `Backlog`. CR 601.2b's seven atoms are cost and mode announcement and `ATOM-608.2c-001` is instruction order, so the question this entry asks has no atom — the survey's first output is whether it needs one |
@@ -2567,7 +2568,7 @@ So the entry splits in two. The piece with v1 value is kept and moved earlier;
 the matrix waits for the design that needs it.
 
 **The surface.** Each slot takes its own vocabulary:
-- **"Do X"** takes `Effect` (50 `Primitive` arms): a resolution, a trigger,
+- **"Do X"** takes `Effect` (50 `EffectPrimitive` arms): a resolution, a trigger,
   TR-3's delayed and reflexive triggers, and a replacement's rider.
 - **"Instead, X"** takes `GameActionTemplate` (8 arms). This is CR-shaped: CR
   614.1a replaces events with other events, and CR 616.1f applies replacements
@@ -3162,7 +3163,7 @@ to a target creature until end of turn.
 | Field | |
 |---|---|
 | **Rules** | CR 115.1's "target", one instance naming an object on the stack or on the battlefield; CR 400.7a, under which a change to a permanent spell's characteristics continues on the permanent it becomes |
-| **Verdict** | A target is a spell or a permanent today, never either: `SelectionFilter` has `Spell` and `Permanent(filter)` and no arm offering both, so the choice cannot be asked (CR 601.2c) or checked again at resolution (CR 608.2b). CR 400.7a's half is built: the prune spares a permanent spell's continuous rows as it enters (`copy-effects-architecture.md`'s CR 400.7 table) |
+| **Verdict** | A target is a spell or a permanent today, never either: `ObjectOrPlayerFilter` has `Spell` and `Permanent(filter)` and no arm offering both, so the choice cannot be asked (CR 601.2c) or checked again at resolution (CR 608.2b). CR 400.7a's half is built: the prune spares a permanent spell's continuous rows as it enters (`copy-effects-architecture.md`'s CR 400.7 table) |
 | **Size** | ~1 small PR with its first card: the arm in `validate_selection` and `enumerate_legal_selections`, a recipient word, and Moonlace written whole, its two rulings tested (the effect never ends; a creature spell it targets enters colorless), retiring Moonlace Fixture from the pool |
 | **Blocks** | `o:"target spell or permanent"`: 20 cards (Scryfall, 2026-11-01): Moonlace and the other five "-lace" spells, Venser, Shaper Savant, Aether Gust, Divide by Zero, Spectral Shift; Sleight of Mind, Magical Hack, Artificial Evolution and Alter Reality need a text change (Layer 3) too |
 | **Atoms** | ATOM-400.7a-001, whose board is a "-lace" spell on a creature spell |
@@ -3191,7 +3192,7 @@ and these nine printed cards divide in ways its clause does not write.
 | Field | |
 |---|---|
 | **Rules** | CR 601.2d and 608.2d's last sentence: the amount and the division are fixed as the spell or ability is put on the stack. Fireball's ruling: "divided as Fireball resolves, not as it's cast, because there are no choices involved" |
-| **Verdict** | Three gaps, each its own. A **total that turns on how it was cast**: Fight with Fire and Pollen Remedy on a kicker, Avacyn's Judgment on a madness cost, Shatterskull Smashing on its X, Sundering Stroke on the mana spent, where `DividedCount.total` is one `AmountExpr` and Fight with Fire's targets change too. An **even split**: Fireball and Dwarven Catapult, no player's choice, read over the targets legal as it resolves. A **share read later**: Bounty of the Hunt and Shambling Swarm's "for each counter you put on a creature this way", which a later atom reads where `SameInstanceAs` hands it targets alone |
+| **Verdict** | Three gaps, each its own. A **total that turns on how it was cast**: Fight with Fire and Pollen Remedy on a kicker, Avacyn's Judgment on a madness cost, Shatterskull Smashing on its X, Sundering Stroke on the mana spent, where `DividedCount.total` is one `AmountExpr` and Fight with Fire's targets change too. An **even split**: Fireball and Dwarven Catapult, no player's choice, read over the targets legal as it resolves. A **share read later**: Bounty of the Hunt and Shambling Swarm's "for each counter you put on a creature this way", which a later atom reads where `SameTargetInstanceAs` hands it targets alone |
 | **Size** | ~1 PR for the three, each under about 100 lines with its first card; the kicked total leans on `linked-abilities`' record of what was paid |
 | **Blocks** | 9 cards (`choice-kinds-census.py`'s "divided" rows, and the family's "instead" clauses), none in `tdc` |
 | **Atoms** | none filed |
@@ -3218,7 +3219,7 @@ through a rule, and CR 104.3a lets them leave at any time.
 | Field | |
 |---|---|
 | **Rules** | CR 723.1: exile the stack, end combat, skip to cleanup, with 723.1a–c's triggers and priority |
-| **Verdict** | `Primitive` has no "end the turn" |
+| **Verdict** | `EffectPrimitive` has no "end the turn" |
 | **Size** | ~1 PR under the band |
 | **Blocks** | 8 cards (`o:"end the turn" game:paper -is:funny`, 2026-11-04), including Time Stop and Sundial of the Infinite |
 | **Atoms** | ATOM-723.1-001 and its letters, in `session-9b.md` |
@@ -3231,7 +3232,7 @@ through a rule, and CR 104.3a lets them leave at any time.
 | Field | |
 |---|---|
 | **Rules** | CR 702.61a–b |
-| **Verdict** | `KeywordFlag` has no split second, and `EventPattern` has no cast or activate arm, so nothing can forbid one |
+| **Verdict** | `FlagKeyword` has no split second, and `EventPattern` has no cast or activate arm, so nothing can forbid one |
 | **Size** | under 100 lines with its first card, on `cant-cast-play-or-activate`'s reasons |
 | **Blocks** | 21 cards (`kw:"split second" game:paper -is:funny`, 2026-11-04) |
 | **Atoms** | ATOM-702.61a-001, ATOM-702.61b-001 |
@@ -3257,7 +3258,7 @@ through a rule, and CR 104.3a lets them leave at any time.
 | Field | |
 |---|---|
 | **Rules** | CR 613.4c |
-| **Verdict** | `gets` and `and_gets` lower to `Primitive::ModifyPowerToughness`, which takes `AmountExpr`, whose `Fixed` is a `u64` with no negative arm, though the layers' `PtValue::Fixed` is signed. So a printed minus cannot be written, static or until end of turn |
+| **Verdict** | `gets` and `and_gets` lower to `EffectPrimitive::ModifyPowerToughness`, which takes `AmountExpr`, whose `Fixed` is a `u64` with no negative arm, though the layers' `PtValue::Fixed` is signed. So a printed minus cannot be written, static or until end of turn |
 | **Size** | under 100 lines |
 | **Blocks** | 767 cards (`o:/gets? (-[0-9X]+\/[+-][0-9X]+\|\+[0-9X]+\/-[0-9X]+)/ game:paper -is:funny`, 2026-11-04) |
 | **Atoms** | none filed |
@@ -3283,7 +3284,7 @@ through a rule, and CR 104.3a lets them leave at any time.
 | Field | |
 |---|---|
 | **Rules** | CR 608.2c's reading of a resolution's own words |
-| **Verdict** | `EffectRecipient::Referred` works only in a trigger's resolution, so a spell or activated ability cannot name what it just moved. `ChoiceScope` is only `ChoosersPermanents`, so "put a creature card from your hand onto the battlefield" cannot be written. Sneak Attack needs both |
+| **Verdict** | When found, `EffectRecipient::Referenced` worked only in a trigger's resolution, so a spell or activated ability could not name what it just moved; since 2026-12-28 `EffectRecipient::MovedOrMadeThisWay` is that word in any resolution (the name sweep's fold of `Effect::Remember`). A choice of objects (`Choice::Objects`) is among permanents, spells or players and never the cards of a hand, so "put a creature card from your hand onto the battlefield" cannot be written. Sneak Attack still needs the second |
 | **Size** | ~1 PR under the band, with item 350's sweep |
 | **Blocks** | 160 cards with "from your hand onto the battlefield" (`game:paper -is:funny`, 2026-11-04) |
 | **Atoms** | none filed |

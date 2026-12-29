@@ -24,7 +24,7 @@ use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{put_on_battlefield, setup_two_player_game, textless_static, vanilla_creature, power_toughness, creature_of_type};
 use mtgsim::types::card_types::{CardType, CreatureType, LandType, Subtype, Subtypes, Supertype};
 use mtgsim::types::effects::{
-    CounterType, Duration, Effect, EffectRecipient, ObjectFilter, Primitive, TypeChange,
+    CounterKind, Duration, Effect, EffectRecipient, ObjectFilter, EffectPrimitive, TypeChange,
 };
 use mtgsim::types::ids::{new_ability_id, ObjectId, PlayerId};
 use mtgsim::types::mana::{ManaCost, ManaType};
@@ -50,8 +50,8 @@ fn taps_for(game: &GameState, player: PlayerId, id: ObjectId) -> Vec<ManaType> {
 fn type_changer(name: &str, card_type: CardType, change: TypeChange, filter: ObjectFilter) -> Arc<CardData> {
     CardDataBuilder::new(name)
         .card_type(card_type)
-        .ability(textless_static(Effect::Atom(
-            Primitive::ChangeType(change, Duration::WhileSourceOnBattlefield),
+        .ability(textless_static(Effect::Instruction(
+            EffectPrimitive::ChangeType(change, Duration::WhileThisObjectOnBattlefield),
             EffectRecipient::FilteredPermanents(filter),
         )))
         .build()
@@ -361,7 +361,7 @@ fn test_two_opalescences_and_humility_per_the_2006_ruling() {
     all(&game, &[o1, o2, h], 4);
 }
 
-/// `ObjectFilter::NotSource` and the Aura exclusion: Blood Moon becomes a
+/// `ObjectFilter::NotThisObject` and the Aura exclusion: Blood Moon becomes a
 /// 3/3 enchantment creature, an Aura does not, Opalescence itself does not.
 #[test]
 fn test_opalescence_animates_each_other_non_aura_enchantment() {
@@ -510,10 +510,10 @@ fn test_dependencies_are_re_evaluated_after_each_application() {
 #[test]
 fn test_a_cda_and_a_non_cda_in_one_layer_are_independent() {
     // "This creature is an Elf" as a CDA (CR 604.3a: subtypes qualify).
-    let mut is_an_elf = textless_static(Effect::Atom(
-        Primitive::ChangeType(
+    let mut is_an_elf = textless_static(Effect::Instruction(
+        EffectPrimitive::ChangeType(
             TypeChange { set_subtypes: Some(Subtypes::from([Subtype::Creature(CreatureType::Elf)])), ..no_change() },
-            Duration::WhileSourceOnBattlefield,
+            Duration::WhileThisObjectOnBattlefield,
         ),
         EffectRecipient::ThisObject,
     ));
@@ -574,7 +574,7 @@ fn test_a_power_reading_row_older_than_a_counter_waits_for_the_counter() {
     });
     assert_eq!(power_toughness(&game, bears), (Some(3), Some(3)));
 
-    game.add_counters(bears, CounterType::PlusOnePlusOne, 1);
+    game.add_counters(bears, CounterKind::PlusOnePlusOne, 1);
     assert_eq!(
         power_toughness(&game, bears),
         (Some(3), Some(3)),
@@ -671,8 +671,8 @@ fn test_the_hierophants_grant_waits_for_humility_whatever_the_timestamps() {
 /// the way the cards build theirs is a static ability the registry lowers.
 #[test]
 fn test_fixture_abilities_are_static() {
-    let def: AbilityDef = textless_static(Effect::Atom(
-        Primitive::ChangeType(no_change(), Duration::WhileSourceOnBattlefield),
+    let def: AbilityDef = textless_static(Effect::Instruction(
+        EffectPrimitive::ChangeType(no_change(), Duration::WhileThisObjectOnBattlefield),
         EffectRecipient::ThisObject,
     ));
     assert_eq!(def.ability_type, AbilityType::Static);

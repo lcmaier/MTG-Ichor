@@ -21,7 +21,7 @@ use mtgsim::cards::printings;
 use mtgsim::engine::layers::types::{
     ObjectSet, ContinuousEffect, EffectModification, EffectOrigin, Layer, PtValue,
 };
-use mtgsim::oracle::characteristics::{get_effective_power, get_effective_toughness};
+use mtgsim::oracle::characteristics::{get_effective_controller, get_effective_power, get_effective_toughness};
 use mtgsim::test_support::{put_land_on_battlefield, put_on_battlefield, setup_two_player_game};
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{Duration, ObjectFilter, PlayerRef};
@@ -200,6 +200,57 @@ fn test_explicit_player_ignores_the_source() {
 
     assert_eq!(get_effective_power(&game, p1_bears), Some(3));
     assert_eq!(get_effective_power(&game, p0_bears), Some(2));
+}
+
+/// `PlayerRef::ActivePlayer` is the player whose turn it is (CR 102.1), so
+/// "creatures the active player controls" are another player's creatures once
+/// the turn passes. Each power is read before the turn begins and again
+/// after, so an answer kept from the first read would show.
+#[test]
+fn the_active_players_creatures_follow_the_turn() {
+    let mut game = setup_two_player_game();
+    assert_eq!(game.active_player, 0);
+
+    let p0_bears = put_on_battlefield(&mut game, printings::grizzly_bears(), 0);
+    let p1_bears = put_on_battlefield(&mut game, printings::grizzly_bears(), 1);
+    let source = put_land_on_battlefield(&mut game, printings::forest, 0);
+
+    register_anthem(&mut game, source, 0, creatures_controlled_by(PlayerRef::ActivePlayer));
+
+    assert_eq!(get_effective_power(&game, p0_bears), Some(3));
+    assert_eq!(get_effective_power(&game, p1_bears), Some(2));
+
+    game.begin_turn(game.turn_number + 1, 1);
+
+    assert_eq!(get_effective_power(&game, p0_bears), Some(2));
+    assert_eq!(get_effective_power(&game, p1_bears), Some(3));
+}
+
+/// Control given to the active player follows the turn too: the row names
+/// no one player, and Layer 2 reads whose turn it is each time.
+#[test]
+fn control_given_to_the_active_player_follows_the_turn() {
+    let mut game = setup_two_player_game();
+    let bears = put_on_battlefield(&mut game, printings::grizzly_bears(), 0);
+    let timestamp = game.allocate_timestamp();
+    game.continuous_effects.add(ContinuousEffect {
+        id: EffectId::UNASSIGNED,
+        source: bears,
+        origin: EffectOrigin::Resolution,
+        layer: Layer::Layer2Control,
+        duration: Duration::Indefinite,
+        controller: 0,
+        created_on_turn: game.turn_number,
+        timestamp,
+        affected_objects: ObjectSet::Fixed(vec![bears]),
+        modification: EffectModification::SetController(PlayerRef::ActivePlayer),
+    });
+    game.settle_announced_controllers();
+    assert_eq!(get_effective_controller(&game, bears), Some(0));
+
+    game.begin_turn(game.turn_number + 1, 1);
+    game.settle_announced_controllers();
+    assert_eq!(get_effective_controller(&game, bears), Some(1));
 }
 
 /// A bare `ByController` with no type constraint still filters by controller.

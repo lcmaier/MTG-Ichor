@@ -1,5 +1,5 @@
 """
-name_sweep_classes - a sweep unit's public fields and variants, sorted by
+name_sweep_classes - a sweep unit's fields and variants, sorted by
 what explains each, for a reader to go through by class.
 
 Not a gate in the `check_*.py` family, and it finds no defect: it is the
@@ -97,9 +97,26 @@ RULED_WORDS = [
     (("triggering",), "the event a triggered ability triggers on is a \"trigger event\" (CR 603.2), which the CR "
                       "never writes as \"triggering event\" "
                       "(the owner, 2026-12-13, decision/'s whole read, page 6: \"CR uses 'trigger event' for this, we should mirror\")"),
-    (("Def",), "one word is spelled two ways, `Def` in types and `definition` in `AbilityId::definition` and "
-               "`ability_definition`; the first unit that declares such a type puts one spelling to the owner "
-               "(the owner, 2026-12-15, decision/'s whole read, page 6: that there are both \"is itself a problem\")"),
+    (("def", "defs"), "written in full, `Definition`: `TokenDefinition` in `types/effects.rs`'s unit, and `AbilityDef`, "
+                      "`TriggerDef`, `ReplacementDef`, `RestrictionDef`, `CostModificationDef` and `TriggerMultiplierDef` "
+                      "as their units come, with fields and locals `definition`. The fields that hold a "
+                      "`TokenDefinition`, `GameAction::CreateTokens.defs` and `GameActionTemplate::CreateTokens.def`, "
+                      "and the locals bound off them, come with the units that declare them "
+                      "(the owner, 2026-12-23, `types/effects.rs`'s words, group 10 change 1: \"a\"; raised 2026-12-15, "
+                      "decision/'s whole read, page 6: that there are both \"is itself a problem\")"),
+    (("atom", "atoms"), "the leaf of an effect's tree is an instruction, `Effect::Instruction`, and a function, a local "
+                        "or a test that names one says `instruction`; `ManaAtom` is another thing, one unit of mana, "
+                        "and keeps its word (the owner, 2026-12-23, `types/effects.rs`'s words, group 2 change 1: \"a\")"),
+    (("Source",), "in a type a card is written in, the object whose ability it is takes the card's word, `ThisObject`, "
+                  "as `ObjectSet::ThisObjectOnly` and `Condition::ThisObjectUntapped`; the engine's fields and locals "
+                  "keep `source`, and `DamageSource` is CR 609.7's source of damage, another thing "
+                  "(the owner, 2026-12-23, `types/effects.rs`'s words, group 5 change 2: \"a\")"),
+    (("referred",), "what a delayed trigger refers to (CR 603.7c) is \"referenced\" where it is read, as "
+                    "`referenced_objects_or_players()` and the arms `EffectRecipient::Referenced` and "
+                    "`TriggerSubject::Referenced`, and \"referring to\" where the link is made, as `.referring_to(..)`; "
+                    "`decision/`'s `objects_referred_to` was settled before it "
+                    "(the owner, 2026-12-28, `types/effects.rs`'s words, group 2 change 4: "
+                    "\"Can we do `.referring_to` but a for the rest?\")"),
 ]
 IDENTIFIER = re.compile(r"\b[A-Za-z_][A-Za-z0-9_]*\b")
 WORD = re.compile(r"[A-Z]?[a-z0-9]+|[A-Z]+(?![a-z])")
@@ -125,7 +142,7 @@ def says_only_the_name(doc: str, name: str, owner: str) -> bool:
 
 
 class Field:
-    """A public field: where it is declared, and the two docs that could say
+    """A field: where it is declared, and the two docs that could say
     what it holds."""
 
     __slots__ = ("path", "line", "name", "owner", "own_doc", "owner_doc")
@@ -156,16 +173,14 @@ def unit_files(unit: int):
 
 def with_a_pronoun(unit: int) -> list:
     """(path, name) for each of `unit`'s names that holds a pronoun, among
-    the names the closing sample draws: the public ones and the private functions."""
-    return [(rel, n) for rel, text in unit_files(unit) for n in coverage.inventory(rel, text)
-            if (n.public or n.is_private_function()) and holds_a_pronoun(n.name)]
+    the names the closing sample draws: every one the inventory lists."""
+    return [(rel, n) for rel, text in unit_files(unit) for n in coverage.inventory(rel, text) if holds_a_pronoun(n.name)]
 
 
 def one_function_word(unit: int) -> list:
     """(path, name) for each of `unit`'s names that is one function word and
     nothing else, among the names the closing sample draws."""
-    return [(rel, n) for rel, text in unit_files(unit) for n in coverage.inventory(rel, text)
-            if (n.public or n.is_private_function()) and n.name.lower() in FUNCTION_WORDS]
+    return [(rel, n) for rel, text in unit_files(unit) for n in coverage.inventory(rel, text) if n.name.lower() in FUNCTION_WORDS]
 
 
 def with_a_ruled_word(unit: int) -> list:
@@ -188,7 +203,7 @@ def classes(unit: int) -> tuple[list, list]:
     fields, variants = [], []
     for rel, text in unit_files(unit):
         lines = text.splitlines()
-        names = [n for n in coverage.inventory(rel, text) if n.public]
+        names = coverage.inventory(rel, text)
         starts = {n.name: n.line for n in names if n.kind in ("struct", "enum", "union")}
         starts.update({f"{n.owner}::{n.name}": n.line for n in names if n.kind == "variant"})
         for n in names:
@@ -252,7 +267,7 @@ def report(title: str, fields: list, variants: list, pronouns: list, function_wo
     print(f"{title}")
     paths = sum(f.written_only_as_a_path() for f in fields)
     foreign = foreign_fields(fields, variants)
-    print(f"  public fields: {len(fields)}, under {len({f.name for f in fields})} names. A doc of its own {len(by['own doc'])}, "
+    print(f"  fields: {len(fields)}, under {len({f.name for f in fields})} names. A doc of its own {len(by['own doc'])}, "
           f"named in its variant's or struct's doc {len(by["owner's doc"])}, neither {len(by['neither'])} "
           f"({paths} of them written only as a path, `name.x`)")
     print(f"  variants: {len(variants)}. One word {len(one_word)} (candidates for a reader, not misses), "

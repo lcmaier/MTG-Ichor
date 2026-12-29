@@ -7,8 +7,8 @@ use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
 use crate::types::costs::{AdditionalCost, Cost, PaymentAct};
-use crate::types::effects::{AmountExpr, Antecedent, Effect, ObjectValue};
-use crate::types::keywords::KeywordFlag;
+use crate::types::effects::{AmountExpr, ObjectAntecedent, Effect, ObjectValue};
+use crate::types::keywords::FlagKeyword;
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::triggers::TriggerSubject;
 
@@ -35,7 +35,7 @@ use crate::types::triggers::TriggerSubject;
 /// - #3, the sacrificed creature's last known information is read: the same
 ///   test, and `sacrificing_omnath_before_or_after_the_mana_draws_a_different_number`.
 pub fn momentous_fall() -> Arc<CardData> {
-    let sacrificed = |value| AmountExpr::ValueOf(Antecedent::PaidWith(PaymentAct::Sacrificed), value);
+    let sacrificed = |value| AmountExpr::ValueOf(ObjectAntecedent::PaidWith(PaymentAct::Sacrificed), value);
     CardDataBuilder::new("Momentous Fall")
         .mana_cost(ManaCost::build(&[ManaType::Green, ManaType::Green], 2))
         .color(Color::Green)
@@ -72,7 +72,7 @@ pub fn wall_of_omens() -> Arc<CardData> {
         .card_type(CardType::Creature)
         .subtype(Subtype::Creature(CreatureType::Wall))
         .power_toughness(0, 4)
-        .keyword_flag(KeywordFlag::Defender)
+        .flag_keyword(FlagKeyword::Defender)
         .rules_text("Defender\nWhen this creature enters, draw a card.")
         .ability(triggered_ability(text, whenever(enters(TriggerSubject::ThisObject), you().draw_cards(1))))
         .build()

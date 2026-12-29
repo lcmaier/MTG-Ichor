@@ -50,7 +50,7 @@ use crate::oracle::board::permanents_controlled_by;
 use crate::oracle::characteristics::{controller_or_owner, get_effective_abilities, has_summoning_sickness, summoning_sickness_forbids};
 use crate::state::game_state::GameState;
 use crate::types::costs::Cost;
-use crate::types::effects::{AmountExpr, Effect, ObjectFilter, Primitive};
+use crate::types::effects::{AmountExpr, Effect, ObjectFilter, EffectPrimitive};
 use crate::types::ids::{AbilityId, IdCollection, IdSet, ObjectId, PlayerId};
 use crate::types::mana::{ManaBag, ManaCost, ManaDemand, ManaType};
 use crate::types::replacement::{AmountRewrite, EventPattern, GameActionTemplate, ReplacementDef, Rewrite, TemplateAmount};
@@ -546,7 +546,7 @@ fn mana_types_made(
     let made = match (taps, mana_production_of(game, &ability.effect, permanent, player)) {
         (Some(taps), Some(base)) => mana_made_by(game, watchers, player, permanent, taps, base),
         _ => {
-            let Effect::Atom(Primitive::ProduceMana(output), _) = &ability.effect else { return Vec::new() };
+            let Effect::Instruction(EffectPrimitive::ProduceMana(output), _) = &ability.effect else { return Vec::new() };
             let fixed = output.mana.iter().filter(|(_, amount)| matches!(amount, AmountExpr::Fixed(n) if *n > 0));
             return fixed.map(|(mana_type, _)| *mana_type).collect();
         }
@@ -637,7 +637,7 @@ fn can_begin_and_pay(game: &GameState, costs: &[Cost], player: PlayerId, source:
 /// payment the check found is one the window can make (`cost-architecture.md`
 /// §3.6). Doubling Cube is the one registered card that adds.
 fn offered_in_the_window(game: &GameState, ability: &AbilityDef, permanent: ObjectId, player: PlayerId) -> bool {
-    let makes_fixed_mana = matches!(&ability.effect, Effect::Atom(Primitive::ProduceMana(output), _)
+    let makes_fixed_mana = matches!(&ability.effect, Effect::Instruction(EffectPrimitive::ProduceMana(output), _)
         if output.mana.iter().any(|(_, amount)| matches!(amount, AmountExpr::Fixed(n) if *n > 0)));
     makes_fixed_mana
         || match mana_ability_cost_of(ability) {
@@ -777,7 +777,7 @@ impl ManaAbilities {
 
 /// Doubling Cube's effect: each type's unspent mana, added again.
 fn multiplies_the_pool(effect: &Effect) -> bool {
-    let Effect::Atom(Primitive::ProduceMana(output), _) = effect else { return false };
+    let Effect::Instruction(EffectPrimitive::ProduceMana(output), _) = effect else { return false };
     output.special.is_empty()
         && output.mana.len() == ManaType::ALL.len()
         && ManaType::ALL
@@ -796,7 +796,7 @@ fn mana_production_of(game: &GameState, effect: &Effect, source: ObjectId, playe
 
 fn add_mana_produced(game: &GameState, effect: &Effect, resolution: &ResolutionContext, made: &mut ManaBag) -> Option<()> {
     match effect {
-        Effect::Atom(Primitive::ProduceMana(output), _) => {
+        Effect::Instruction(EffectPrimitive::ProduceMana(output), _) => {
             for (mana_type, amount) in &output.mana {
                 // The pool at resolution, after the window's other activations:
                 // not a number the inventory can read now.
@@ -1006,7 +1006,7 @@ fn trigger_mana(
     adds: &mut ManaBag,
 ) -> bool {
     match effect {
-        Effect::Atom(Primitive::ProduceMana(output), recipient) => {
+        Effect::Instruction(EffectPrimitive::ProduceMana(output), recipient) => {
             let receives = triggered_mana_recipient(game, recipient, source, controller);
             if receives != player {
                 return true;
@@ -1541,9 +1541,9 @@ mod tests {
             .ability(mana_ability(
                 "Sacrifice a creature: Add {C}{C}.",
                 vec![Cost::Sacrifice(ObjectFilter::ByType(CardType::Creature), 1)],
-                Effect::Atom(
-                    Primitive::ProduceMana(ManaOutput { mana: vec![(Colorless, AmountExpr::Fixed(2))], special: vec![] }),
-                    EffectRecipient::Implicit,
+                Effect::Instruction(
+                    EffectPrimitive::ProduceMana(ManaOutput { mana: vec![(Colorless, AmountExpr::Fixed(2))], special: vec![] }),
+                    EffectRecipient::NoneNamed,
                 ),
             ))
             .build();
@@ -1693,7 +1693,7 @@ mod tests {
             .ability(mana_ability(
                 "",
                 vec![Cost::TapSelf],
-                Effect::Atom(Primitive::ProduceMana(output), EffectRecipient::Implicit),
+                Effect::Instruction(EffectPrimitive::ProduceMana(output), EffectRecipient::NoneNamed),
             ))
             .build()
     }
@@ -1730,12 +1730,12 @@ mod tests {
             .ability(mana_ability(
                 "Sacrifice this creature: Add {U}{R}.",
                 vec![Cost::SacrificeSelf],
-                Effect::Atom(
-                    Primitive::ProduceMana(ManaOutput {
+                Effect::Instruction(
+                    EffectPrimitive::ProduceMana(ManaOutput {
                         mana: vec![(Blue, AmountExpr::Fixed(1)), (Red, AmountExpr::Fixed(1))],
                         special: Vec::new(),
                     }),
-                    EffectRecipient::Implicit,
+                    EffectRecipient::NoneNamed,
                 ),
             ))
             .build();

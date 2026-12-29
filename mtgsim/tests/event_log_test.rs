@@ -28,7 +28,7 @@ use mtgsim::test_support::{
 use mtgsim::cards::printings::lightning_bolt;
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::costs::Cost;
-use mtgsim::types::effects::{Duration, Effect, EffectRecipient, Primitive, SelectionFilter, TargetCount};
+use mtgsim::types::effects::{Duration, Effect, EffectRecipient, EffectPrimitive, ObjectOrPlayerFilter, TargetCount};
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId, UntilReturnId};
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::triggers::{DelayedDuration, EventKind};
@@ -106,7 +106,7 @@ fn a_countered_spell_says_whose_it_was() {
         replaced_event: None,
         trigger: None,
     };
-    let effect = Effect::Atom(Primitive::CounterSpell, EffectRecipient::Target(SelectionFilter::Spell, TargetCount::Exactly(1)));
+    let effect = Effect::Instruction(EffectPrimitive::CounterSpell, EffectRecipient::Target(ObjectOrPlayerFilter::Spell, TargetCount::Exactly(1)));
     game.resolve_effect(&effect, &ctx, &test_dp()).unwrap();
     assert_eq!(game.get_object(bolt).unwrap().zone, Zone::Graveyard);
 
@@ -135,7 +135,7 @@ fn a_countered_ability_is_named_by_its_source() {
         replaced_event: None,
         trigger: None,
     };
-    let counter = Effect::Atom(Primitive::CounterAbility, EffectRecipient::Target(SelectionFilter::Spell, TargetCount::Exactly(1)));
+    let counter = Effect::Instruction(EffectPrimitive::CounterAbility, EffectRecipient::Target(ObjectOrPlayerFilter::Spell, TargetCount::Exactly(1)));
     game.resolve_effect(&counter, &ctx, &test_dp()).unwrap();
     assert!(game.stack.is_empty());
 
@@ -261,9 +261,9 @@ fn thaumaturgist_for_red() -> Arc<CardData> {
         .ability(activated_ability(
             "{R}: Switch target creature's power and toughness until end of turn.",
             vec![Cost::Mana(ManaCost::build(&[ManaType::Red], 0))],
-            Effect::Atom(
-                Primitive::SwitchPowerToughness(Duration::UntilEndOfTurn),
-                EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
+            Effect::Instruction(
+                EffectPrimitive::SwitchPowerToughness(Duration::UntilEndOfTurn),
+                EffectRecipient::Target(ObjectOrPlayerFilter::Creature, TargetCount::Exactly(1)),
             ),
         ))
         .build()

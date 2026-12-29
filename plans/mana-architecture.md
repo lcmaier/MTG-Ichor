@@ -869,7 +869,7 @@ card-by-card hunt runs in each PR's brief.
   **The design comes before `costs-and-choices-at-resolution`, and those three rows
   right after `resolution-recipients-and-amounts`** (the owner, 2026-11-06, #314): a
   cost paid in mana as an effect resolves, Rhystic Study's, goes through the cast's
-  `plan_payment`, so the design says whether `Primitive::Pay` needs its build first.
+  `plan_payment`, so the design says whether `EffectPrimitive::Pay` needs its build first.
   **The design's answer is no** (`#decision-9-whether-the-build-comes-before-costs-and-choices-at-resolution`,
   2026-11-13, for the owner's review), and its three rows keep this place.
 
@@ -1377,7 +1377,7 @@ What it cannot hold is a question about the source after the mana was made,
 which the rules do not ask (the reading below). The engine's general
 `ObjectFilter` was the other candidate for a kind's description, and is
 wider on day one. It was not taken because several of its leaves ask about
-a live object or about the filter's own source (`ThisTurn`, `NotSource`,
+a live object or about the filter's own source (`ThisTurn`, `NotThisObject`,
 `ByController`), which a source read once cannot answer, and because a kind
 built from it is not a constant. `ManaSource` is already the inventory's row
 for an ability that can make mana, the same CR 106.3 noun, so these names
@@ -1614,7 +1614,7 @@ Cavern's chosen type, and nothing from the color row down.
   **A cost paid as an effect resolves has `Effect` as its cause**, so mana
   "only to cast creature spells" cannot pay Rhystic Study's `{1}`, and
   Rosheen Meanderer's can pay Condescend's `{X}` (its ruling, 2017-11-17):
-  `Primitive::Pay` passes the cause it resolves under and the ability that
+  `EffectPrimitive::Pay` passes the cause it resolves under and the ability that
   is resolving.
 - **B. An arm per printed phrasing on today's enum.** No new filter type.
   121 sentences is where that ends, each arm restating a predicate
@@ -1705,8 +1705,8 @@ mana emits none: `pay_single_cost` writes the pool directly.
   enum ManaRiderEffect {
       Trigger { effect: Effect, source: ObjectRef, controller: PlayerId },
       SpellCantBeCountered,
-      PermanentGains { keyword: KeywordFlag, until: Duration },
-      EntersWithCounters { kind: CounterType, amount: AmountExpr },
+      PermanentGains { keyword: FlagKeyword, until: Duration },
+      EntersWithCounters { kind: CounterKind, amount: AmountExpr },
   }
   ```
   One arm for each row of the table, and `when` is decision 3's filter, so
@@ -1727,7 +1727,7 @@ mana emits none: `pay_single_cost` writes the pool directly.
   on the spell, which the engine already carries onto the permanent it
   becomes (CR 400.7a, `engine/zones.rs`); and a replacement of that spell's
   entry. Spending is not replaceable (no effect says "if you would spend
-  mana"), so the write stays where it is, takes the `// NOT REPLACEABLE:`
+  mana"), so the write stays where it is, takes the `// ALLOW(write, not replaceable):`
   tag, and gains the event the rule needs. **The event takes the name**: it
   is `ManaSpent` beside `ManaAdded` and `ManaLost`, and the record of what a
   payment spent, `ManaSpent` today, becomes `SpentMana` (decision 6).
@@ -2028,7 +2028,7 @@ payment at resolution, re-scripted. Of a wrong "yes": two to three PRs moved
 ahead of step 5's last three rows for nothing.
 
 **The question.** `choices-architecture.md`'s decision 4 builds
-`Primitive::Pay`, a cost paid as an effect resolves (Rhystic Study, Mana
+`EffectPrimitive::Pay`, a cost paid as an effect resolves (Rhystic Study, Mana
 Leak, ward), through the cast's own payment. This design reshapes that
 payment. Would building `Pay` first unbuild something?
 

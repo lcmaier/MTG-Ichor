@@ -27,7 +27,7 @@ use crate::engine::layers::types::EffectiveCharacteristics;
 use crate::objects::card_data::{AbilityDef, AbilityType, CardData};
 use crate::state::game_state::GameState;
 use crate::types::card_types::CardType;
-use crate::types::effects::{AmountExpr, CounterType, Effect, ObjectSet};
+use crate::types::effects::{AmountExpr, CounterKind, Effect, ObjectSet};
 use crate::types::ids::{AbilityId, ObjectId, PlayerId, SynthesizedAbility};
 use crate::types::replacement::{EnterMods, EnterModsTemplate, EventPattern, ReplacementDef, Rewrite};
 
@@ -48,8 +48,8 @@ pub(super) fn add_intrinsic_entry_abilities(chars: &mut EffectiveCharacteristics
         "This permanent enters with a number of loyalty counters on it equal to its printed loyalty number.",
         Effect::Replacement(Box::new(ReplacementDef::new(
             EventPattern::EnterBattlefield { cast: None },
-            ObjectSet::SourceOnly,
-            Rewrite::EnterWith(EnterModsTemplate::with_counters(CounterType::Loyalty, loyalty)),
+            ObjectSet::ThisObjectOnly,
+            Rewrite::EnterWith(EnterModsTemplate::with_counters(CounterKind::Loyalty, loyalty)),
         ))),
     ).with_id(AbilityId::derived_on(object, SynthesizedAbility::PlaneswalkerLoyalty)));
 }
@@ -63,8 +63,8 @@ pub fn is_intrinsic_entry_ability(ability: &AbilityDef, object: ObjectId) -> boo
 /// loyalty, when it prints a loyalty number (CR 306.5b). Read off the printed
 /// card on purpose, as the gate before a frame is walked; whether the object
 /// has the ability as it enters is the frame's question.
-pub fn intrinsic_entry_counter_kind(card: &CardData) -> Option<CounterType> {
-    card.loyalty.is_some_and(|n| n > 0).then_some(CounterType::Loyalty)
+pub fn intrinsic_entry_counter_kind(card: &CardData) -> Option<CounterKind> {
+    card.loyalty.is_some_and(|n| n > 0).then_some(CounterKind::Loyalty)
 }
 
 /// What `id`'s own intrinsic "enters with" abilities give it as it enters

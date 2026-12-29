@@ -23,7 +23,7 @@ use crate::state::game_state::{AbilityRef, GameState, PhaseType, StackEntry};
 use crate::engine::announcement::{Announcement, ChosenMode};
 use crate::engine::targeting::TargetInstance;
 use crate::oracle::modes::{legal_mode_groups, most_modes_for_x};
-use crate::types::effects::{EffectRecipient, ModalNode, ModeChooser, ModeIndex, TargetCount};
+use crate::types::effects::{EffectRecipient, ModeList, ModeChooser, ModeIndex, TargetCount};
 use crate::types::ids::{AbilityId, IdCollection, ObjectId, ObjectOrPlayer, ObjectOrPlayerId, PlayerId};
 use crate::types::triggers::Lki;
 use crate::types::mana::{ManaCost, ManaSpent};
@@ -92,7 +92,7 @@ impl GameState {
         // Snapshot data we need before moving the card
         let card_data = self.get_object(card_id)?.card_data.clone();
 
-        // PRE-LAYER ZONE: printed abilities and types on purpose, the card still in
+        // ALLOW(printed, pre-layer zone): printed abilities and types on purpose, the card still in
         // hand. The spell's abilities in printed order (CR 608.2c); a permanent
         // spell may have none, and resolves by entering. Its instances of "target"
         // are `CardData::spell_instances`' (an Aura's is its enchant ability, CR 303.4a).
@@ -113,7 +113,7 @@ impl GameState {
         // The card as it was, for a delayed trigger whose source it is: the
         // move below ends that object, and its record is 601.2i's.
         let card_before_cast = self.object_ref(card_id);
-        // CAST-ROLLBACK: silent in both directions. Nothing replaces a card put on
+        // ALLOW(write, cast-rollback): silent in both directions. Nothing replaces a card put on
         // the stack (a "can't cast" is CR 601.3's, asked first), and a cast that
         // rewinds (CR 732.1) leaves no trace; announced at 601.2i, once cast.
         // `rollback_cast_to_hand` is the other direction.
@@ -347,7 +347,7 @@ impl GameState {
     /// before it divides its first), so a second walk asks it.
     ///
     /// **Printed order is load-bearing.** Each instance is enumerated against
-    /// the ones already announced, which is what `SelectionFilter::Another`
+    /// the ones already announced, which is what `ObjectOrPlayerFilter::Another`
     /// reads; announcing out of order would let Incremental Growth's "another
     /// target creature" exclude a creature that had not been chosen yet.
     ///
@@ -379,7 +379,7 @@ impl GameState {
         let mut earlier_targets = crate::engine::targeting::ChosenTargets::NONE;
         for recipient in instances {
             let EffectRecipient::Target(filter, count) = recipient else {
-                // `Effect::instances` yields only targeting clauses, so this is
+                // `Effect::target_instances` yields only targeting clauses, so this is
                 // unreachable rather than a case with a sensible default.
                 return Err(format!(
                     "{:?} is not an instance of \"target\" (CR 601.2c)",
@@ -473,7 +473,7 @@ impl GameState {
         player_id: PlayerId,
         source_id: ObjectId,
         this_object: ObjectId,
-        node: &ModalNode,
+        node: &ModeList,
         named_objects: ConditionReferents<'_>,
         x_value: Option<u64>,
         identity: Option<AbilityRef>,
@@ -507,7 +507,7 @@ impl GameState {
         player_id: PlayerId,
         source_id: ObjectId,
         this_object: ObjectId,
-        node: &ModalNode,
+        node: &ModeList,
         modes: Vec<ModeIndex>,
         named_objects: ConditionReferents<'_>,
         x_value: Option<u64>,
@@ -518,7 +518,7 @@ impl GameState {
         for mode in modes {
             let printed = node.mode(mode).ok_or_else(|| format!("{source_id} has no mode {mode}"))?;
             let targets =
-                self.announce_targets(player_id, source_id, this_object, &printed.instances, named_objects, x_value, &players_already_chosen, dp)?;
+                self.announce_targets(player_id, source_id, this_object, &printed.target_instances, named_objects, x_value, &players_already_chosen, dp)?;
             if node.rules.each_mode_targets_a_different_player {
                 for instance in targets.iter().filter(|instance| instance.recipient.player_target().is_some()) {
                     players_already_chosen.extend(instance.targets().filter_map(|target| match target {
@@ -661,7 +661,7 @@ impl GameState {
         };
         // Off the def the effective list carries, never `card_data.abilities`:
         // a granted ability exists in no `CardData` (CLAUDE.md).
-        let instances = ability.instances();
+        let instances = ability.target_instances();
 
         // Create a new object on the stack representing the ability (rule 602.2a)
         // Abilities on the stack are not cards — they have no CardData.
@@ -883,7 +883,7 @@ impl GameState {
     /// reverses: neither direction is an event, and the forward move is
     /// announced at 601.2i only once the spell is cast.
     fn rollback_cast_to_hand(&mut self, card_id: ObjectId) -> Result<(), String> {
-        // CAST-ROLLBACK: see the doc comment. Do not "fix" this into change_zone.
+        // ALLOW(write, cast-rollback): see the doc comment. Do not "fix" this into change_zone.
         self.move_object(card_id, Zone::Hand)
     }
 
@@ -927,7 +927,7 @@ mod tests {
     use crate::types::ids::ObjectOrPlayerId;
     use crate::objects::card_data::{AbilityType, CardDataBuilder};
     use crate::types::card_types::*;
-    use crate::types::effects::{AmountExpr, Effect, Primitive, EffectRecipient, PlayerSet, SelectionFilter, TargetCount};
+    use crate::types::effects::{AmountExpr, Effect, EffectPrimitive, EffectRecipient, PlayerSet, ObjectOrPlayerFilter, TargetCount};
     use crate::types::mana::{ManaCost, ManaType};
     use crate::decision::question::{Question, DecisionOption};
     use crate::decision::provider::ScriptedDecisionProvider;
@@ -1114,9 +1114,9 @@ mod tests {
             .mana_cost(ManaCost::build(&[ManaType::Red], 4))
             .ability(spell_ability(
                 "",
-                Effect::Atom(
-                    Primitive::DealDamage { amount: AmountExpr::Fixed(5), unpreventable: false },
-                    EffectRecipient::Target(SelectionFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
+                Effect::Instruction(
+                    EffectPrimitive::DealDamage { amount: AmountExpr::Fixed(5), unpreventable: false },
+                    EffectRecipient::Target(ObjectOrPlayerFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
                 ),
             ).with_id(crate::types::ids::new_ability_id()))
             .build();

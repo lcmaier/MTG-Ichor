@@ -26,7 +26,7 @@ use mtgsim::test_support::{
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{
-    AmountExpr, Duration, Effect, EffectRecipient, ObjectFilter, PlayerRef, Primitive,
+    AmountExpr, Duration, Effect, EffectRecipient, ObjectFilter, PlayerRef, EffectPrimitive,
 };
 use mtgsim::types::ids::{new_ability_id, ObjectId};
 use mtgsim::types::mana::{ManaCost, ManaType};
@@ -54,11 +54,11 @@ fn self_anthem_creature() -> Arc<CardData> {
         .power_toughness(2, 2)
         .ability(static_ability(
             "",
-            Effect::Atom(
-                Primitive::ModifyPowerToughness(
+            Effect::Instruction(
+                EffectPrimitive::ModifyPowerToughness(
                     AmountExpr::Fixed(1),
                     AmountExpr::Fixed(1),
-                    Duration::WhileSourceOnBattlefield,
+                    Duration::WhileThisObjectOnBattlefield,
                 ),
                 EffectRecipient::FilteredPermanents(ObjectFilter::And(
                     Box::new(ObjectFilter::ByType(CardType::Creature)),
@@ -253,7 +253,7 @@ fn test_a_stale_zone_change_proposal_is_loud() {
 #[test]
 fn test_a_failed_cast_announces_nothing() {
     // RA-1 took cast rollbacks off the chokepoint and tagged them
-    // `// CAST-ROLLBACK:`, but `move_object` still emitted a `ZoneChange` for
+    // `// ALLOW(write, cast-rollback):`, but `move_object` still emitted a `ZoneChange` for
     // them, so the log recorded a Stack→Hand move that never happened. Moving
     // emission into `perform_action`'s arm is what finally makes the tag true.
     let mut game = setup_two_player_game();
@@ -390,7 +390,7 @@ fn test_an_event_names_the_resolution_that_proposed_it() {
         damage.resolution(),
         Some(ResolutionStamp { source: bolt, controller: 0 }),
         "the stamp is provenance: the resolution whose effect caused this \
-         mutation, which `Effect::Remember` reads back",
+         mutation, which \"exiled this way\" reads back",
     );
 }
 
@@ -776,12 +776,12 @@ fn test_a_multi_target_destroy_is_one_event() {
     let dp = ScriptedDecisionProvider::new();
     // One instance of "target" holding three objects — "destroy three target
     // creatures" rather than three clauses, which is what makes the deaths one
-    // batch. `Implicit` would declare no instance at all and read nothing.
+    // batch. `NoneNamed` would declare no instance at all and read nothing.
     game.resolve_effect(
-        &Effect::Atom(
-            Primitive::Destroy { cant_be_regenerated: false },
+        &Effect::Instruction(
+            EffectPrimitive::Destroy { cant_be_regenerated: false },
             EffectRecipient::Target(
-                mtgsim::types::effects::SelectionFilter::Creature,
+                mtgsim::types::effects::ObjectOrPlayerFilter::Creature,
                 mtgsim::types::effects::TargetCount::Exactly(3),
             ),
         ),

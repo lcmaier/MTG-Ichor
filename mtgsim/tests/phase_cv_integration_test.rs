@@ -35,11 +35,11 @@ use mtgsim::test_support::{
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{
-    AffectedSet, ObjectSet, CounterType, Duration, ObjectFilter,
+    AffectedSet, ObjectSet, CounterKind, Duration, ObjectFilter,
     PlayerRef,
 };
 use mtgsim::types::ids::{new_ability_id, ObjectId, ObjectOrPlayerId, PlayerId};
-use mtgsim::types::keywords::KeywordFlag;
+use mtgsim::types::keywords::FlagKeyword;
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::replacement::EventPattern;
 use mtgsim::types::restriction::{Restriction, SourceFilter};
@@ -95,7 +95,7 @@ fn test_cytoshape_target_becomes_a_copy_of_the_chosen_creature() {
     if chosen_is_donor {
         assert_eq!(get_effective_power(&game, target), Some(5));
         assert_eq!(get_effective_toughness(&game, target), Some(5));
-        assert!(has_keyword(&game, target, KeywordFlag::Flying));
+        assert!(has_keyword(&game, target, FlagKeyword::Flying));
     }
     // The donor is untouched either way — a copy effect changes only its
     // affected set.
@@ -134,7 +134,7 @@ fn test_a_copy_of_a_copy_captures_post_layer_1_values() {
     copy_onto(&mut game, second, first);
     assert_eq!(get_effective_name(&game, second), "Fixture Flier");
     assert_eq!(get_effective_power(&game, second), Some(5));
-    assert!(has_keyword(&game, second, KeywordFlag::Flying));
+    assert!(has_keyword(&game, second, FlagKeyword::Flying));
 }
 
 // COVERS-PARTIAL: ATOM-707.2b-001
@@ -218,7 +218,7 @@ fn test_the_capture_excludes_counters_status_and_later_layers() {
     let mut game = setup_two_player_game();
     let donor = put_on_battlefield(&mut game, bear(), 0);
     put_on_battlefield(&mut game, glorious_anthem(), 0);
-    game.add_counters(donor, CounterType::PlusOnePlusOne, 1);
+    game.add_counters(donor, CounterKind::PlusOnePlusOne, 1);
     game.battlefield.get_mut(&donor).unwrap().tapped = true;
 
     // The donor really is a 4/4 right now: 2/2, +1/+1 anthem, +1/+1 counter.
@@ -240,7 +240,7 @@ fn test_the_capture_excludes_counters_status_and_later_layers() {
         "CR 707.2 — tapped is a status, not a characteristic"
     );
     assert_eq!(
-        game.battlefield[&copyist].counters().get(&CounterType::PlusOnePlusOne),
+        game.battlefield[&copyist].counters().get(&CounterKind::PlusOnePlusOne),
         None,
         "CR 707.2 — counters are not copied"
     );
@@ -298,7 +298,7 @@ fn test_later_layers_still_apply_to_the_copy() {
     let donor = put_on_battlefield(&mut game, flying_five_five(), 0);
 
     copy_onto(&mut game, copyist, donor);
-    game.add_counters(copyist, CounterType::PlusOnePlusOne, 2);
+    game.add_counters(copyist, CounterKind::PlusOnePlusOne, 2);
     assert_eq!(get_effective_power(&game, copyist), Some(7));
 }
 

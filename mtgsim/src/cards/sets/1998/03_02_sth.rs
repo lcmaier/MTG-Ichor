@@ -9,7 +9,7 @@ use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::CardType;
 use crate::types::colors::Color;
 use crate::types::costs::Cost;
-use crate::types::effects::{CounterType, SelectionFilter, TargetCount};
+use crate::types::effects::{CounterKind, ObjectOrPlayerFilter, TargetCount};
 use crate::types::mana::{ManaCost, ManaType};
 
 /// Elven Rite — {1}{G}
@@ -35,7 +35,7 @@ pub fn elven_rite() -> Arc<CardData> {
         .rules_text(text)
         .ability(spell_ability(
             text,
-            distribute_counters(divided_among_targeted(SelectionFilter::Creature, TargetCount::Between(1, 2), 2.into()), CounterType::PlusOnePlusOne),
+            distribute_counters(divided_among_targeted(ObjectOrPlayerFilter::Creature, TargetCount::Between(1, 2), 2.into()), CounterKind::PlusOnePlusOne),
         ))
         .build()
 }

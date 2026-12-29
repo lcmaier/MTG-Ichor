@@ -198,7 +198,7 @@ mod tests {
     use crate::types::card_types::{LandType, Subtype};
     use crate::types::cost_modification::{CostChange, CostModificationDef};
     use crate::types::effects::{
-        AmountExpr, Condition, Duration, Effect, EffectRecipient, ObjectFilter, PlayerFact, PlayerSet, Primitive,
+        AmountExpr, Condition, Duration, Effect, EffectRecipient, ObjectFilter, PlayerFact, PlayerSet, EffectPrimitive,
     };
     use crate::types::ids::new_ability_id;
     use crate::types::mana::ManaCost;
@@ -211,11 +211,11 @@ mod tests {
     }
 
     fn anthem() -> Effect {
-        Effect::Atom(
-            Primitive::ModifyPowerToughness(
+        Effect::Instruction(
+            EffectPrimitive::ModifyPowerToughness(
                 AmountExpr::Fixed(1),
                 AmountExpr::Fixed(1),
-                Duration::WhileSourceOnBattlefield,
+                Duration::WhileThisObjectOnBattlefield,
             ),
             EffectRecipient::FilteredPermanents(ObjectFilter::All),
         )
@@ -362,7 +362,7 @@ mod tests {
                 ObjectFilter::All,
                 CostChange::Increase(ManaCost::build(&[], 1)),
             )
-            .into_ability_while("", Condition::SourceUntapped)
+            .into_ability_while("", Condition::ThisObjectUntapped)
             .effect,
         );
         assert_eq!(
@@ -384,7 +384,7 @@ mod tests {
         };
         ability(Effect::Triggered(std::sync::Arc::new(crate::cards::authoring::whenever(
             arm,
-            Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller),
+            Effect::Instruction(EffectPrimitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller),
         ))))
     }
 

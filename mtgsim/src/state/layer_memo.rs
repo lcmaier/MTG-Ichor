@@ -24,7 +24,7 @@ use crate::engine::layers::types::EffectiveCharacteristics;
 use crate::oracle::mana_supply::ManaProductionWatchers;
 use crate::state::history_log::RowKind;
 use crate::state::shared_stores::ObjectTable;
-use crate::types::effects::TokenDef;
+use crate::types::effects::TokenDefinition;
 use crate::types::ids::{ObjectId, PlayerId};
 use crate::types::replacement::EnterMods;
 
@@ -89,7 +89,7 @@ pub(crate) struct StoredFrame {
 /// the proposal's controller and `EnterMods`, the frame's other inputs.
 #[derive(Debug, Clone)]
 pub(crate) struct StoredRunFrame {
-    pub(crate) run: Arc<TokenDef>,
+    pub(crate) run: Arc<TokenDefinition>,
     pub(crate) controller: PlayerId,
     pub(crate) mods: EnterMods,
     pub(crate) frame: Arc<EffectiveCharacteristics>,
@@ -355,7 +355,7 @@ impl LayerMemo {
     pub(crate) fn run_frame(
         &self,
         epoch: u64,
-        run: &Arc<TokenDef>,
+        run: &Arc<TokenDefinition>,
         controller: PlayerId,
         mods: &EnterMods,
     ) -> Option<Arc<EffectiveCharacteristics>> {
@@ -415,7 +415,7 @@ mod tests {
     };
     use crate::types::card_types::CardType;
     use crate::types::effects::{
-        AmountExpr, Condition, CounterType, Duration, Effect, EffectRecipient, PlayerFact, PlayerSet, Primitive,
+        AmountExpr, Condition, CounterKind, Duration, Effect, EffectRecipient, PlayerFact, PlayerSet, EffectPrimitive,
     };
     use crate::types::ids::ObjectId;
     use crate::types::mana::ManaSpent;
@@ -558,7 +558,7 @@ mod tests {
     fn a_defending_player_read_is_invalidated_by_an_attack() {
         use crate::state::battlefield::{AttackTarget, AttackingInfo};
         use crate::state::layer_memo::GatedWalkInput;
-        use crate::types::effects::{Antecedent, ObjectFilter, ObjectSet, PlayerRef};
+        use crate::types::effects::{ObjectAntecedent, ObjectFilter, ObjectSet, PlayerRef};
         use crate::types::zones::ZoneSet;
 
         let mut game = GameState::new(2, 20);
@@ -568,7 +568,7 @@ mod tests {
         // "Creatures defending player controls get +3/+0", from the bears.
         let mut pumped = pump(bears, 10);
         pumped.affected_objects = ObjectSet::Filter {
-            filter: ObjectFilter::ByController(PlayerRef::DefendingPlayer(Antecedent::ThisObject)),
+            filter: ObjectFilter::ByController(PlayerRef::DefendingPlayer(ObjectAntecedent::ThisObject)),
             zones: ZoneSet::of(Zone::Battlefield),
         };
         game.continuous_effects.add(pumped);
@@ -600,7 +600,7 @@ mod tests {
     fn a_zone_change_bumps() {
         let mut game = GameState::new(2, 20);
         let bears = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
-        game.add_counters(bears, CounterType::PlusOnePlusOne, 1);
+        game.add_counters(bears, CounterKind::PlusOnePlusOne, 1);
         assert_eq!(power(&game, bears), (Some(3), false));
         assert_eq!(power(&game, bears), (Some(3), true));
 
@@ -608,7 +608,7 @@ mod tests {
         assert_eq!(power(&game, bears), (Some(2), false), "no entity, so no counter");
     }
 
-    /// The `// CAST-ROLLBACK:` shape: a move that is not an event still writes
+    /// The `// ALLOW(write, cast-rollback):` shape: a move that is not an event still writes
     /// the zone, and `move_object` bumps for it.
     #[test]
     fn a_silent_move_bumps() {
@@ -630,14 +630,14 @@ mod tests {
         let bears = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
         assert_eq!(power(&game, bears), (Some(2), false));
 
-        game.add_counters(bears, CounterType::PlusOnePlusOne, 2);
+        game.add_counters(bears, CounterKind::PlusOnePlusOne, 2);
         assert_eq!(power(&game, bears), (Some(4), false));
-        assert_eq!(game.remove_counters(bears, CounterType::PlusOnePlusOne, 1), 1);
+        assert_eq!(game.remove_counters(bears, CounterKind::PlusOnePlusOne, 1), 1);
         assert_eq!(power(&game, bears), (Some(3), false));
         assert_eq!(power(&game, bears), (Some(3), true));
 
         // Removing a kind the permanent does not carry writes nothing.
-        assert_eq!(game.remove_counters(bears, CounterType::MinusOneMinusOne, 1), 0);
+        assert_eq!(game.remove_counters(bears, CounterKind::MinusOneMinusOne, 1), 0);
         assert_eq!(power(&game, bears), (Some(3), true));
     }
 
@@ -652,8 +652,8 @@ mod tests {
             .power_toughness(1, 1)
             .ability(textless_static(Effect::Conditional(
                 Condition::Player { players: PlayerSet::Opponents, fact: PlayerFact::LifeAtMost(AmountExpr::Fixed(10)) },
-                Box::new(Effect::Atom(
-                    Primitive::ModifyPowerToughness(AmountExpr::Fixed(1), AmountExpr::Fixed(2), Duration::WhileSourceOnBattlefield),
+                Box::new(Effect::Instruction(
+                    EffectPrimitive::ModifyPowerToughness(AmountExpr::Fixed(1), AmountExpr::Fixed(2), Duration::WhileThisObjectOnBattlefield),
                     EffectRecipient::ThisObject,
                 )),
             )))

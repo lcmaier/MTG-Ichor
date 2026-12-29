@@ -22,9 +22,9 @@ use mtgsim::test_support::{
     test_dp, life_total, life_changes, place_damage_source, resolve_for, deal_noncombat_damage_directly, resolve_words_of_worship, resolve_as, draw_one,
 };
 use mtgsim::types::costs::Cost;
-use mtgsim::types::effects::{AmountExpr, Effect, EffectRecipient, Primitive};
+use mtgsim::types::effects::{AmountExpr, Effect, EffectRecipient, EffectPrimitive};
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
-use mtgsim::types::keywords::KeywordFlag;
+use mtgsim::types::keywords::FlagKeyword;
 use mtgsim::decision::question::{Question, DecisionOption, ReplacementEffectFrom};
 use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
 
@@ -34,8 +34,8 @@ use mtgsim::decision::provider::{DecisionProvider, ScriptedDecisionProvider};
 
 /// "You gain `n` life", as a resolving spell says it.
 fn gain_life_directly(game: &mut GameState, player: PlayerId, n: u64, dp: &dyn DecisionProvider) {
-    let effect = Effect::Atom(
-        Primitive::GainLife(AmountExpr::Fixed(n)),
+    let effect = Effect::Instruction(
+        EffectPrimitive::GainLife(AmountExpr::Fixed(n)),
         EffectRecipient::Controller,
     );
     resolve_for(game, player, &effect, vec![], dp);
@@ -44,8 +44,8 @@ fn gain_life_directly(game: &mut GameState, player: PlayerId, n: u64, dp: &dyn D
 /// "You lose `n` life", as a resolving spell says it — an effect's loss, not
 /// damage's, which is what Ali from Cairo's first ruling is about.
 fn lose_life_directly(game: &mut GameState, player: PlayerId, n: u64, dp: &dyn DecisionProvider) {
-    let effect = Effect::Atom(
-        Primitive::LoseLife(AmountExpr::Fixed(n)),
+    let effect = Effect::Instruction(
+        EffectPrimitive::LoseLife(AmountExpr::Fixed(n)),
         EffectRecipient::Controller,
     );
     resolve_for(game, player, &effect, vec![], dp);
@@ -514,7 +514,7 @@ fn the_full_damage_is_still_dealt_and_only_the_loss_is_clamped() {
 }
 
 /// **Its first ruling:** *"this effect does not apply to effects which reduce
-/// your life without doing damage."* A `Primitive::LoseLife` is an effect's
+/// your life without doing damage."* An `EffectPrimitive::LoseLife` is an effect's
 /// loss with no damage source, which the pattern does not match, so the loss
 /// goes through and the player is at -7.
 #[test]
@@ -615,7 +615,7 @@ fn ali_clamps_the_loss_and_lifelink_still_gains_the_full_damage() {
     let mut game = setup_game(2);
     put_on_battlefield(&mut game, ali_from_cairo(), 1);
     game.players[1].life_total = 1;
-    let attacker = place_vanilla_creature(&mut game, 0, 3, 3, &[KeywordFlag::Lifelink]);
+    let attacker = place_vanilla_creature(&mut game, 0, 3, 3, &[FlagKeyword::Lifelink]);
     let gainer_before = life_total(&game, 0);
 
     deal_noncombat_damage_directly(&mut game, attacker, ObjectOrPlayerId::Player(1), 3);

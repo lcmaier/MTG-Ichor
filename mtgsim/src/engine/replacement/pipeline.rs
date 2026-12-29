@@ -13,7 +13,7 @@ use crate::types::restriction::ReplacementKindFilter;
 use crate::state::game_state::GameState;
 use crate::state::trace::{render_debug, render_subject, Record, RecordKind};
 use crate::types::effects::{
-    ObjectSet, AmountExpr, CharacteristicEdit, CounterType, Effect, ObjectFilter, PlayerRef, TokenDef, ValueIs,
+    ObjectSet, AmountExpr, CharacteristicChange, CounterKind, Effect, ObjectFilter, PlayerRef, TokenDefinition, ValueIs,
 };
 use crate::engine::layers::types::EffectiveCharacteristics;
 use crate::engine::resolve::ReplacedEvent;
@@ -364,7 +364,7 @@ fn destination(action: &GameAction) -> Option<Zone> {
 /// proposal that reaches the loop is one a shield counter's prevention half
 /// applies to — spending a counter (CR 615.5's rider) on an event CR 614.7a
 /// says never happened. Combat cannot produce one, because CR 510.1a filters
-/// 0-power attackers out of the assignment, but `Primitive::DealDamage` does no
+/// 0-power attackers out of the assignment, but `EffectPrimitive::DealDamage` does no
 /// such filtering: any X=0 or computed-0 damage effect proposes it.
 ///
 /// Re-asked every iteration, like `is_prohibited`: CR 616.1f rewrites the event
@@ -1158,8 +1158,8 @@ fn next_damage_shares(
 ///
 /// **Expiry conditions**, each a compile error somewhere (`codebase-state.md`
 /// item 47): a new `EnterModsTemplate` field breaks `is_fixed` and
-/// [`EntryWrites::of_candidates`]; a new `CharacteristicEdit` arm breaks
-/// `CharacteristicEdit::adds` and [`EntryWrites::of_candidates`]; a new `ObjectFilter`
+/// [`EntryWrites::of_candidates`]; a new `CharacteristicChange` arm breaks
+/// `CharacteristicChange::adds` and [`EntryWrites::of_candidates`]; a new `ObjectFilter`
 /// leaf breaks [`EntryWrites::unmatches`]; a new `Condition` leaf breaks
 /// `Condition::reads_entry_state`; a new
 /// `EventPattern::EnterBattlefield` field breaks `pattern_watches`' entry arm;
@@ -1311,7 +1311,7 @@ enum Commuting<'a> {
 #[derive(Debug, Clone, PartialEq)]
 enum Kinds {
     All,
-    These(Vec<CounterType>),
+    These(Vec<CounterKind>),
 }
 
 impl Kinds {
@@ -1324,7 +1324,7 @@ impl Kinds {
     }
 
     /// These kinds minus `present` — what an `EnterWith` would write *new*.
-    fn without(&self, present: &[CounterType]) -> Kinds {
+    fn without(&self, present: &[CounterKind]) -> Kinds {
         match self {
             Kinds::All => Kinds::All,
             Kinds::These(v) => {
@@ -1344,7 +1344,7 @@ fn kinds_of(pattern: &EventPattern) -> Kinds {
 
 /// The kinds an entry's mods hold now, with one or more of each; empty for
 /// any other event.
-fn kinds_present(event: &GameAction) -> Vec<CounterType> {
+fn kinds_present(event: &GameAction) -> Vec<CounterKind> {
     match event {
         GameAction::EnterBattlefield { mods, .. } => {
             mods.counters.iter().filter(|r| r.n >= 1).map(|r| r.counter).collect()
@@ -1391,7 +1391,7 @@ fn classify<'a>(
         // so anything else is a board read and commutes. An edit that sets or
         // removes is an order, as two copies are: the later one wins.
         Rewrite::EnterWith(t) => ((t.is_fixed() || Some(instance.source) != entering)
-            && t.edits.iter().all(CharacteristicEdit::adds)
+            && t.edits.iter().all(CharacteristicChange::adds)
             && !writes.can_unmatch(&def.affected.objects))
         .then(|| Commuting::ModsAdding {
             kinds: Kinds::These(t.counters.iter().map(|c| c.counter).collect()),
@@ -1422,7 +1422,7 @@ fn classify<'a>(
 /// The table: do two members' applications reach one outcome in either
 /// order? `present` is the kinds an entry's mods hold before either applies.
 /// The cells that commute are listed; every other pair is a real choice.
-fn commutes(a: &Commuting, b: &Commuting, present: &[CounterType]) -> bool {
+fn commutes(a: &Commuting, b: &Commuting, present: &[CounterKind]) -> bool {
     use Commuting::*;
     match (a, b) {
         (Multiplier(_), Multiplier(_)) | (Additive(_), Additive(_)) => true,
@@ -1608,7 +1608,7 @@ fn pattern_kind(pattern: &EventPattern) -> Option<&TokenKind> {
 }
 
 /// Does `def` fall under `kind`? No kind is every kind.
-fn kind_matches(kind: Option<&TokenKind>, def: &TokenDef) -> bool {
+fn kind_matches(kind: Option<&TokenKind>, def: &TokenDefinition) -> bool {
     kind.is_none_or(|k| k.matches(def))
 }
 
@@ -1635,7 +1635,7 @@ struct EntryWrites {
     added_supertypes: Vec<Supertype>,
     /// The kinds of counter the members put on, which a filter counting
     /// counters reads; every kind when a member multiplies any counter.
-    counter_kinds: Vec<CounterType>,
+    counter_kinds: Vec<CounterKind>,
     every_counter_kind: bool,
     /// A write the table cannot follow value by value: an edit that sets or
     /// removes, whose member has no class anyway, or a status or counter
@@ -1703,13 +1703,13 @@ impl EntryWrites {
 
     /// What a counter of this kind feeds: power, and the filters that count
     /// counters.
-    fn add_counter_kind(&mut self, counter: CounterType) {
+    fn add_counter_kind(&mut self, counter: CounterKind) {
         if !self.counter_kinds.contains(&counter) {
             self.counter_kinds.push(counter);
         }
         match counter {
-            CounterType::PlusOnePlusOne => self.raises_power = true,
-            CounterType::MinusOneMinusOne => self.lowers_power = true,
+            CounterKind::PlusOnePlusOne => self.raises_power = true,
+            CounterKind::MinusOneMinusOne => self.lowers_power = true,
             // A keyword counter feeds keywords, which no leaf reads
             // (CR 122.1b); any other kind feeds nothing.
             _ => {}
@@ -1717,34 +1717,34 @@ impl EntryWrites {
     }
 
     /// What an edit adds, or that it writes a whole axis.
-    fn add_edit(&mut self, edit: &CharacteristicEdit) {
+    fn add_edit(&mut self, edit: &CharacteristicChange) {
         if !edit.adds() {
             self.feeds_all = true;
             return;
         }
         // A new arm records what it adds here, and `unmatches` reads it.
         match edit {
-            CharacteristicEdit::Types(change) => {
+            CharacteristicChange::Types(change) => {
                 self.added_types.extend(&change.add_types);
                 self.added_subtypes.extend(change.add_subtypes.iter().cloned());
                 self.added_supertypes.extend(&change.add_supertypes);
             }
             // No leaf reads an ability or a keyword, and the entry door
             // refuses both until one has an entry placement.
-            CharacteristicEdit::GainsAbility(_)
-            | CharacteristicEdit::GainsThisAbility
-            | CharacteristicEdit::GainsKeyword(_) => {}
+            CharacteristicChange::GainsAbility(_)
+            | CharacteristicChange::GainsThisAbility
+            | CharacteristicChange::GainsFlagKeyword(_) => {}
             // Sets, which returned above as feeding every leaf.
-            CharacteristicEdit::PowerToughness(..) | CharacteristicEdit::Name(_) => {}
+            CharacteristicChange::PowerToughness(..) | CharacteristicChange::Name(_) => {}
         }
     }
 
     /// Can a write in this bucket make `affected` stop matching the entering
-    /// object? `SourceOnly`, `Fixed` and `Host` match by id, and no entry
+    /// object? `ThisObjectOnly`, `Fixed` and `Host` match by id, and no entry
     /// moves an object between the zones a `Filter` names.
     fn can_unmatch(&self, affected: &ObjectSet) -> bool {
         match affected {
-            ObjectSet::SourceOnly | ObjectSet::Fixed(_) | ObjectSet::Host => false,
+            ObjectSet::ThisObjectOnly | ObjectSet::Fixed(_) | ObjectSet::Host => false,
             ObjectSet::Filter { filter, .. } => self.feeds_all || self.unmatches(filter, false),
         }
     }
@@ -1763,7 +1763,7 @@ impl EntryWrites {
             | ObjectFilter::Token
             | ObjectFilter::ThisTurn(_)
             | ObjectFilter::ThisCombat(_)
-            | ObjectFilter::NotSource
+            | ObjectFilter::NotThisObject
             | ObjectFilter::OneOf(_)
             | ObjectFilter::TheChosen(_)
             | ObjectFilter::ChosenThisWay(_)
@@ -1926,7 +1926,7 @@ fn check_order_invariance(
             disturbed.status =
                 Some(if disturbed.enters_tapped() { TapStatus::Untapped } else { TapStatus::Tapped });
             disturbed.counters.push(EntryCounters {
-                counter: CounterType::PlusOnePlusOne,
+                counter: CounterKind::PlusOnePlusOne,
                 n: 1,
                 by: None,
             });
@@ -2400,7 +2400,7 @@ fn apply_rewrite(
                     })?;
                     let kind = pattern_kind(&chosen.def.pattern);
                     let before = defs.len();
-                    let defs: Vec<TokenDef> = defs
+                    let defs: Vec<TokenDefinition> = defs
                         .into_iter()
                         .flat_map(|d| {
                             let times = if kind_matches(kind, &d) { n } else { 1 };
@@ -2828,7 +2828,7 @@ fn substitute(
             let n = usize::try_from(n).map_err(|_| {
                 format!("replacement {:?} substitutes {} tokens, which no board can hold", chosen.id, n)
             })?;
-            let out: Vec<TokenDef> = match (mode, count) {
+            let out: Vec<TokenDefinition> = match (mode, count) {
                 // Each matched def becomes one of the template's, in place, keeping how the
                 // creating effect said it enters — Divine Visitation's ruling ("anything
                 // else specified … such as tapped, attacking … still applies").
@@ -2836,7 +2836,7 @@ fn substitute(
                     .into_iter()
                     .map(|d| {
                         if kind_matches(kind, &d) {
-                            TokenDef { enters_tapped: d.enters_tapped, enters_attacking: d.enters_attacking, ..def.clone() }
+                            TokenDefinition { enters_tapped: d.enters_tapped, enters_attacking: d.enters_attacking, ..def.clone() }
                         } else {
                             d
                         }
@@ -3370,7 +3370,7 @@ pub(super) fn evaluate_enter_template(
                 .filter(|resolving| resolving.id == entering)
                 .and_then(|resolving| resolving.x_value)
                 .unwrap_or(0) as i64,
-            AmountExpr::SourcePower => match frame.frame_of(source) {
+            AmountExpr::ThisObjectsPower => match frame.frame_of(source) {
                 Some(chars) => chars.power.unwrap_or(0) as i64,
                 None => get_effective_power(game, source).unwrap_or(0) as i64,
             },
@@ -3442,6 +3442,7 @@ fn named_for_an_entry(
     Ok(match player_ref {
         PlayerRef::You => you,
         PlayerRef::Player(pid) => *pid,
+        PlayerRef::ActivePlayer => game.active_player,
         PlayerRef::Owner => game
             .objects
             .get(&entering)
@@ -3462,7 +3463,7 @@ fn named_for_an_entry(
                 chosen.id
             ))
         }
-        PlayerRef::NamedBy(_) | PlayerRef::AnyPlayer | PlayerRef::Named(_) => {
+        PlayerRef::NamedBy(_) | PlayerRef::ControllerOf(_) | PlayerRef::AnyPlayer | PlayerRef::Named(_) => {
             return Err(format!(
                 "replacement {:?} names {player_ref:?} {role} {entering}, which only a resolving instruction reads",
                 chosen.id

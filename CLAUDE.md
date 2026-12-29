@@ -35,15 +35,15 @@ python plans/check_claude_md.py && python plans/check_module_layout.py && python
 
 ## The layer-system invariant
 
-**Never read `card_data.{types,subtypes,supertypes,colors,keyword_flags,abilities}` for an object
+**Never read `card_data.{types,subtypes,supertypes,colors,flag_keywords,abilities}` for an object
 in any zone** — route through `oracle/characteristics.rs`, and assume a new query needs a wrapper.
 
 **Ability *indices* are part of it.** `activatable_abilities`, `priority.rs`'s re-derivation
 by id and `put_on_stack.rs::activate_ability` must all index the *effective* list; migrating one alone
 mis-activates silently (CR 305.7 grants abilities that exist in no `CardData`).
 
-**An exemption is a tag in source, and `check_invariants.py` fails a read without one:** `// PRE-LAYER ZONE:`,
-`// AS PRINTED:`, `// NO ROW REACHES:`, each in `engineering-practices.md#invariant-gates`. → `layers-architecture.md`.
+**An exemption is a tag in source, and `check_invariants.py` fails a read without one:** `// ALLOW(printed, pre-layer zone):`,
+`// ALLOW(printed, as printed):`, `// ALLOW(printed, no row reaches):`, each in `engineering-practices.md#invariant-gates`. → `layers-architecture.md`.
 
 ## Registry membership is not effect existence
 
@@ -76,7 +76,7 @@ the event. Propose with `execute_action` / `change_zone`; `check_invariants.py` 
 - **A `ZoneChange` names its `ZoneChangeAct` and every proposal its `EventCause`; no catchall.** Only
   the pipeline, the trigger matcher, the history writer and a resolution counting its own records ("discarded this way") branch on `act`; every emitter names its record's cause.
 - **Performers are loud; callers check legality.** That makes CR 608.2b's partial resolution
-  the *caller's* job — see `Primitive::Untap`/`Destroy`.
+  the *caller's* job — see `EffectPrimitive::Untap`/`Destroy`.
 - **"Becomes" events fire on the transition only (CR 603.2e).** A redundant tap announces nothing.
 - **Routing a sweep makes its order observable** — it needs a deterministic one, the table's
   walk or a sort, even where the old direct-write loop did not.
@@ -86,7 +86,7 @@ the event. Propose with `execute_action` / `change_zone`; `check_invariants.py` 
 - **A simultaneous rule needs `execute_actions`, not a loop.** CR 704.3's single event, 704.7's
   collapse and 615.7's shield allocation are unreachable from a loop; a *nested* call joins the
   enclosing batch unless the CR makes its events no *result of* the outer one (`// AUXILIARY-MOVE:`,
-  CR 614.13). Two permanent write tags: `// CAST-ROLLBACK:` (CR 601.2a's move, silent both ways, loud at 601.2i) and `// NOT REPLACEABLE:` (a write no replacement effect can watch for, CR 614.1). → `replacement-architecture.md` §2.
+  CR 614.13). Two permanent write tags: `// ALLOW(write, cast-rollback):` (CR 601.2a's move, silent both ways, loud at 601.2i) and `// ALLOW(write, not replaceable):` (a write no replacement effect can watch for, CR 614.1). → `replacement-architecture.md` §2.
 - **A decision site may hold nothing off `GameState` past the next anchor** (a priority prompt's first ask, where a fork resumes). → `setup-architecture.md#7e-pausing-at-a-decision`.
 
 ## The replacement pipeline (CR 614–616)
@@ -181,7 +181,7 @@ A design stop is `/design-note`, a build closes with `/pr-handover`, a review ro
 - **Before deferring a rules question, read the rule that *watches* the one you are
   implementing** — it is in another chapter. → `engineering-practices.md#the-rules-pass`.
 - A card goes in its first printing's set file (`src/cards/sets/`), a fixture in `cards::fixtures`, a named token in `cards::tokens`,
-  each named through `cards::printings`, `fixtures` or `tokens`; a creature token is `TokenDef::creature` where it is made.
+  each named through `cards::printings`, `fixtures` or `tokens`; a creature token is `TokenDefinition::creature` where it is made.
   Integration tests in `tests/phase_XX_integration_test.rs`.
 - **Dev GUI: logic is plain Rust under tests, egui only draws**; a GUI PR is reviewed by `engineering-practices.md#the-dev-gui`.
   **Register every card you write, and read its rulings** — `check_rulings.py` gates the second, a

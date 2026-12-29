@@ -12,7 +12,7 @@ use crate::state::game_state::StepType;
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
 use crate::types::costs::Cost;
-use crate::types::effects::{AmountExpr, ManaOutput, ObjectSet, PlayerRef, PlayerSet, SelectionFilter, TargetCount};
+use crate::types::effects::{AmountExpr, ManaOutput, ObjectSet, PlayerRef, PlayerSet, ObjectOrPlayerFilter, TargetCount};
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::replacement::{GameActionTemplate, ReplacementDef, RetargetSpec, Rewrite, TemplateAmount};
 
@@ -39,7 +39,7 @@ pub fn arc_lightning() -> Arc<CardData> {
         .color(Color::Red)
         .card_type(CardType::Sorcery)
         .rules_text(text)
-        .ability(spell_ability(text, deal_damage_divided(divided_among_targeted(SelectionFilter::Any, TargetCount::Between(1, 3), 3.into()))))
+        .ability(spell_ability(text, deal_damage_divided(divided_among_targeted(ObjectOrPlayerFilter::Any, TargetCount::Between(1, 3), 3.into()))))
         .build()
 }
 
@@ -48,7 +48,7 @@ pub fn arc_lightning() -> Arc<CardData> {
 /// Creatures you control have "{T}: Add {G}."
 ///
 /// Real card, verbatim, and here because it is the **only** production card
-/// exercising `Primitive::GrantAbility` on a *static* ability. That arm has
+/// exercising `EffectPrimitive::GrantAbility` on a *static* ability. That arm has
 /// been in `static_primitive_rows` since the Layer 6 phase with nothing
 /// reaching it: every `GrantAbility` in the pool arrives through a resolution
 /// (`resolve::register_granted_static_effects`), which is a different code
@@ -209,7 +209,7 @@ pub fn pariah() -> Arc<CardData> {
         .color(Color::White)
         .card_type(CardType::Enchantment)
         .subtype(Subtype::Enchantment(crate::types::card_types::EnchantmentType::Aura))
-        .enchant_filter(SelectionFilter::Creature)
+        .enchant_filter(ObjectOrPlayerFilter::Creature)
         .rules_text(
             "Enchant creature\nAll damage that would be dealt to you is dealt to enchanted \
              creature instead.",

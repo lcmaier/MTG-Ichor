@@ -9,7 +9,7 @@ use crate::cards::authoring::{
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype, Supertype};
 use crate::types::colors::Color;
-use crate::types::effects::{CharacteristicEdit, CopyException, CounterType, ObjectSet, SelectionFilter, TypeChange};
+use crate::types::effects::{CharacteristicChange, CopyException, CounterKind, ObjectSet, ObjectOrPlayerFilter, TypeChange};
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::replacement::{CopyDonor, EnterModsTemplate, EntryCopyTemplate, EventPattern, ReplacementDef, Rewrite};
 
@@ -63,19 +63,19 @@ pub fn spark_double() -> Arc<CardData> {
                 optional: true,
                 ..ReplacementDef::new(
                     EventPattern::EnterBattlefield { cast: None },
-                    ObjectSet::SourceOnly,
+                    ObjectSet::ThisObjectOnly,
                     Rewrite::EnterAsCopy(EntryCopyTemplate {
-                        donor: CopyDonor::Chosen(SelectionFilter::Permanent(creature_or_planeswalker_you_control)),
+                        donor: CopyDonor::Chosen(ObjectOrPlayerFilter::Permanent(creature_or_planeswalker_you_control)),
                         except: vec![
                             CopyException::If(
                                 creature(),
-                                vec![additionally(CounterType::PlusOnePlusOne)],
+                                vec![additionally(CounterKind::PlusOnePlusOne)],
                             ),
                             CopyException::If(
                                 planeswalker(),
-                                vec![additionally(CounterType::Loyalty)],
+                                vec![additionally(CounterKind::Loyalty)],
                             ),
-                            CopyException::Modifies(CharacteristicEdit::Types(TypeChange {
+                            CopyException::Modifies(CharacteristicChange::Types(TypeChange {
                                 remove_supertypes: vec![Supertype::Legendary],
                                 ..TypeChange::NONE
                             })),

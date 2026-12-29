@@ -30,10 +30,10 @@ use mtgsim::types::card_types::{CardType, CreatureType, LandType, Subtype};
 use mtgsim::types::colors::Color;
 use mtgsim::types::effects::{
     AmountExpr, Condition, Duration, Effect, EffectRecipient, ObjectFilter, PlayerFact, PlayerSet,
-    Primitive, TypeChange,
+    EffectPrimitive, TypeChange,
 };
 use mtgsim::types::ids::ObjectId;
-use mtgsim::types::keywords::KeywordFlag;
+use mtgsim::types::keywords::FlagKeyword;
 use mtgsim::types::zones::Zone;
 use std::sync::Arc;
 
@@ -149,10 +149,10 @@ fn test_the_flight_clause_grants_only_while_its_host_is_a_creature() {
     let bears = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     let rock = put_on_battlefield(&mut game, card_of_type("Plain Rock", CardType::Artifact), 0);
 
-    assert!(!has_keyword(&game, bears, KeywordFlag::Flying), "unattached: the effect does not exist");
+    assert!(!has_keyword(&game, bears, FlagKeyword::Flying), "unattached: the effect does not exist");
 
     assert!(game.attach(aura, rock));
-    assert!(!has_keyword(&game, rock, KeywordFlag::Flying), "an artifact is not a creature");
+    assert!(!has_keyword(&game, rock, FlagKeyword::Flying), "an artifact is not a creature");
 
     // March of the Machines' shape: the host becomes a creature in layer 4,
     // and nothing about the Aura or the attachment moves.
@@ -164,17 +164,17 @@ fn test_the_flight_clause_grants_only_while_its_host_is_a_creature() {
         EffectModification::AddType(CardType::Creature),
     ));
     assert!(
-        has_keyword(&game, rock, KeywordFlag::Flying),
+        has_keyword(&game, rock, FlagKeyword::Flying),
         "the condition is read at layer 6, against a board where layer 4 has already run"
     );
 
     // And back: the same object, the same Aura, the condition alone.
     game.continuous_effects.remove_by_source(rock);
-    assert!(!has_keyword(&game, rock, KeywordFlag::Flying));
+    assert!(!has_keyword(&game, rock, FlagKeyword::Flying));
 
     assert!(game.attach(aura, bears));
-    assert!(has_keyword(&game, bears, KeywordFlag::Flying));
-    assert!(!has_keyword(&game, rock, KeywordFlag::Flying), "and the old host keeps nothing");
+    assert!(has_keyword(&game, bears, FlagKeyword::Flying));
+    assert!(!has_keyword(&game, rock, FlagKeyword::Flying), "and the old host keeps nothing");
 }
 
 /// Humility ("All creatures lose all abilities and have base power and
@@ -187,12 +187,12 @@ fn test_the_flight_clause_and_humility_in_both_orders() {
     // Humility first: it strips, and the later grant lands on top.
     let mut game = setup_two_player_game();
     let humility = put_on_battlefield(&mut game, printings::humility(), 1);
-    let bears = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[KeywordFlag::Vigilance]), 0);
+    let bears = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[FlagKeyword::Vigilance]), 0);
     let aura = put_on_battlefield(&mut game, fixtures::flight_clause(), 0);
     assert!(game.attach(aura, bears));
 
-    assert!(has_keyword(&game, bears, KeywordFlag::Flying), "granted after Humility applied");
-    assert!(!has_keyword(&game, bears, KeywordFlag::Vigilance), "and the printed keyword is gone");
+    assert!(has_keyword(&game, bears, FlagKeyword::Flying), "granted after Humility applied");
+    assert!(!has_keyword(&game, bears, FlagKeyword::Vigilance), "and the printed keyword is gone");
     assert_eq!(power_toughness(&game, bears), (Some(1), Some(1)), "Humility's 7b part still applies");
     let _ = humility;
 
@@ -201,10 +201,10 @@ fn test_the_flight_clause_and_humility_in_both_orders() {
     let bears = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
     let aura = put_on_battlefield(&mut game, fixtures::flight_clause(), 0);
     assert!(game.attach(aura, bears));
-    assert!(has_keyword(&game, bears, KeywordFlag::Flying));
+    assert!(has_keyword(&game, bears, FlagKeyword::Flying));
 
     put_on_battlefield(&mut game, printings::humility(), 1);
-    assert!(!has_keyword(&game, bears, KeywordFlag::Flying), "Humility applied later and cleared it");
+    assert!(!has_keyword(&game, bears, FlagKeyword::Flying), "Humility applied later and cleared it");
     assert_eq!(power_toughness(&game, bears), (Some(1), Some(1)));
 }
 
@@ -297,18 +297,18 @@ fn test_a_conditional_effect_that_has_started_keeps_applying_in_later_layers() {
                     fact: PlayerFact::ControlsPermanent(ObjectFilter::ByColor(Color::White)),
                 },
                 Box::new(Effect::Sequence(vec![
-                    Effect::Atom(
-                        Primitive::ChangeType(
+                    Effect::Instruction(
+                        EffectPrimitive::ChangeType(
                             adds_subtypes(&[Subtype::Creature(CreatureType::Ape)]),
-                            Duration::WhileSourceOnBattlefield,
+                            Duration::WhileThisObjectOnBattlefield,
                         ),
                         each_creature.clone(),
                     ),
-                    Effect::Atom(
-                        Primitive::SetPowerToughness(
+                    Effect::Instruction(
+                        EffectPrimitive::SetPowerToughness(
                             AmountExpr::Fixed(4),
                             AmountExpr::Fixed(4),
-                            Duration::WhileSourceOnBattlefield,
+                            Duration::WhileThisObjectOnBattlefield,
                         ),
                         each_creature,
                     ),

@@ -21,7 +21,7 @@ use mtgsim::objects::object::GameObject;
 use mtgsim::state::decision_log::{self, BuiltStart, Chosen, GameStart};
 use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{fill_library, put_on_battlefield, setup_game, test_dp, build_game_from, record_the_game};
-use mtgsim::types::effects::{AmountExpr, Effect, EffectRecipient, Primitive};
+use mtgsim::types::effects::{AmountExpr, Effect, EffectRecipient, EffectPrimitive};
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::zones::Zone;
@@ -244,7 +244,7 @@ fn a_row_an_ability_made_reads_as_its_text_and_its_stack_object() {
     let either = DecisionOption::Replacement(ReplacementEffectFrom::Resolution { source: words, created_by_stack_object: second });
     answers.expect_picks(Question::ChooseReplacementEffectToApply { affected_object: None }, vec![either]);
     let drawing = DrawsReplacements { inner: &answers, drawn: RefCell::new(Vec::new()) };
-    let draw = Effect::Atom(Primitive::DrawCards(AmountExpr::Fixed(1)), EffectRecipient::Controller);
+    let draw = Effect::Instruction(EffectPrimitive::DrawCards(AmountExpr::Fixed(1)), EffectRecipient::Controller);
     game.resolve_effect(&draw, &ResolutionContext::untargeted(words, 0, GeneratedBy::ActivatedAbility), &drawing).expect("the draw resolves");
 
     let drawn = drawing.drawn.into_inner();

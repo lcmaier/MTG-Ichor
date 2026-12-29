@@ -10,7 +10,7 @@ use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype, Supertype};
 use crate::types::colors::Color;
 use crate::types::effects::{AffectedSet, Effect, ObjectSet, PlayerRef, PlayerSet};
-use crate::types::keywords::KeywordFlag;
+use crate::types::keywords::FlagKeyword;
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::replacement::{AmountRewrite, EventPattern, ReplacementDef, Rewrite, Rounding};
 use crate::types::restriction::{Restriction, SourceFilter};
@@ -98,8 +98,8 @@ pub fn gisela_blade_of_goldnight() -> Arc<CardData> {
         .supertype(Supertype::Legendary)
         .subtype(Subtype::Creature(CreatureType::Angel))
         .power_toughness(5, 5)
-        .keyword_flag(KeywordFlag::Flying)
-        .keyword_flag(KeywordFlag::FirstStrike)
+        .flag_keyword(FlagKeyword::Flying)
+        .flag_keyword(FlagKeyword::FirstStrike)
         .rules_text(
             "Flying, first strike\nIf a source would deal damage to an opponent or a \
              permanent an opponent controls, that source deals double that damage to that \
@@ -174,8 +174,8 @@ pub fn gisela_blade_of_goldnight() -> Arc<CardData> {
 ///
 /// **Hexproof**, which she prints, is Tier 1d — a restriction on *targeting*,
 /// which is a choice rather than an event, and is `cant-be-targeted`'s `BeTargeted` arm
-/// (`codebase-state.md` item 15: the `KeywordFlag` is constructible and enforced
-/// nowhere). Flying is on the card because `KeywordFlag::Flying` is enforced.
+/// (`codebase-state.md` item 15: the `FlagKeyword` is constructible and enforced
+/// nowhere). Flying is on the card because `FlagKeyword::Flying` is enforced.
 /// Shipping her without hexproof is the Blood Moon precedent: the clause the
 /// phase is about, and no more.
 pub fn sigarda_host_of_herons() -> Arc<CardData> {
@@ -190,7 +190,7 @@ pub fn sigarda_host_of_herons() -> Arc<CardData> {
         .supertype(Supertype::Legendary)
         .subtype(Subtype::Creature(CreatureType::Angel))
         .power_toughness(5, 5)
-        .keyword_flag(KeywordFlag::Flying)
+        .flag_keyword(FlagKeyword::Flying)
         .rules_text("Flying, hexproof\nSpells and abilities your opponents control can't cause you to sacrifice permanents.")
         .ability(static_restriction(
             "Spells and abilities your opponents control can't cause you to sacrifice permanents.",

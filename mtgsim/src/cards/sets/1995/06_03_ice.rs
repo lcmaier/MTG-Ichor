@@ -3,14 +3,14 @@
 use std::sync::Arc;
 
 use crate::cards::authoring::{
-    an_opponent_controls, at_beginning_of, create_delayed_trigger, creature, deal_damage, each, gain_control_of, referred, spell_ability, tap, target_permanent, the_target, untap, whenever, you, you_lose_control_of, Whose,
+    an_opponent_controls, at_beginning_of, create_delayed_trigger, creature, deal_damage, each, gain_control_of, referenced_objects_or_players, spell_ability, tap, target_permanent, the_target, untap, whenever, you, you_lose_control_of, Whose,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::state::game_state::StepType;
 use crate::types::card_types::CardType;
 use crate::types::colors::Color;
 use crate::types::effects::Effect;
-use crate::types::keywords::KeywordFlag;
+use crate::types::keywords::FlagKeyword;
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::triggers::{DelayedDuration, DelayedTriggerTemplate, DelayedTurn, TriggerSubject};
 
@@ -93,8 +93,8 @@ pub fn pyroclasm() -> Arc<CardData> {
 /// > end of turn. That creature gains haste until end of turn. When you lose
 /// > control of the creature, tap it.
 ///
-/// The steal's creature is what the instruction acted on (`Effect::Remember`,
-/// CR 603.7c), and the delayed trigger's "you" is the spell's controller (CR
+/// "The creature" is the spell's target, which its delayed trigger refers to
+/// (CR 603.7c), and the delayed trigger's "you" is the spell's controller (CR
 /// 603.7d). Losing control is whatever ends it: the steal wearing off, a
 /// third player taking the creature, or its leaving the battlefield.
 ///
@@ -120,8 +120,8 @@ pub fn ray_of_command() -> Arc<CardData> {
     let creature_an_opponent_controls = creature().and(an_opponent_controls());
     let tap_it = DelayedTriggerTemplate {
         def: Arc::new(whenever(
-            you_lose_control_of(TriggerSubject::Referred),
-            tap(referred()),
+            you_lose_control_of(TriggerSubject::Referenced),
+            tap(referenced_objects_or_players()),
         )),
         duration: DelayedDuration::Once,
         turn: DelayedTurn::NoneNamed,
@@ -138,9 +138,9 @@ pub fn ray_of_command() -> Arc<CardData> {
             // are back-references to it.
             Effect::Sequence(vec![
                 untap(target_permanent(creature_an_opponent_controls)),
-                Effect::Remember(Box::new(gain_control_of(the_target()).until_end_of_turn())),
-                the_target().gains_keyword(KeywordFlag::Haste).until_end_of_turn(),
-                create_delayed_trigger(tap_it),
+                gain_control_of(the_target()).until_end_of_turn(),
+                the_target().gains_keyword(FlagKeyword::Haste).until_end_of_turn(),
+                create_delayed_trigger(tap_it).referring_to(the_target()),
             ]),
         ))
         .build()

@@ -319,7 +319,7 @@ impl<'g> Writer<'g> {
             if from != Zone::Hand {
                 self.report(format!("player {player}'s spell cast from a {from:?} zone, which a named cast does not say"));
             }
-            // AS PRINTED: a named cast reloads as its card's printed frame. A
+            // ALLOW(printed, as printed): a named cast reloads as its card's printed frame. A
             // row with no object is a loaded named cast, which is that frame.
             let reloads_as_cast = row.object.map(|object| {
                 state.objects.get(&object.id).is_some_and(|obj| *frame == seed_frame(&obj.card_data, frame.controller, frame.control_since_turn))
@@ -403,7 +403,7 @@ impl<'g> Writer<'g> {
                 self.push_line(line);
             }
         }
-        let mut stamps: Vec<(u64, ObjectId, Option<crate::types::effects::CounterType>)> = Vec::new();
+        let mut stamps: Vec<(u64, ObjectId, Option<crate::types::effects::CounterKind>)> = Vec::new();
         for player in &state.players {
             stamps.extend(player.hand.iter().chain(&player.graveyard).map(|&id| (state.object_timestamp(id), id, None)));
         }
@@ -618,7 +618,7 @@ impl<'g> Writer<'g> {
         // it was is gone (CR 400.7), and nothing reads the entry again.
         let ability_of = |writer: &mut Self, source: crate::types::ids::ObjectRef, ability: crate::types::ids::AbilityId| {
             let obj = state.find(source)?;
-            // AS PRINTED: a count names its ability by its place on the
+            // ALLOW(printed, as printed): a count names its ability by its place on the
             // printed card, which is where the loader finds it again.
             let place = crate::objects::card_data::printed_place(&obj.card_data.abilities, ability);
             if place.is_none() || obj.zone != Zone::Battlefield {
@@ -641,7 +641,7 @@ impl<'g> Writer<'g> {
         let board_order = |source: crate::types::ids::ObjectRef, ability: crate::types::ids::AbilityId| {
             (state.object_timestamp(source.id), source.zone_change_epoch, format!("{ability:?}"))
         };
-        // ORDER-FREE: sorted next.
+        // ALLOW(unordered, order-free): sorted next.
         let mut triggered: Vec<_> = state.history.triggered_this_turn.iter().collect();
         triggered.sort_by_key(|identity| board_order(identity.source, identity.ability));
         for identity in triggered {
@@ -649,7 +649,7 @@ impl<'g> Writer<'g> {
                 facts.push((id, n, CardWord::Triggered { ability: Some(n) }));
             }
         }
-        // ORDER-FREE: sorted next.
+        // ALLOW(unordered, order-free): sorted next.
         let mut resolved: Vec<_> = state.history.resolutions_this_turn.iter().collect();
         resolved.sort_by_key(|entry| board_order(entry.0.source, entry.0.ability));
         for (identity, &times) in resolved {
@@ -657,7 +657,7 @@ impl<'g> Writer<'g> {
                 facts.push((id, n, CardWord::Resolved { ability: Some(n), times }));
             }
         }
-        // ORDER-FREE: sorted next.
+        // ALLOW(unordered, order-free): sorted next.
         let mut taken: Vec<_> = state.history.action_taken_this_turn.iter().collect();
         taken.sort_by_key(|entry| (board_order(entry.0.source, entry.0.ability), entry.1));
         for (identity, player) in taken {

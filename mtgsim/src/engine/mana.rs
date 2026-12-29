@@ -14,7 +14,7 @@ use crate::events::cause::GeneratedBy;
 use crate::objects::card_data::AbilityType;
 use crate::types::costs::Cost;
 use crate::oracle::characteristics::controller_or_owner;
-use crate::types::effects::{Effect, EffectRecipient, ManaOutput, Primitive};
+use crate::types::effects::{Effect, EffectRecipient, ManaOutput, EffectPrimitive};
 use crate::state::game_state::GameState;
 use crate::types::ids::{AbilityId, ObjectId, PlayerId};
 use crate::types::triggers::Lki;
@@ -115,7 +115,7 @@ impl GameState {
         dp: &dyn DecisionProvider,
     ) -> Result<(), String> {
         match effect {
-            Effect::Atom(Primitive::ProduceMana(output), _) => {
+            Effect::Instruction(EffectPrimitive::ProduceMana(output), _) => {
                 let resolution = ResolutionContext::for_mana_ability(self, producer.id, player_id, GeneratedBy::ActivatedAbility);
                 let actx = ActionContext::resolving(dp, &resolution);
                 self.produce_mana(output, player_id, producer, &resolution, &actx)

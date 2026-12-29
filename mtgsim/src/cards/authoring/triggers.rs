@@ -14,7 +14,7 @@ use super::recipients::{creature, other_than_this, planeswalker, that_player};
 use crate::types::costs::Cost;
 use crate::objects::card_data::{AbilityDef, AbilityText, AbilityType};
 use crate::state::game_state::StepType;
-use crate::types::effects::{Antecedent, Condition, CounterType, Effect, EffectRecipient, ObjectFilter, PlayerRef, Primitive, ReturnUnder, TokenDef};
+use crate::types::effects::{ObjectAntecedent, Condition, CounterKind, Effect, EffectRecipient, ObjectFilter, PlayerRef, EffectPrimitive, ReturnUnder, TokenDefinition};
 use crate::types::history::CountIs;
 use crate::types::replacement::EntryCounters;
 use crate::types::triggers::{
@@ -58,7 +58,7 @@ pub fn when_state(condition: Condition, effect: Effect) -> TriggerDef {
     TriggerDef { condition: TriggerCondition::State(condition), intervening_if: None, limit: None, effect }
 }
 
-/// "Another [filter]": the filter beside `NotSource`, which the
+/// "Another [filter]": the filter beside `NotThisObject`, which the
 /// matcher reads as other than the ability's own source. In a targeting
 /// filter it is "another target creature", other than the same object.
 pub fn another(filter: ObjectFilter) -> ObjectFilter {
@@ -114,7 +114,7 @@ impl Whose {
 pub struct CounterEvent {
     direction: CounterDirection,
     subject: ObjectOrPlayerSubject,
-    counter_type: Option<CounterType>,
+    counter_type: Option<CounterKind>,
     by: Option<PlayerRef>,
 }
 
@@ -159,7 +159,7 @@ impl From<CounterEvent> for TriggerEvent {
 
 /// "Whenever a [kind] counter is put on [subject]"; `None` is any kind.
 /// Counters it enters with are put on it too (CR 122.6).
-pub fn counters_put_on(subject: impl Into<TriggerSubject>, counter_type: impl Into<Option<CounterType>>) -> CounterEvent {
+pub fn counters_put_on(subject: impl Into<TriggerSubject>, counter_type: impl Into<Option<CounterKind>>) -> CounterEvent {
     CounterEvent {
         direction: CounterDirection::PutOn,
         subject: ObjectOrPlayerSubject::Object(subject.into()),
@@ -171,7 +171,7 @@ pub fn counters_put_on(subject: impl Into<TriggerSubject>, counter_type: impl In
 /// "Whenever a [kind] counter is removed from [subject]"; `None` is any kind.
 pub fn counters_removed_from(
     subject: impl Into<TriggerSubject>,
-    counter_type: impl Into<Option<CounterType>>,
+    counter_type: impl Into<Option<CounterKind>>,
 ) -> CounterEvent {
     CounterEvent {
         direction: CounterDirection::RemovedFrom,
@@ -262,12 +262,12 @@ pub fn is_sacrificed(subject: impl Into<TriggerSubject>) -> CountableEvent {
 /// had no -1/-1 counters on it, return it to the battlefield under its
 /// owner's control with a -1/-1 counter on it."
 pub fn persist() -> AbilityDef {
-    triggered_ability("Persist", returns_with_a_counter_if_it_had_none(CounterType::MinusOneMinusOne))
+    triggered_ability("Persist", returns_with_a_counter_if_it_had_none(CounterKind::MinusOneMinusOne))
 }
 
 /// Undying (CR 702.93a): persist's mirror, on +1/+1 counters.
 pub fn undying() -> AbilityDef {
-    triggered_ability("Undying", returns_with_a_counter_if_it_had_none(CounterType::PlusOnePlusOne))
+    triggered_ability("Undying", returns_with_a_counter_if_it_had_none(CounterKind::PlusOnePlusOne))
 }
 
 /// Ward (CR 702.21a), `text` its printed words ("Ward {2}") and `costs` what
@@ -279,7 +279,7 @@ pub fn undying() -> AbilityDef {
 /// its instances chose it, as any "becomes the target" (CR 115.9a's count is
 /// not ward's).
 pub fn ward(text: &'static str, costs: Vec<Cost>) -> AbilityDef {
-    let counter = Effect::Atom(Primitive::Counter, EffectRecipient::Triggering(EventRole::SpellOrAbility));
+    let counter = Effect::Instruction(EffectPrimitive::CounterSpellOrAbility, EffectRecipient::TriggerEventObject(EventRole::SpellOrAbility));
     let targeted = becomes_the_target_of(TriggerSubject::ThisObject, TargetedBy::SpellOrAbility, Some(PlayerRef::Opponent));
     triggered_ability(text, whenever(targeted, counter.unless(that_player(), costs)))
 }
@@ -292,8 +292,8 @@ pub fn ward(text: &'static str, costs: Vec<Cost>) -> AbilityDef {
 /// again at resolution (CR 603.4), and "it" is the card it became in the
 /// graveyard (CR 400.7e), which comes back as a new object with one counter
 /// on it (CR 122.6).
-fn returns_with_a_counter_if_it_had_none(counter: CounterType) -> TriggerDef {
-    let returns = Primitive::ReturnToBattlefield {
+fn returns_with_a_counter_if_it_had_none(counter: CounterKind) -> TriggerDef {
+    let returns = EffectPrimitive::ReturnToBattlefield {
         under: ReturnUnder::Owner,
         counters: vec![EntryCounters { counter, n: 1, by: None }],
         tapped: false,
@@ -301,9 +301,9 @@ fn returns_with_a_counter_if_it_had_none(counter: CounterType) -> TriggerDef {
     };
     TriggerDef {
         condition: TriggerCondition::Event(dies(TriggerSubject::ThisObject).into()),
-        intervening_if: Some(Condition::CounterCount { object: Antecedent::Triggering(EventRole::Object), kind: Some(counter), count: CountIs::AtMost(0) }),
+        intervening_if: Some(Condition::CounterCount { object: ObjectAntecedent::TriggerEventObject(EventRole::Object), kind: Some(counter), count: CountIs::AtMost(0) }),
         limit: None,
-        effect: Effect::Atom(returns, EffectRecipient::Triggering(EventRole::Object)),
+        effect: Effect::Instruction(returns, EffectRecipient::TriggerEventObject(EventRole::Object)),
     }
 }
 
@@ -340,7 +340,7 @@ fn reflexive(form: ReflexiveForm, event: TriggerEvent, effect: Effect, rules_tex
 /// After "create [a token]",
 /// "when you do" names the instruction's `definition`, which a replacement
 /// that made another token instead does not match.
-pub fn creates_a_token(whose: Whose, definition: Option<TokenDef>) -> CountableEvent {
+pub fn creates_a_token(whose: Whose, definition: Option<TokenDefinition>) -> CountableEvent {
     CountableEvent(TriggerEvent::CreatesToken {
         owner: whose.player_ref(),
         definition: definition.map(Box::new),

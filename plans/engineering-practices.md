@@ -78,13 +78,12 @@ and [the spine-phase audit](#the-spine-phase-audit); the GUI is
 
 ## Names
 
-A name is read where it is used: a card file, a match arm, a struct literal,
-with no doc comment and often no type prefix. If the use alone does not say what
-it is, rename it. Every name a PR adds or a design note proposes is read against this list:
+A name is read where it is used, in a card file, a match arm or a struct literal, with no doc comment and often no type prefix.
+If the use alone does not say what it is, rename it. Every name a PR adds or a design note proposes is read against this list:
 
 1. **Name the noun**: `ThisObject`, not `This`; a flag says it is one,
    `is_state_trigger`; a pronoun gives way to what it stands for, `ObjectHasAbility`, not `ObjectHasIt`.
-2. **Say what it does**: `SameInstanceAs(0)`, not `Instance(0)`.
+2. **Say what it does**: `SameTargetInstanceAs(0)`, not `Instance(0)`.
 3. **Put the subsystem on a generic word in a shared module**: `TriggerTier`, not `Tier`.
 4. **Don't borrow a word someone else owns**: the CR owns counters and targets,
    Phase 10 owns "agent", and "Vehicle" is a subtype.
@@ -96,11 +95,12 @@ it is, rename it. Every name a PR adds or a design note proposes is read against
 9. **A call names the type it builds**: `IdMap::new()`, never a bare `Default::default()`, whose type only the compiler can see (clippy's
    `default_trait_access` gates that). **People call `new()`, which spells out its fields where it can; `Default` is implemented only when generic
    code needs it** (`mem::take`, `.or_default()`). An empty value that means something is a named constant (`ObjectSet::NO_OBJECTS`).
-10. **A return names its parts**: a tuple only for a pair that is one thing;
-    otherwise a struct with named fields, or two functions.
+10. **A return names its parts**: a tuple only for a pair that is one thing; otherwise a struct with named fields, or two functions.
 11. **Twins name their case**: two names for two cases of one thing each say which,
     `divided_among_targeted` and `divided_among_untargeted`, never one bare beside one qualified.
 12. **A local names what it holds**, a card function's above all: `one_generic_mana()`, not `one()`.
+13. **A name claims no more than the thing does**: `ManaTypeToPayGeneric`, not `ManaType`, for a share of one payment; it widens in the change that widens the thing.
+14. **A `None` that means something is a named case**: `WhoAnswers::DecisionProvider`, not an `Option` whose `None` says "ask the player".
 
 - **One spelling per concept**: a second type naming the same object takes the
   first's name (`TriggerSubject::ThisObject`, `EffectRecipient::ThisObject`).
@@ -117,7 +117,7 @@ it is, rename it. Every name a PR adds or a design note proposes is read against
   **A name ships when it is read right at medium or better**, alone and beside
   its twins. After five candidates fail, the function is doing too much: split
   it, and name the parts (the owner, #342).
-- The review that asked for each check: `archive/engineering-practices-records.md#2b-names-are-read-at-the-call-site`.
+- The review that asked for each check: `archive/engineering-practices-records.md#2b-names-are-read-at-the-call-site`. What each folder of the name sweep taught: `sweep-lessons.md`.
 
 ### One-line wrappers
 
@@ -559,9 +559,9 @@ fit for v1's AI use case at all (derived in `plans/references/ai-performance-flo
   declarations, `use`, attributes, and `macro_rules!` a module's children share
   (metacode, in scope only after it is defined). `lib.rs` and `main.rs` are
   exempt. `check_module_layout.py` fails the rest.
-- **The implementation goes in a sibling named for what it does**:
-  `engine/replacement/`'s `gather.rs`, `pipeline.rs`, `instance.rs`. A one-file
-  module is fine; that file is not called `mod.rs`.
+- **The implementation goes in a sibling named for what it does**: `engine/replacement/`'s `gather.rs`, `pipeline.rs`,
+  `instance.rs`. A one-file module is fine; that file is not called `mod.rs`.
+- **No file holds more than 1,500 lines of its own code**, the lines outside `#[cfg(test)]` (the owner, #342): past it, it is split into files that each do one job, in a PR of moved lines. The same gate lists the files still over, and the list only gets shorter.
 - **A read-only query a client or the priority question asks goes in `oracle/`;
   a procedure's own check stays beside it in `engine/`.** → `engine-map.md`, "Where a read-only query goes".
 
@@ -635,13 +635,12 @@ fit for v1's AI use case at all (derived in `plans/references/ai-performance-flo
 ## Invariant gates
 
 `check_invariants.py`, in CI and on `CLAUDE.md`'s line, reads three of
-`CLAUDE.md`'s invariants and one rule about engine types:
+`CLAUDE.md`'s invariants and two rules about engine types:
 
-- **printed**: `card_data.` and one of `types`, `subtypes`, `supertypes`,
-  `colors`, `keyword_flags` or `abilities`, or the same through a local bound to
-  a whole card; allowed in `oracle/` and `cards/`.
-- **unordered**: an iteration, `drain` or `retain` over a hash-keyed field of
-  `GameState`, read off its declaration, tests included; an `ObjectTable` is not.
+- **printed**: `card_data.` and one of `types`, `subtypes`, `supertypes`, `colors`, `flag_keywords` or
+  `abilities`, or the same through a local bound to a whole card; allowed in `oracle/` and `cards/`.
+- **unordered**: an iteration, `drain` or `retain` over a hash-keyed field of `GameState`, read off its declaration, tests included; an `ObjectTable` is not.
+- **unwritten**: an arm of an enum in `types/effects.rs` that no card, fixture, token, authoring word or test names or builds; its list `UNWRITTEN` only shrinks (the owner, #350).
 - **write**: a write to a field whose change is an event, or a call to the
   store's writer of one, outside the file `PERFORMERS` names for it.
 - **compared**: a hand-written `impl` of `PartialEq`, `Eq`, `Hash`, `PartialOrd` or `Ord` under
@@ -652,19 +651,20 @@ fit for v1's AI use case at all (derived in `plans/references/ai-performance-flo
 
 ### The tags
 
-A site the rule does not mean carries a tag that says why, starting a comment
-line in the block directly above its statement (covering the whole statement),
-or trailing on its line.
+A site the rule does not mean carries a tag, `ALLOW(check, reason):`: the check it is let past, then which of
+that check's reasons applies, so it reads as an exemption and not a remark (the owner, #350). It starts a comment
+line in the block directly above its statement (covering the whole statement), or trails on its line.
 
 | Tag | Check | Says |
 |---|---|---|
-| `PRE-LAYER ZONE:` | printed | asked before the layer system can answer for the object: legality from a hand, an entering permanent's lookahead (CR 614.12), `register_static_effects` |
-| `AS PRINTED:` | printed | the card as printed, for a display, a statistic or the scenario format; no rule reads it |
-| `NO ROW REACHES:` | printed | an object no continuous effect reaches, or with a leg that asks the effective list when one may |
-| `ORDER-FREE:` | unordered | nothing observes a hash map's order: a sort by a total key next, a set, a count, an `any`, each entry written alone |
-| `CAST-ROLLBACK:` | write | CR 601.2a's move onto the stack and its rewind, silent both ways and announced at 601.2i |
-| `NOT REPLACEABLE:` | write | a write no replacement effect can watch for (CR 614.1): damage wearing off, removal from combat, the deathtouch flag |
-| `COMPARED BY RULE:` | compared | the rule by which two values are equal, or ordered, where their fields are not: subtypes are a set (CR 205.3) |
+| `ALLOW(printed, pre-layer zone):` | printed | asked before the layer system can answer for the object: legality from a hand, an entering permanent's lookahead (CR 614.12), `register_static_effects` |
+| `ALLOW(printed, as printed):` | printed | the card as printed, for a display, a statistic or the scenario format; no rule reads it |
+| `ALLOW(printed, no row reaches):` | printed | an object no continuous effect reaches, or with a leg that asks the effective list when one may |
+| `ALLOW(unordered, order-free):` | unordered | nothing observes a hash map's order: a sort by a total key next, a set, a count, an `any`, each entry written alone |
+| `ALLOW(write, cast-rollback):` | write | CR 601.2a's move onto the stack and its rewind, silent both ways and announced at 601.2i |
+| `ALLOW(write, not replaceable):` | write | a write no replacement effect can watch for (CR 614.1): damage wearing off, removal from combat, the deathtouch flag |
+| `ALLOW(compared, by rule):` | compared | the rule by which two values are equal, or ordered, where their fields are not: subtypes are a set (CR 205.3) |
+| `ALLOW(unwritten):` | unwritten | an arm only the engine builds, an answer and no card's text: what a choose step chose |
 
 - **`AUXILIARY-MOVE:` is not read by the gate**: it marks a batch, which is proposed.
 - **A count is not order-free if its closure walks the layers**, since a walk

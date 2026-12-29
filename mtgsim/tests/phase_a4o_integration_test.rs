@@ -4,10 +4,10 @@
 //! **The board is the one the audit reproduced**, and it is a board a random
 //! game reaches: Counterspell and Merfolk Thaumaturgist are both in
 //! `PERFORMANCE_POOL`, so every measured game that lines the two up could cast
-//! the one at the other's ability. `SelectionFilter::Spell` asked only whether
+//! the one at the other's ability. `ObjectOrPlayerFilter::Spell` asked only whether
 //! the object was on the stack, and an activated ability on the stack is a
 //! `GameObject` carrying a clone of its source's `CardData` — so
-//! `Primitive::CounterSpell`'s move to the graveyard put a *second* Merfolk
+//! `EffectPrimitive::CounterSpell`'s move to the graveyard put a *second* Merfolk
 //! Thaumaturgist in a graveyard while the first stood on the battlefield.
 //! Nothing panicked, which is why no fuzz run noticed.
 //!
@@ -131,7 +131,7 @@ fn counterspell_is_not_offered_an_activated_ability_on_the_stack() {
 
     // The ability resolves as it was always going to: 1/2 switched to 2/1, and
     // no card anywhere. The phantom was a second Merfolk Thaumaturgist in
-    // player 1's graveyard, put there by `Primitive::CounterSpell`'s
+    // player 1's graveyard, put there by `EffectPrimitive::CounterSpell`'s
     // `change_zone` on an object whose `CardData` is a clone of its source's.
     game.resolve_top_of_stack(&dp).expect("the ability resolves");
     assert_eq!(power_toughness(&game, thaum), (Some(2), Some(1)), "Layer 7d switched the two (CR 613.4d)");

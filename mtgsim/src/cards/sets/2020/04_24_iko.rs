@@ -5,8 +5,8 @@ use std::sync::Arc;
 use crate::cards::authoring::static_replacement;
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype};
-use crate::types::effects::{CounterType, ObjectSet};
-use crate::types::keywords::KeywordFlag;
+use crate::types::effects::{CounterKind, ObjectSet};
+use crate::types::keywords::FlagKeyword;
 use crate::types::mana::ManaCost;
 use crate::types::replacement::{EnterModsTemplate, EventPattern, ReplacementDef, Rewrite};
 
@@ -40,7 +40,7 @@ use crate::types::replacement::{EnterModsTemplate, EventPattern, ReplacementDef,
 /// as a threshold rather than a baseline.
 ///
 /// Flash is a printed keyword the engine already enforces (`engine/cast.rs`
-/// reads `KeywordFlag::Flash` for timing), so the card ships whole rather than
+/// reads `FlagKeyword::Flash` for timing), so the card ships whole rather than
 /// trimmed — which matters here, because a flashed-in 0/0 enters during an
 /// opponent's turn and reaches the ordering from a second direction.
 pub fn adaptive_shimmerer() -> Arc<CardData> {
@@ -49,14 +49,14 @@ pub fn adaptive_shimmerer() -> Arc<CardData> {
         .card_type(CardType::Creature)
         .subtype(Subtype::Creature(CreatureType::Insect))
         .power_toughness(0, 0)
-        .keyword_flag(KeywordFlag::Flash)
+        .flag_keyword(FlagKeyword::Flash)
         .rules_text("Flash\nThis creature enters with three +1/+1 counters on it.")
         .ability(static_replacement(
             "This creature enters with three +1/+1 counters on it.",
             ReplacementDef::new(
                 EventPattern::EnterBattlefield { cast: None },
-                ObjectSet::SourceOnly,
-                Rewrite::EnterWith(EnterModsTemplate::with_counters(CounterType::PlusOnePlusOne, 3)),
+                ObjectSet::ThisObjectOnly,
+                Rewrite::EnterWith(EnterModsTemplate::with_counters(CounterKind::PlusOnePlusOne, 3)),
             ),
         ))
         .build()

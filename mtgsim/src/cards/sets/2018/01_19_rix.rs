@@ -9,8 +9,8 @@ use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::state::game_state::StepType;
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
-use crate::types::effects::{AmountExpr, Condition, CounterType, Effect, PlayerSet, TargetCount};
-use crate::types::history::{CountIs, HistoryCount, TurnFact};
+use crate::types::effects::{AmountExpr, Condition, CounterKind, Effect, PlayerSet, TargetCount};
+use crate::types::history::{CountIs, HistoryCount, HistorySpan, TurnFact};
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::triggers::{EventRole, TriggerCondition, TriggerDef, TriggerSubject};
 
@@ -41,7 +41,7 @@ use crate::types::triggers::{EventRole, TriggerCondition, TriggerDef, TriggerSub
 ///   → `phase_tr2a_integration_test::paladin_gains_its_last_toughness_and_nothing_below_zero`.
 pub fn paladin_of_atonement() -> Arc<CardData> {
     let lost_life_last_turn =
-        Condition::LastTurn(HistoryCount { players: PlayerSet::You, fact: TurnFact::LifeLost, of: None }, CountIs::AtLeast(1));
+        Condition::History(HistorySpan::LastTurn, HistoryCount { players: PlayerSet::You, fact: TurnFact::LifeLost, of: None }, CountIs::AtLeast(1));
     CardDataBuilder::new("Paladin of Atonement")
         .mana_cost(ManaCost::build(&[ManaType::White], 1))
         .color(Color::White)
@@ -57,13 +57,13 @@ pub fn paladin_of_atonement() -> Arc<CardData> {
             condition: TriggerCondition::Event(at_beginning_of(StepType::Upkeep, Whose::Each)),
             intervening_if: Some(lost_life_last_turn),
             limit: None,
-            effect: put_counters(this_object(), CounterType::PlusOnePlusOne, 1),
+            effect: put_counters(this_object(), CounterKind::PlusOnePlusOne, 1),
         }))
         .ability(triggered_ability("When this creature dies, you gain life equal to its toughness.", TriggerDef {
             condition: TriggerCondition::Event(dies(TriggerSubject::ThisObject).into()),
             intervening_if: None,
             limit: None,
-            effect: you().gain_life(AmountExpr::TriggeringToughness(EventRole::Object)),
+            effect: you().gain_life(AmountExpr::TriggerEventToughness(EventRole::Object)),
         }))
         .build()
 }

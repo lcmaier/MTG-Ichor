@@ -9,7 +9,7 @@ use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, LandType, Subtype};
 use crate::types::colors::Color;
 use crate::types::effects::{ObjectSet, PlayerFact};
-use crate::types::keywords::KeywordFlag;
+use crate::types::keywords::FlagKeyword;
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::replacement::{AuxiliaryMove, EventPattern, ReplacementDef, Rewrite};
 use crate::types::zones::{Zone, ZoneChangeAct, ZoneSet};
@@ -68,7 +68,7 @@ pub fn sutured_ghoul() -> Arc<CardData> {
         .subtype(Subtype::Creature(CreatureType::Zombie))
         // `*/*` with its CDA unimplemented — see the doc comment. CR 607.
         .power_toughness(0, 0)
-        .keyword_flag(KeywordFlag::Trample)
+        .flag_keyword(FlagKeyword::Trample)
         .rules_text(
             "Trample\n\
              As this creature enters, exile any number of creature cards from your \
@@ -80,7 +80,7 @@ pub fn sutured_ghoul() -> Arc<CardData> {
             "As this creature enters, exile any number of creature cards from your graveyard.",
             ReplacementDef::new(
                 EventPattern::EnterBattlefield { cast: None },
-                ObjectSet::SourceOnly,
+                ObjectSet::ThisObjectOnly,
                 Rewrite::EnterAfterMoving(AuxiliaryMove {
                     // "Your graveyard" is the zone itself, so the scope needs no
                     // `ByController` leaf — a player's graveyard is enumerated
@@ -125,7 +125,7 @@ pub fn sutured_ghoul() -> Arc<CardData> {
 /// - "You control an Island" is an ordinary "as long as", the shape LI-3
 ///   landed for Kird Ape. It names no zone and does not place the ability.
 ///
-/// # Its printed flying is a `KeywordFlag`, not an ability
+/// # Its printed flying is a `FlagKeyword`, not an ability
 ///
 /// So CR 113.6's default arm never sees it: quadrant ① keywords are
 /// characteristics on the frame, seeded from the card in every zone. The
@@ -142,7 +142,7 @@ pub fn wonder() -> Arc<CardData> {
         .card_type(CardType::Creature)
         .subtype(Subtype::Creature(CreatureType::Incarnation))
         .power_toughness(2, 2)
-        .keyword_flag(KeywordFlag::Flying)
+        .flag_keyword(FlagKeyword::Flying)
         .rules_text(
             "Flying\nAs long as this card is in your graveyard and you control an Island, \
              creatures you control have flying.",
@@ -154,7 +154,7 @@ pub fn wonder() -> Arc<CardData> {
                 "As long as this card is in your graveyard and you control an Island, creatures you control have flying.",
                 as_long_as(
                     you_have(PlayerFact::ControlsPermanent(with_subtype(Subtype::Land(LandType::Island)))),
-                    each(creatures_you_control()).gains_keyword(KeywordFlag::Flying),
+                    each(creatures_you_control()).gains_keyword(FlagKeyword::Flying),
                 ),
             ),
         ))

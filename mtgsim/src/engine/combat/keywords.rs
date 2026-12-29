@@ -8,7 +8,7 @@ use crate::oracle::characteristics::{has_keyword, get_effective_toughness};
 use crate::state::battlefield::AttackTarget;
 use crate::state::game_state::GameState;
 use crate::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
-use crate::types::keywords::KeywordFlag;
+use crate::types::keywords::FlagKeyword;
 use crate::decision::ask::ask_assign_trample_damage;
 use crate::decision::provider::DecisionProvider;
 
@@ -27,7 +27,7 @@ pub fn attack_target_to_damage_target(target: &AttackTarget) -> ObjectOrPlayerId
 /// Whether `creature` has first strike or double strike (CR 702.7b,
 /// 702.4b): what puts it in the first-strike combat damage step.
 pub fn has_first_or_double_strike(game: &GameState, creature: ObjectId) -> bool {
-    has_keyword(game, creature, KeywordFlag::FirstStrike) || has_keyword(game, creature, KeywordFlag::DoubleStrike)
+    has_keyword(game, creature, FlagKeyword::FirstStrike) || has_keyword(game, creature, FlagKeyword::DoubleStrike)
 }
 
 /// Determine whether a creature should deal damage in the current
@@ -49,7 +49,7 @@ pub fn should_deal_damage_this_step(
         has_first_or_double_strike(game, creature_id)
     } else {
         !game.dealt_first_strike_damage.contains(&creature_id)
-            || has_keyword(game, creature_id, KeywordFlag::DoubleStrike)
+            || has_keyword(game, creature_id, FlagKeyword::DoubleStrike)
     }
 }
 
@@ -69,7 +69,7 @@ pub fn lethal_damage_owed(
 ) -> u64 {
     let mut assigned_amount = 0u64;
     for assignment in assigned.iter().filter(|a| a.target == ObjectOrPlayerId::Object(blocker) && a.amount > 0) {
-        if has_keyword(game, assignment.source, KeywordFlag::Deathtouch) {
+        if has_keyword(game, assignment.source, FlagKeyword::Deathtouch) {
             return 0;
         }
         assigned_amount += assignment.amount;
@@ -99,7 +99,7 @@ pub fn assign_trample_damage(
     assigned: &[CombatDamageAssignment],
 ) -> Vec<CombatDamageAssignment> {
     let mut assignments = Vec::new();
-    let has_deathtouch = has_keyword(game, attacker_id, KeywordFlag::Deathtouch);
+    let has_deathtouch = has_keyword(game, attacker_id, FlagKeyword::Deathtouch);
     let attacked_player_or_permanent = attack_target_to_damage_target(attack_target);
 
     let alive_blockers: Vec<ObjectId> = blocked_by
@@ -184,7 +184,7 @@ mod tests {
     #[test]
     fn test_first_strike_deals_in_first_step() {
         let mut game = GameState::new(2, 20);
-        let fs = place_creature_with_keywords(&mut game, 0, 2, 1, &[KeywordFlag::FirstStrike]);
+        let fs = place_creature_with_keywords(&mut game, 0, 2, 1, &[FlagKeyword::FirstStrike]);
         assert!(should_deal_damage_this_step(&game, fs, true));
     }
 
@@ -198,7 +198,7 @@ mod tests {
     #[test]
     fn test_first_striker_skips_normal_step_after_dealing() {
         let mut game = GameState::new(2, 20);
-        let fs = place_creature_with_keywords(&mut game, 0, 2, 1, &[KeywordFlag::FirstStrike]);
+        let fs = place_creature_with_keywords(&mut game, 0, 2, 1, &[FlagKeyword::FirstStrike]);
         game.dealt_first_strike_damage.insert(fs);
         assert!(!should_deal_damage_this_step(&game, fs, false));
     }
@@ -206,7 +206,7 @@ mod tests {
     #[test]
     fn test_double_striker_deals_in_both_steps() {
         let mut game = GameState::new(2, 20);
-        let ds = place_creature_with_keywords(&mut game, 0, 2, 2, &[KeywordFlag::DoubleStrike]);
+        let ds = place_creature_with_keywords(&mut game, 0, 2, 2, &[FlagKeyword::DoubleStrike]);
         assert!(should_deal_damage_this_step(&game, ds, true));
         game.dealt_first_strike_damage.insert(ds);
         assert!(should_deal_damage_this_step(&game, ds, false));
@@ -249,7 +249,7 @@ mod tests {
         let mut game = GameState::new(2, 20);
         let blocker = place_creature(&mut game, 1, 0, 5);
         let plain = place_creature(&mut game, 0, 2, 2);
-        let deathtouch = place_creature_with_keywords(&mut game, 0, 1, 1, &[KeywordFlag::Deathtouch]);
+        let deathtouch = place_creature_with_keywords(&mut game, 0, 1, 1, &[FlagKeyword::Deathtouch]);
         let to_blocker = |source, amount| CombatDamageAssignment { source, target: ObjectOrPlayerId::Object(blocker), amount };
         assert_eq!(lethal_damage_owed(&game, blocker, &[to_blocker(plain, 2)], false), 3);
         assert_eq!(lethal_damage_owed(&game, blocker, &[to_blocker(deathtouch, 1)], false), 0);
@@ -271,7 +271,7 @@ mod tests {
     #[test]
     fn test_trample_excess_to_player() {
         let mut game = GameState::new(2, 20);
-        let trampler = place_creature_with_keywords(&mut game, 0, 4, 4, &[KeywordFlag::Trample]);
+        let trampler = place_creature_with_keywords(&mut game, 0, 4, 4, &[FlagKeyword::Trample]);
         let blocker = place_creature(&mut game, 1, 1, 2);
         set_attacking(&mut game, trampler, 1);
         set_blocked_by(&mut game, trampler, vec![blocker]);
@@ -307,7 +307,7 @@ mod tests {
         let mut game = GameState::new(2, 20);
         let trampler = place_creature_with_keywords(
             &mut game, 0, 4, 4,
-            &[KeywordFlag::Trample, KeywordFlag::Deathtouch],
+            &[FlagKeyword::Trample, FlagKeyword::Deathtouch],
         );
         let blocker = place_creature(&mut game, 1, 2, 5);
         set_attacking(&mut game, trampler, 1);
@@ -344,7 +344,7 @@ mod tests {
     #[test]
     fn test_trample_not_enough_power() {
         let mut game = GameState::new(2, 20);
-        let trampler = place_creature_with_keywords(&mut game, 0, 2, 2, &[KeywordFlag::Trample]);
+        let trampler = place_creature_with_keywords(&mut game, 0, 2, 2, &[FlagKeyword::Trample]);
         let blocker = place_creature(&mut game, 1, 1, 3);
         set_attacking(&mut game, trampler, 1);
         set_blocked_by(&mut game, trampler, vec![blocker]);

@@ -20,7 +20,7 @@ use mtgsim::test_support::{
 };
 use mtgsim::types::card_types::{CardType, CreatureType, LandType, Subtype};
 use mtgsim::types::colors::Color;
-use mtgsim::types::effects::{CounterType, Effect, ObjectFilter, ObjectSet, TokenDef};
+use mtgsim::types::effects::{CounterKind, Effect, ObjectFilter, ObjectSet, TokenDefinition};
 use mtgsim::types::ids::new_ability_id;
 use mtgsim::types::mana::{ManaCost, ManaType};
 use mtgsim::types::replacement::{
@@ -57,7 +57,7 @@ fn enters_with(
             "",
             ReplacementDef::new(
                 EventPattern::EnterBattlefield { cast: None },
-                ObjectSet::SourceOnly,
+                ObjectSet::ThisObjectOnly,
                 Rewrite::EnterWith(mods),
             ),
         ).with_id(new_ability_id()))
@@ -122,7 +122,7 @@ fn test_tapland_is_tapped_through_the_pipeline_not_by_hand() {
 }
 
 /// CR 614.12's "as opposed to a general subset of permanents that includes it":
-/// a `SourceOnly` entry replacement is the entering permanent's own, and it
+/// a `ThisObjectOnly` entry replacement is the entering permanent's own, and it
 /// reaches nothing else that enters afterwards.
 #[test]
 fn test_enters_tapped_does_not_leak_to_other_permanents() {
@@ -173,7 +173,7 @@ fn test_enters_with_counters_under_its_controller() {
     let id = reanimate(&mut game, chainbreaker(), 1);
 
     let entry = game.battlefield.get(&id).unwrap();
-    assert_eq!(entry.counter_count(CounterType::MinusOneMinusOne), 2);
+    assert_eq!(entry.counter_count(CounterKind::MinusOneMinusOne), 2);
     assert_eq!(
         entry.controller, 1,
         "CR 122.6a — with no player named, the permanent's controller puts them on"
@@ -239,7 +239,7 @@ fn test_planeswalker_spell_enters_with_its_printed_loyalty() {
     game.resolve_top_of_stack(&test_dp()).expect("it resolves");
 
     assert_eq!(
-        game.battlefield.get(&id).unwrap().counter_count(CounterType::Loyalty),
+        game.battlefield.get(&id).unwrap().counter_count(CounterKind::Loyalty),
         4
     );
 }
@@ -268,7 +268,7 @@ fn test_two_entry_replacements_accumulate() {
             "",
             ReplacementDef::new(
                 EventPattern::EnterBattlefield { cast: None },
-                ObjectSet::SourceOnly,
+                ObjectSet::ThisObjectOnly,
                 Rewrite::EnterWith(EnterModsTemplate::tapped()),
             ),
         ).with_id(new_ability_id()))
@@ -276,8 +276,8 @@ fn test_two_entry_replacements_accumulate() {
             "",
             ReplacementDef::new(
                 EventPattern::EnterBattlefield { cast: None },
-                ObjectSet::SourceOnly,
-                Rewrite::EnterWith(EnterModsTemplate::with_counters(CounterType::Charge, 2)),
+                ObjectSet::ThisObjectOnly,
+                Rewrite::EnterWith(EnterModsTemplate::with_counters(CounterKind::Charge, 2)),
             ),
         ).with_id(new_ability_id()))
         .build();
@@ -294,7 +294,7 @@ fn test_two_entry_replacements_accumulate() {
     let entry = game.battlefield.get(&id).unwrap();
     assert!(entry.tapped, "the first ability still applied");
     assert_eq!(
-        entry.counter_count(CounterType::Charge),
+        entry.counter_count(CounterKind::Charge),
         2,
         "and so did the second — `EnterWith` merges, it does not overwrite"
     );
@@ -312,13 +312,13 @@ fn test_one_entry_replacement_applies_once() {
             "Charge Bear",
             2,
             2,
-            EnterModsTemplate::with_counters(CounterType::Charge, 1),
+            EnterModsTemplate::with_counters(CounterKind::Charge, 1),
         ),
         0,
     );
 
     assert_eq!(
-        game.battlefield.get(&id).unwrap().counter_count(CounterType::Charge),
+        game.battlefield.get(&id).unwrap().counter_count(CounterKind::Charge),
         1,
         "CR 614.5 — one opportunity, so one counter"
     );
@@ -412,7 +412,7 @@ fn test_humility_strips_an_entering_permanents_enters_with_counters() {
 
     let entry = game.battlefield.get(&scarecrow).unwrap();
     assert_eq!(
-        entry.counter_count(CounterType::MinusOneMinusOne),
+        entry.counter_count(CounterKind::MinusOneMinusOne),
         0,
         "Humility took the ability away before CR 122.6a could put counters on"
     );
@@ -466,7 +466,7 @@ fn test_an_entering_permanents_own_filter_replacement_does_not_reach_itself() {
 ///
 /// Partial on CR 614.12's second clause — "continuous effects from the
 /// permanent's own static abilities that would apply to it once it's on the
-/// battlefield". The clause holds here for a `SourceOnly` ability; the atom's
+/// battlefield". The clause holds here for a `ThisObjectOnly` ability; the atom's
 /// own scenario is a token copy of Voice of All, which needs copy effects
 /// (Phase CV) and a choice made before entry (RC-4).
 // COVERS-PARTIAL: ATOM-614.12-002
@@ -575,7 +575,7 @@ fn test_zone_change_is_announced_before_the_entry() {
 #[test]
 fn test_a_tokens_entry_gathers_its_own_ability() {
     let mut game = setup_two_player_game();
-    let mut definition = TokenDef::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]);
+    let mut definition = TokenDefinition::creature(1, 1, &[Color::Red], &[CreatureType::Goblin]);
     definition.abilities = enters_with("Token-ish", 2, 2, EnterModsTemplate::tapped()).abilities.to_vec();
 
     let create = GameAction::CreateTokens { defs: vec![definition], controller: 0, attacking: None };
@@ -619,8 +619,8 @@ fn test_rc2_cards_read_as_printed() {
     assert_eq!(shimmerer.power, Some(0));
     assert_eq!(shimmerer.toughness, Some(0));
     assert!(shimmerer
-        .keyword_flags
-        .contains(&mtgsim::types::keywords::KeywordFlag::Flash));
+        .flag_keywords
+        .contains(&mtgsim::types::keywords::FlagKeyword::Flash));
 
     let scarecrow = chainbreaker();
     assert!(scarecrow.types.contains(&CardType::Artifact));
@@ -670,7 +670,7 @@ fn test_root_maze_taps_an_entering_land() {
 
 /// **Two registered cards, one entry, and no prompt — §11 item 19 landed.**
 ///
-/// Root Maze's filter and Idyllic Beachfront's own `SourceOnly` ability both
+/// Root Maze's filter and Idyllic Beachfront's own `ThisObjectOnly` ability both
 /// rewrite the same `EnterBattlefield` into `EnterWith(tapped)`. CR 616.1 makes
 /// the land's controller choose which applies first, and RC-3 proved both that
 /// the choice was asked and that no assertion could tell the two orders apart:
@@ -700,7 +700,7 @@ fn test_two_commuting_entry_replacements_do_not_ask() {
 
 /// Root Maze matches **artifacts** too, which is what puts it on a board with
 /// Chainbreaker: one entry, one filter-scoped status rewrite and one
-/// `SourceOnly` counters rewrite, and they are not the same half of `EnterMods`.
+/// `ThisObjectOnly` counters rewrite, and they are not the same half of `EnterMods`.
 ///
 /// CR 616.1 still applies — two effects, one event — but the two rewrites
 /// touch different fields of `EnterMods`, so this is the accumulation case
@@ -719,7 +719,7 @@ fn test_root_maze_and_chainbreaker_modify_one_entry_together() {
     let entry = game.battlefield.get(&scarecrow).unwrap();
     assert!(entry.tapped, "Root Maze's half");
     assert_eq!(
-        entry.counter_count(CounterType::MinusOneMinusOne),
+        entry.counter_count(CounterKind::MinusOneMinusOne),
         2,
         "and Chainbreaker's, on the same entry"
     );

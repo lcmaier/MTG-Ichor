@@ -126,7 +126,7 @@ pub struct RegistryScopeSummary {
     ///
     /// - a `Filter` row names **zones**, and those go here — the gather walks
     ///   each of them whole while the row exists;
-    /// - a `SourceOnly`, `Fixed` or `Host` row names **objects**, and its
+    /// - a `ThisObjectOnly`, `Fixed` or `Host` row names **objects**, and its
     ///   abilities' kinds go in [`Self::named_unattributed_replacement_kinds`]
     ///   — the gather reads the named objects off the rows, wherever they are,
     ///   for a proposal of one of those kinds, and walks no zone.
@@ -136,12 +136,12 @@ pub struct RegistryScopeSummary {
     pub unattributed_replacement_zones: ZoneSet,
 
     /// The kinds of proposal the replacement abilities a grant or copy row
-    /// over a named set (`SourceOnly`, `Fixed`, `Host`) puts on its objects can
+    /// over a named set (`ThisObjectOnly`, `Fixed`, `Host`) puts on its objects can
     /// answer ([`replacement_ability_kinds`]) — see
     /// [`Self::unattributed_replacement_zones`]. The gather reads those rows'
     /// objects only for a proposal of one of these kinds, as the dispatcher
     /// reads `named_unattributed_trigger_kinds`. Exact by construction: the
-    /// rows' named objects are read wherever they are, so a `SourceOnly` grant
+    /// rows' named objects are read wherever they are, so a `ThisObjectOnly` grant
     /// from a source in a graveyard is found there without the summary having
     /// to know which zone that is.
     pub named_unattributed_replacement_kinds: GameActionKindMask,
@@ -207,7 +207,7 @@ pub struct RegistryScopeSummary {
     pub unattributed_trigger_kinds: EventKindMask,
 
     /// The record kinds the triggered abilities read that a row naming its
-    /// objects puts on them (`SourceOnly`, `Fixed`, `Host`): a Cryptoplasm's
+    /// objects puts on them (`ThisObjectOnly`, `Fixed`, `Host`): a Cryptoplasm's
     /// copy of itself, a grant to one creature. `EMPTY` is no such row. The
     /// dispatcher reads the named objects off the rows, as the replacement
     /// gather's named leg does, and only for a window carrying one of these
@@ -284,7 +284,7 @@ impl RegistryScopeSummary {
             if !replacement_kinds.is_empty() {
                 match &effect.affected_objects {
                     ObjectSet::Filter { zones, .. } => summary.unattributed_replacement_zones |= *zones,
-                    ObjectSet::SourceOnly | ObjectSet::Fixed(_) | ObjectSet::Host => {
+                    ObjectSet::ThisObjectOnly | ObjectSet::Fixed(_) | ObjectSet::Host => {
                         summary.named_unattributed_replacement_kinds |= replacement_kinds
                     }
                 }
@@ -299,7 +299,7 @@ impl RegistryScopeSummary {
                         summary.unattributed_trigger_zones |= *zones;
                         summary.unattributed_trigger_kinds |= triggered_kinds;
                     }
-                    ObjectSet::SourceOnly | ObjectSet::Fixed(_) | ObjectSet::Host => {
+                    ObjectSet::ThisObjectOnly | ObjectSet::Fixed(_) | ObjectSet::Host => {
                         summary.named_unattributed_trigger_kinds |= triggered_kinds
                     }
                 }
@@ -693,7 +693,7 @@ mod tests {
     use crate::types::ids::new_object_id;
     use crate::test_support::continuous_effect_on;
 
-    /// A row selecting its source through `SourceOnly`, the variant these
+    /// A row selecting its source through `ThisObjectOnly`, the variant these
     /// tests were written against; `Fixed(vec![source])` agrees with it only
     /// while the source is the one member.
     fn make_effect(source: ObjectId, layer: Layer, timestamp: Timestamp) -> ContinuousEffect {
@@ -702,7 +702,7 @@ mod tests {
             toughness: PtValue::Fixed(1),
         };
         ContinuousEffect {
-            affected_objects: ObjectSet::SourceOnly,
+            affected_objects: ObjectSet::ThisObjectOnly,
             ..continuous_effect_on(source, layer, timestamp, pump)
         }
     }
@@ -829,8 +829,8 @@ mod tests {
             e
         };
         let ability = crate::types::ids::new_ability_id();
-        reg.add(grant(Duration::WhileSourceOnBattlefield, EffectOrigin::StaticAbility { ability, clause: RowClause::Ability }));
-        reg.add(grant(Duration::WhileSourceOnBattlefield, EffectOrigin::Resolution));
+        reg.add(grant(Duration::WhileThisObjectOnBattlefield, EffectOrigin::StaticAbility { ability, clause: RowClause::Ability }));
+        reg.add(grant(Duration::WhileThisObjectOnBattlefield, EffectOrigin::Resolution));
         let lasting = reg.add(grant(Duration::UntilEndOfTurn, EffectOrigin::Resolution));
         assert!(reg.summary().ability_list_sources.contains(&src));
 
@@ -876,16 +876,16 @@ mod tests {
         let src = new_object_id();
         // UntilEndOfTurn effect
         reg.add(make_effect(src, Layer::Layer7cModifyPT, 1));
-        // WhileSourceOnBattlefield effect (should NOT be removed)
+        // WhileThisObjectOnBattlefield effect (should NOT be removed)
         let mut permanent_effect = make_effect(src, Layer::Layer7cModifyPT, 2);
-        permanent_effect.duration = Duration::WhileSourceOnBattlefield;
+        permanent_effect.duration = Duration::WhileThisObjectOnBattlefield;
         reg.add(permanent_effect);
 
         assert_eq!(reg.len(), 2);
         let removed = reg.remove_expired_at_cleanup(0, 1);
         assert_eq!(removed.len(), 1);
         assert_eq!(reg.len(), 1);
-        assert_eq!(reg.iter().next().unwrap().duration, Duration::WhileSourceOnBattlefield);
+        assert_eq!(reg.iter().next().unwrap().duration, Duration::WhileThisObjectOnBattlefield);
     }
 
     #[test]

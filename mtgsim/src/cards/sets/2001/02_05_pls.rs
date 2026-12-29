@@ -7,7 +7,7 @@ use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
 use crate::types::cost_modification::{CostChange, CostModificationDef};
-use crate::types::keywords::KeywordFlag;
+use crate::types::keywords::FlagKeyword;
 use crate::types::mana::{ManaCost, ManaType};
 
 /// Thunderscape Familiar — {1}{R}
@@ -29,7 +29,7 @@ pub fn thunderscape_familiar() -> Arc<CardData> {
         .card_type(CardType::Creature)
         .subtype(Subtype::Creature(CreatureType::Kavu))
         .power_toughness(1, 1)
-        .keyword_flag(KeywordFlag::FirstStrike)
+        .flag_keyword(FlagKeyword::FirstStrike)
         .rules_text("First strike\nBlack spells and green spells you cast cost {1} less to cast.")
         .ability(
             CostModificationDef::spells(

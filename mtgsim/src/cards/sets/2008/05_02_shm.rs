@@ -10,8 +10,8 @@ use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
 use crate::types::costs::Cost;
-use crate::types::effects::{Condition, CopyRoles, CounterType, Effect, ObjectSet, PlayerFact, PlayerSet};
-use crate::types::keywords::KeywordFlag;
+use crate::types::effects::{Condition, CopyRoles, CounterKind, Effect, ObjectSet, PlayerFact, PlayerSet};
+use crate::types::keywords::FlagKeyword;
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::replacement::{AmountRewrite, EnterModsTemplate, EventPattern, ReplacementDef, Rewrite};
 
@@ -102,14 +102,14 @@ pub fn chainbreaker() -> Arc<CardData> {
             "This creature enters with two -1/-1 counters on it.",
             ReplacementDef::new(
                 EventPattern::EnterBattlefield { cast: None },
-                ObjectSet::SourceOnly,
-                Rewrite::EnterWith(EnterModsTemplate::with_counters(CounterType::MinusOneMinusOne, 2)),
+                ObjectSet::ThisObjectOnly,
+                Rewrite::EnterWith(EnterModsTemplate::with_counters(CounterKind::MinusOneMinusOne, 2)),
             ),
         ))
         .ability(activated_ability(
             "{3}, {T}: Remove a -1/-1 counter from target creature.",
             vec![Cost::Mana(ManaCost::build(&[], 3)), Cost::TapSelf],
-            remove_counters(target_permanent(creature()), CounterType::MinusOneMinusOne, 1),
+            remove_counters(target_permanent(creature()), CounterKind::MinusOneMinusOne, 1),
         ))
         .build()
 }
@@ -120,7 +120,7 @@ pub fn chainbreaker() -> Arc<CardData> {
 /// Draw a card.
 /// (Tests multi-layer effect from one spell: Layer 5 color + Layer 6 keyword)
 pub fn crimson_wisps() -> Arc<CardData> {
-    use crate::types::keywords::KeywordFlag;
+    use crate::types::keywords::FlagKeyword;
 
     CardDataBuilder::new("Crimson Wisps")
         .mana_cost(ManaCost::build(&[ManaType::Red], 0))
@@ -129,7 +129,7 @@ pub fn crimson_wisps() -> Arc<CardData> {
         .rules_text("Target creature becomes red and gains haste until end of turn.\nDraw a card.")
         .ability(spell_ability(
             "Target creature becomes red and gains haste until end of turn.",
-            target_creature().becomes_color([Color::Red]).and_gains_keyword(KeywordFlag::Haste).until_end_of_turn(),
+            target_creature().becomes_color([Color::Red]).and_gains_keyword(FlagKeyword::Haste).until_end_of_turn(),
         ))
         .ability(spell_ability(
             "Draw a card.",
@@ -369,7 +369,7 @@ pub fn wingrattle_scarecrow() -> Arc<CardData> {
         .subtype(Subtype::Creature(CreatureType::Scarecrow))
         .power_toughness(2, 2)
         .rules_text("This creature has flying as long as you control a blue creature.\nThis creature has persist as long as you control a black creature.")
-        .ability(has_while_you_control_a(flying, Color::Blue, this_object().gains_keyword(KeywordFlag::Flying)))
+        .ability(has_while_you_control_a(flying, Color::Blue, this_object().gains_keyword(FlagKeyword::Flying)))
         .ability(has_while_you_control_a(persists, Color::Black, this_object().gains_ability(persist())))
         .build()
 }

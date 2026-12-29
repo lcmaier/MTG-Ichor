@@ -19,7 +19,7 @@ use mtgsim::test_support::{
     test_dp, engine_reasoning_in_section,
 };
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
-use mtgsim::types::keywords::KeywordFlag;
+use mtgsim::types::keywords::FlagKeyword;
 use mtgsim::types::mana::ManaCost;
 use mtgsim::types::zones::Zone;
 use mtgsim::types::costs::Cost;
@@ -66,7 +66,7 @@ fn a_debug_builds_order_check_writes_nothing_to_the_trace() {
 #[test]
 fn the_iteration_a_cant_stopped_names_it() {
     let mut game = setup_two_player_game();
-    let creature = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[KeywordFlag::Indestructible]), 0);
+    let creature = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[FlagKeyword::Indestructible]), 0);
     game.battlefield.get_mut(&creature).unwrap().damage_marked = 3;
     let trace = install_trace(&mut game, "a can't, named");
     game.perform_sba_and_triggers(&ScriptedDecisionProvider::new()).unwrap();
@@ -120,7 +120,7 @@ fn the_bolts_damage_reads_back_its_batch() {
 #[test]
 fn a_destruction_a_cant_stopped_is_told_after_the_damage() {
     let mut game = setup_two_player_game();
-    let creature = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[KeywordFlag::Indestructible]), 0);
+    let creature = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[FlagKeyword::Indestructible]), 0);
     let source = put_on_battlefield(&mut game, vanilla_creature(3, 3, &[]), 1);
     let trace = install_trace(&mut game, "a can't, told");
     let damage = GameAction::DealDamage { source, target: ObjectOrPlayerId::Object(creature), amount: 3, is_combat: false, unpreventable: false, source_lki: None };

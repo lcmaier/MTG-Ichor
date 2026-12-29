@@ -37,8 +37,8 @@ use mtgsim::types::colors::Color;
 use mtgsim::types::costs::{AdditionalCost, Cost};
 use mtgsim::types::history::CountIs;
 use mtgsim::types::effects::{
-    AmountExpr, Antecedent, ColorChange, Condition, CounterType, Duration, Effect, EffectRecipient, ObjectFilter, PlayerGroup,
-    PlayerRef, PlayerSet, Primitive, ReturnUnder, SelectionFilter, TargetCount, TypeChange,
+    AmountExpr, ObjectAntecedent, ColorChange, Condition, CounterKind, Duration, Effect, EffectRecipient, ObjectFilter, Players,
+    PlayerRef, PlayerSet, EffectPrimitive, ReturnUnder, ObjectOrPlayerFilter, TargetCount, TypeChange,
 };
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayer};
 use mtgsim::types::mana::{ManaCost, ManaType};
@@ -84,8 +84,8 @@ fn darkest_hour() -> Arc<CardData> {
         .color(Color::Black)
         .card_type(CardType::Enchantment)
         .rules_text("All creatures are black.")
-        .ability(textless_static(Effect::Atom(
-            Primitive::ChangeColor(ColorChange::Set(black), Duration::WhileSourceOnBattlefield),
+        .ability(textless_static(Effect::Instruction(
+            EffectPrimitive::ChangeColor(ColorChange::Set(black), Duration::WhileThisObjectOnBattlefield),
             EffectRecipient::FilteredPermanents(ObjectFilter::ByType(CardType::Creature)),
         )))
         .build()
@@ -96,15 +96,15 @@ fn darkest_hour() -> Arc<CardData> {
 /// fixture Aura with nothing else.
 fn abduction_fixture() -> Arc<CardData> {
     let text = "When enchanted creature dies, return that card to the battlefield under its owner's control.";
-    let returns = Primitive::ReturnToBattlefield { under: ReturnUnder::Owner, counters: Vec::new(), tapped: false, attacking: None };
+    let returns = EffectPrimitive::ReturnToBattlefield { under: ReturnUnder::Owner, counters: Vec::new(), tapped: false, attacking: None };
     CardDataBuilder::new("Abduction Fixture")
         .mana_cost(ManaCost::build(&[ManaType::Blue], 2))
         .color(Color::Blue)
         .card_type(CardType::Enchantment)
         .subtype(Subtype::Enchantment(EnchantmentType::Aura))
-        .enchant_filter(SelectionFilter::Creature)
+        .enchant_filter(ObjectOrPlayerFilter::Creature)
         .rules_text(text)
-        .ability(triggered_ability(text, whenever(dies(TriggerSubject::Host), Effect::Atom(returns, EffectRecipient::Triggering(EventRole::Object)))))
+        .ability(triggered_ability(text, whenever(dies(TriggerSubject::Host), Effect::Instruction(returns, EffectRecipient::TriggerEventObject(EventRole::Object)))))
         .build()
 }
 
@@ -114,15 +114,15 @@ struct Keyword {
     name: &'static str,
     ability: fn() -> AbilityDef,
     /// The kind it reads and returns with.
-    counter: CounterType,
+    counter: CounterKind,
     /// The other kind.
-    other: CounterType,
+    other: CounterKind,
 }
 
 const PERSIST: Keyword =
-    Keyword { name: "persist", ability: persist, counter: CounterType::MinusOneMinusOne, other: CounterType::PlusOnePlusOne };
+    Keyword { name: "persist", ability: persist, counter: CounterKind::MinusOneMinusOne, other: CounterKind::PlusOnePlusOne };
 const UNDYING: Keyword =
-    Keyword { name: "undying", ability: undying, counter: CounterType::PlusOnePlusOne, other: CounterType::MinusOneMinusOne };
+    Keyword { name: "undying", ability: undying, counter: CounterKind::PlusOnePlusOne, other: CounterKind::MinusOneMinusOne };
 const BOTH: [Keyword; 2] = [PERSIST, UNDYING];
 
 /// A 3/3 green creature with `keyword`, `instances` times over.
@@ -376,8 +376,8 @@ fn persist_and_undying_still_return_a_permanent_that_stopped_being_a_creature() 
         let not_creatures = TypeChange { remove_types: vec![CardType::Creature], ..TypeChange::NONE };
         let march = CardDataBuilder::new("Noncreature Fixture")
             .card_type(CardType::Enchantment)
-            .ability(textless_static(Effect::Atom(
-                Primitive::ChangeType(not_creatures, Duration::WhileSourceOnBattlefield),
+            .ability(textless_static(Effect::Instruction(
+                EffectPrimitive::ChangeType(not_creatures, Duration::WhileThisObjectOnBattlefield),
                 EffectRecipient::FilteredPermanents(ObjectFilter::ByType(CardType::Artifact)),
             )))
             .build();
@@ -481,7 +481,7 @@ fn persist_and_undying_return_a_new_object_carrying_only_its_counter() {
         assert!(!entry.tapped && entry.damage_marked == 0 && entry.attached_by.is_empty());
         assert_eq!(entry.entered_battlefield_turn, game.turn_number, "it arrived this turn");
         assert_eq!(zone(&game, aura), Zone::Graveyard, "the Aura did not follow it");
-        let base = if keyword.counter == CounterType::PlusOnePlusOne { 4 } else { 2 };
+        let base = if keyword.counter == CounterKind::PlusOnePlusOne { 4 } else { 2 };
         assert_eq!(get_effective_toughness(&game, returner), Some(base), "3/3 and its one counter");
     }
 }
@@ -516,8 +516,8 @@ fn persist_and_undying_skip_a_creature_that_died_with_both_counter_kinds() {
     for keyword in BOTH {
         let mut game = setup_two_player_game();
         let returner = put_on_battlefield(&mut game, returner(keyword, 1), 0);
-        add_counters(&mut game, returner, CounterType::PlusOnePlusOne, 1);
-        add_counters(&mut game, returner, CounterType::MinusOneMinusOne, 5);
+        add_counters(&mut game, returner, CounterKind::PlusOnePlusOne, 1);
+        add_counters(&mut game, returner, CounterKind::MinusOneMinusOne, 5);
         resolve_all(&mut game, &test_dp());
         assert_eq!(zone(&game, returner), Zone::Graveyard, "{}: it had both as it left", keyword.name);
     }
@@ -562,7 +562,7 @@ fn creature_with_a_dies_trigger_if(condition: Condition) -> Arc<CardData> {
         condition: TriggerCondition::Event(dies(TriggerSubject::ThisObject).into()),
         intervening_if: Some(condition),
         limit: None,
-        effect: Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller),
+        effect: Effect::Instruction(EffectPrimitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller),
     };
     CardDataBuilder::new("Conditional Dier")
         .mana_cost(ManaCost::build(&[ManaType::Green], 1))
@@ -597,10 +597,10 @@ fn leave_it(_: &mut GameState, _: ObjectId) {}
 /// card in the graveyard is untapped either way.
 #[test]
 fn dies_trigger_if_tapped_sees_whether_the_creature_died_tapped() {
-    assert!(dies_trigger_gains_life(Condition::SourceTapped, tap_it), "it died tapped");
-    assert!(!dies_trigger_gains_life(Condition::SourceTapped, leave_it), "it died untapped");
-    assert!(dies_trigger_gains_life(Condition::SourceUntapped, leave_it), "it died untapped");
-    assert!(!dies_trigger_gains_life(Condition::SourceUntapped, tap_it), "it died tapped");
+    assert!(dies_trigger_gains_life(Condition::ThisObjectTapped, tap_it), "it died tapped");
+    assert!(!dies_trigger_gains_life(Condition::ThisObjectTapped, leave_it), "it died untapped");
+    assert!(dies_trigger_gains_life(Condition::ThisObjectUntapped, leave_it), "it died untapped");
+    assert!(!dies_trigger_gains_life(Condition::ThisObjectUntapped, tap_it), "it died tapped");
 }
 
 /// "If it had two or more charge counters" counts the counters the creature
@@ -608,9 +608,9 @@ fn dies_trigger_if_tapped_sees_whether_the_creature_died_tapped() {
 #[test]
 fn dies_trigger_if_it_had_counters_counts_the_counters_it_died_with() {
     let two_or_more =
-        Condition::CounterCount { object: Antecedent::ThisObject, kind: Some(CounterType::Charge), count: CountIs::AtLeast(2) };
-    let with_two = |game: &mut GameState, creature: ObjectId| add_counters(game, creature, CounterType::Charge, 2);
-    let with_one = |game: &mut GameState, creature: ObjectId| add_counters(game, creature, CounterType::Charge, 1);
+        Condition::CounterCount { object: ObjectAntecedent::ThisObject, kind: Some(CounterKind::Charge), count: CountIs::AtLeast(2) };
+    let with_two = |game: &mut GameState, creature: ObjectId| add_counters(game, creature, CounterKind::Charge, 2);
+    let with_one = |game: &mut GameState, creature: ObjectId| add_counters(game, creature, CounterKind::Charge, 1);
     assert!(dies_trigger_gains_life(two_or_more.clone(), with_two), "it died with two");
     assert!(!dies_trigger_gains_life(two_or_more, with_one), "it died with one");
 }
@@ -640,12 +640,12 @@ fn aura_leaves_trigger_if_it_enchanted_a_creature_reads_its_last_host() {
             condition: TriggerCondition::Event(leaves_the_battlefield(TriggerSubject::ThisObject).into()),
             intervening_if: Some(Condition::HostMatches(ObjectFilter::ByType(CardType::Creature))),
             limit: None,
-            effect: Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller),
+            effect: Effect::Instruction(EffectPrimitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller),
         };
         let aura_card = CardDataBuilder::new("Leaving Aura")
             .card_type(CardType::Enchantment)
             .subtype(Subtype::Enchantment(EnchantmentType::Aura))
-            .enchant_filter(SelectionFilter::Permanent(ObjectFilter::All))
+            .enchant_filter(ObjectOrPlayerFilter::Permanent(ObjectFilter::All))
             .ability(triggered_ability(text, def))
             .build();
         let host = put_on_battlefield(&mut game, host_card, 0);
@@ -672,9 +672,9 @@ fn delayed_trigger_if_its_source_was_tapped_reads_the_creature_that_made_it() {
             player: Some(PlayerRef::You),
             multiplicity: Multiplicity::PerOccurrence,
         }),
-        intervening_if: Some(Condition::SourceTapped),
+        intervening_if: Some(Condition::ThisObjectTapped),
         limit: None,
-        effect: Effect::Atom(Primitive::LoseLife(AmountExpr::Fixed(5)), EffectRecipient::Controller),
+        effect: Effect::Instruction(EffectPrimitive::LoseLife(AmountExpr::Fixed(5)), EffectRecipient::Controller),
     };
     let template = DelayedTriggerTemplate {
         def: Arc::new(def),
@@ -708,13 +708,13 @@ fn delayed_trigger_if_its_source_was_tapped_reads_the_creature_that_made_it() {
 /// "Put a number of +1/+1 counters equal to the number [this] had on target
 /// creature."
 fn put_as_many_as_it_had() -> Effect {
-    Effect::Atom(
-        Primitive::AddCounters {
-            counter: CounterType::PlusOnePlusOne,
-            amount: AmountExpr::SourceCounters(CounterType::PlusOnePlusOne),
-            by: PlayerRef::You,
+    Effect::Instruction(
+        EffectPrimitive::AddCounters {
+            kind: CounterKind::PlusOnePlusOne,
+            amount: AmountExpr::ThisObjectsCounters(CounterKind::PlusOnePlusOne),
+            put_by: PlayerRef::You,
         },
-        EffectRecipient::Target(SelectionFilter::Creature, TargetCount::Exactly(1)),
+        EffectRecipient::Target(ObjectOrPlayerFilter::Creature, TargetCount::Exactly(1)),
     )
 }
 
@@ -732,13 +732,13 @@ fn a_dies_trigger_puts_as_many_counters_as_its_source_had() {
         .ability(triggered_ability(text, whenever(dies(TriggerSubject::ThisObject), put_as_many_as_it_had())))
         .build();
     let a = put_on_battlefield(&mut game, a_card, 0);
-    add_counters(&mut game, a, CounterType::PlusOnePlusOne, 3);
+    add_counters(&mut game, a, CounterKind::PlusOnePlusOne, 3);
     let b = put_on_battlefield(&mut game, grizzly_bears(), 0);
     put_on_battlefield(&mut game, doubling_season(), 0);
 
     destroy_directly(&mut game, a);
     resolve_all(&mut game, &test_dp());
-    assert_eq!(counters(&game, b, CounterType::PlusOnePlusOne), 6, "three new counters, put and so doubled");
+    assert_eq!(counters(&game, b, CounterKind::PlusOnePlusOne), 6, "three new counters, put and so doubled");
     let put_on_b = game.recorded_events().events().any(|event| {
         matches!(event, GameEvent::CountersPutOn { subject: ObjectOrPlayer::Object(object), n: 6, .. } if object.id == b)
     });
@@ -763,7 +763,7 @@ fn a_sacrificed_source_puts_as_many_counters_as_it_had() {
         ))
         .build();
     let a = put_on_battlefield(&mut game, a_card, 0);
-    add_counters(&mut game, a, CounterType::PlusOnePlusOne, 2);
+    add_counters(&mut game, a, CounterKind::PlusOnePlusOne, 2);
     let b = put_on_battlefield(&mut game, grizzly_bears(), 0);
 
     let dp = ScriptedDecisionProvider::new();
@@ -774,7 +774,7 @@ fn a_sacrificed_source_puts_as_many_counters_as_it_had() {
     game.activate_ability(0, a, 0, &dp).unwrap();
     assert_eq!(zone(&game, a), Zone::Graveyard, "sacrificed to pay the cost");
     resolve_all(&mut game, &test_dp());
-    assert_eq!(counters(&game, b, CounterType::PlusOnePlusOne), 2);
+    assert_eq!(counters(&game, b, CounterKind::PlusOnePlusOne), 2);
 }
 
 // ---------------------------------------------------------------------------
@@ -794,8 +794,8 @@ fn a_leaves_trigger_reads_the_owner_of_an_object_that_left_the_game() {
     );
     let watcher = CardDataBuilder::new("Owner Watcher")
         .card_type(CardType::Enchantment)
-        .ability(triggered_ability(text, whenever(leaves_the_battlefield(theirs), Effect::Atom(
-            Primitive::GainLife(AmountExpr::Fixed(1)),
+        .ability(triggered_ability(text, whenever(leaves_the_battlefield(theirs), Effect::Instruction(
+            EffectPrimitive::GainLife(AmountExpr::Fixed(1)),
             EffectRecipient::Controller,
         ))))
         .build();
@@ -827,7 +827,7 @@ fn a_delayed_trigger_made_after_its_source_is_gone_knows_its_owner() {
         .power_toughness(1, 1)
         .ability(triggered_ability(
             text,
-            whenever(dies(TriggerSubject::ThisObject), Effect::Atom(Primitive::CreateDelayedTrigger(Box::new(template)), EffectRecipient::Implicit)),
+            whenever(dies(TriggerSubject::ThisObject), Effect::Instruction(EffectPrimitive::CreateDelayedTrigger(Box::new(template)), EffectRecipient::NoneNamed)),
         ))
         .build();
     let token = put_on_battlefield_under(&mut game, card, 0, 1);
@@ -856,18 +856,18 @@ fn attack_trigger_if_it_had_no_counters_checks_each_attacker_separately() {
     let def = TriggerDef {
         condition: TriggerCondition::Event(attacks(TriggerSubject::Filter(ObjectFilter::ByController(PlayerRef::You))).into()),
         intervening_if: Some(Condition::CounterCount {
-            object: Antecedent::Triggering(EventRole::Attacker),
-            kind: Some(CounterType::PlusOnePlusOne),
+            object: ObjectAntecedent::TriggerEventObject(EventRole::Attacker),
+            kind: Some(CounterKind::PlusOnePlusOne),
             count: CountIs::AtMost(0),
         }),
         limit: None,
-        effect: Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller),
+        effect: Effect::Instruction(EffectPrimitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller),
     };
     let watcher = CardDataBuilder::new("Attack Watcher").card_type(CardType::Enchantment).ability(triggered_ability(text, def)).build();
     put_on_battlefield(&mut game, watcher, 0);
     let plain = put_on_battlefield(&mut game, grizzly_bears(), 0);
     let countered = put_on_battlefield(&mut game, grizzly_bears(), 0);
-    add_counters(&mut game, countered, CounterType::PlusOnePlusOne, 1);
+    add_counters(&mut game, countered, CounterKind::PlusOnePlusOne, 1);
     game.set_turn_position(Phase { phase_type: PhaseType::Combat, step: Some(StepType::DeclareAttackers) });
 
     let dp = ScriptedDecisionProvider::new();
@@ -893,7 +893,7 @@ fn delayed_trigger_if_its_spell_was_kicked_holds_after_the_spell_resolved() {
         }),
         intervening_if: Some(Condition::SpellWasKicked),
         limit: None,
-        effect: Effect::Atom(Primitive::LoseLife(AmountExpr::Fixed(5)), EffectRecipient::Controller),
+        effect: Effect::Instruction(EffectPrimitive::LoseLife(AmountExpr::Fixed(5)), EffectRecipient::Controller),
     };
     let template = DelayedTriggerTemplate {
         def: Arc::new(def),
@@ -904,7 +904,7 @@ fn delayed_trigger_if_its_spell_was_kicked_holds_after_the_spell_resolved() {
     let spell = CardDataBuilder::new("Kicked Spell").card_type(CardType::Instant).build();
     let id = put_spell_on_stack(&mut game, spell, 0);
     let entry = game.stack_entries.get_mut(&id).unwrap();
-    entry.effect = Arc::new(Effect::Atom(Primitive::CreateDelayedTrigger(Box::new(template)), EffectRecipient::Controller));
+    entry.effect = Arc::new(Effect::Instruction(EffectPrimitive::CreateDelayedTrigger(Box::new(template)), EffectRecipient::Controller));
     entry.cost_choices.additional = vec![AdditionalCost::Kicker(Vec::new())];
     game.resolve_top_of_stack(&test_dp()).unwrap();
     assert_eq!(zone(&game, id), Zone::Graveyard);
@@ -925,12 +925,12 @@ fn token_aura_leaves_trigger_if_its_owner_controls_the_host_holds_after_the_toke
         condition: TriggerCondition::Event(leaves_the_battlefield(TriggerSubject::ThisObject).into()),
         intervening_if: Some(Condition::HostMatches(ObjectFilter::ByController(PlayerRef::Owner))),
         limit: None,
-        effect: Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller),
+        effect: Effect::Instruction(EffectPrimitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller),
     };
     let aura_card = CardDataBuilder::new("Token Aura")
         .card_type(CardType::Enchantment)
         .subtype(Subtype::Enchantment(EnchantmentType::Aura))
-        .enchant_filter(SelectionFilter::Creature)
+        .enchant_filter(ObjectOrPlayerFilter::Creature)
         .ability(triggered_ability(text, def))
         .build();
     let host = put_on_battlefield(&mut game, grizzly_bears(), 0);
@@ -962,11 +962,11 @@ fn spirit_link_fixture() -> Arc<CardData> {
     CardDataBuilder::new("Spirit Link Fixture")
         .card_type(CardType::Enchantment)
         .subtype(Subtype::Enchantment(EnchantmentType::Aura))
-        .enchant_filter(SelectionFilter::Creature)
+        .enchant_filter(ObjectOrPlayerFilter::Creature)
         .rules_text(text)
         .ability(triggered_ability(
             text,
-            whenever(deals_damage, Effect::Atom(Primitive::GainLife(AmountExpr::TriggeringAmount), EffectRecipient::Controller)),
+            whenever(deals_damage, Effect::Instruction(EffectPrimitive::GainLife(AmountExpr::TriggerEventAmount), EffectRecipient::Controller)),
         ))
         .build()
 }
@@ -981,9 +981,9 @@ fn spirit_link_fixture() -> Arc<CardData> {
 fn enchanted_creature_deals_damage_does_not_see_the_creature_it_was_before_a_flicker() {
     let mut game = setup_two_player_game();
     let creature = put_on_battlefield(&mut game, grizzly_bears(), 0);
-    let deals_2 = Effect::Atom(
-        Primitive::DealDamage { amount: AmountExpr::Fixed(2), unpreventable: false },
-        EffectRecipient::EachOf(PlayerGroup::set(PlayerSet::Opponents)),
+    let deals_2 = Effect::Instruction(
+        EffectPrimitive::DealDamage { amount: AmountExpr::Fixed(2), unpreventable: false },
+        EffectRecipient::EachOf(Players::set(PlayerSet::Opponents)),
     );
     let template = DelayedTriggerTemplate {
         def: Arc::new(whenever(

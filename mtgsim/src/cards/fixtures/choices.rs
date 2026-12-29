@@ -20,11 +20,11 @@ use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
 use crate::types::costs::Cost;
 use crate::types::effects::{
-    AmountExpr, ChoiceKind, Condition, CounterType, Effect, EffectRecipient, ModalCount, ObjectFilter, PlayerFact, PlayerRef,
+    AmountExpr, ChoiceKind, Condition, CounterKind, Effect, EffectRecipient, ModalCount, ObjectFilter, PlayerFact, PlayerRef,
     PlayerSet,
-    Primitive, ReturnUnder, SelectionFilter, TargetCount, TokenDef,
+    EffectPrimitive, ReturnUnder, ObjectOrPlayerFilter, TargetCount, TokenDefinition,
 };
-use crate::types::keywords::KeywordFlag;
+use crate::types::keywords::FlagKeyword;
 use crate::types::mana::{ManaCost, ManaSymbol, ManaType};
 use crate::types::triggers::{Multiplicity, TriggerCondition, TriggerDef, TriggerEvent, TriggerSubject};
 
@@ -125,7 +125,7 @@ pub fn forked_reliquary() -> Arc<CardData> {
         .mana_cost(ManaCost::build(&[], 3))
         .card_type(CardType::Artifact)
         .rules_text("As long as this artifact is untapped, other creatures you control get +1/+1.\n{T}, Sacrifice this artifact, Sacrifice another creature: Draw a card.")
-        .ability(static_ability(anthem, as_long_as(Condition::SourceUntapped, each(another(creatures_you_control())).gets(1, 1))))
+        .ability(static_ability(anthem, as_long_as(Condition::ThisObjectUntapped, each(another(creatures_you_control())).gets(1, 1))))
         .ability(activated_ability(activated, vec![Cost::TapSelf, Cost::SacrificeSelf, Cost::Sacrifice(another(creature()), 1)], you().draw_cards(1)))
         .build()
 }
@@ -144,7 +144,7 @@ pub fn sentry_of_the_tapped_gate() -> Arc<CardData> {
         .subtype(Subtype::Creature(CreatureType::Soldier))
         .power_toughness(2, 2)
         .rules_text(text)
-        .ability(static_ability(text, as_long_as(Condition::SourceUntapped, this_object().gets(1, 1))))
+        .ability(static_ability(text, as_long_as(Condition::ThisObjectUntapped, this_object().gets(1, 1))))
         .build()
 }
 
@@ -199,7 +199,7 @@ pub fn scattering_flicker() -> Arc<CardData> {
         .ability(spell_ability(
             text,
             Effect::Sequence(vec![
-                exile(EffectRecipient::Target(SelectionFilter::Creature, TargetCount::AnyNumber)),
+                exile(EffectRecipient::Target(ObjectOrPlayerFilter::Creature, TargetCount::AnyNumber)),
                 return_to_the_battlefield(the_target(), ReturnUnder::Owner),
             ]),
         ))
@@ -213,7 +213,7 @@ pub fn scattering_flicker() -> Arc<CardData> {
 /// target, the shape `tdc` prints.
 pub fn dragonlord_atarka_fixture() -> Arc<CardData> {
     let text = "When this creature enters, it deals 5 damage divided as you choose among any number of target creatures and/or planeswalkers your opponents control.";
-    let theirs = SelectionFilter::Permanent(creature().or(planeswalker()).and(an_opponent_controls()));
+    let theirs = ObjectOrPlayerFilter::Permanent(creature().or(planeswalker()).and(an_opponent_controls()));
     CardDataBuilder::new("Dragonlord Atarka Fixture")
         .mana_cost(ManaCost::build(&[ManaType::Red, ManaType::Green], 5))
         .color(Color::Red)
@@ -243,8 +243,8 @@ pub fn magma_opus_fixture() -> Arc<CardData> {
         .ability(spell_ability(
             text,
             Effect::Sequence(vec![
-                deal_damage_divided(divided_among_targeted(SelectionFilter::Any, TargetCount::AnyNumber, 4.into())),
-                tap(targets(2, SelectionFilter::Permanent(ObjectFilter::All))),
+                deal_damage_divided(divided_among_targeted(ObjectOrPlayerFilter::Any, TargetCount::AnyNumber, 4.into())),
+                tap(targets(2, ObjectOrPlayerFilter::Permanent(ObjectFilter::All))),
             ]),
         ))
         .build()
@@ -263,7 +263,7 @@ pub fn meteor_swarm_fixture() -> Arc<CardData> {
         .rules_text(text)
         .ability(spell_ability(
             text,
-            deal_damage_divided(divided_among_targeted(SelectionFilter::Creature, TargetCount::ExactAmount(AmountExpr::X), 8.into())),
+            deal_damage_divided(divided_among_targeted(ObjectOrPlayerFilter::Creature, TargetCount::ExactAmount(AmountExpr::X), 8.into())),
         ))
         .build()
 }
@@ -545,7 +545,7 @@ pub fn bestowed_favors() -> Arc<CardData> {
             you().choose_a_player(PlayerSet::Everyone),
             the_chosen_player().draw_cards(1),
             you().choose_a_player(PlayerSet::Opponents),
-            the_chosen_player().create_tokens(1, TokenDef::creature(1, 1, &[Color::White], &[CreatureType::Soldier])),
+            the_chosen_player().create_tokens(1, TokenDefinition::creature(1, 1, &[Color::White], &[CreatureType::Soldier])),
         ],
     )
 }
@@ -579,7 +579,7 @@ pub fn chosen_champion() -> Arc<CardData> {
         "Choose a creature you control. It gets +2/+2 and gains trample until end of turn.",
         vec![
             you().choose_objects(creatures_you_control(), TargetCount::Exactly(1)),
-            the_chosen_objects().gets(2, 2).and_gains_keyword(KeywordFlag::Trample).until_end_of_turn(),
+            the_chosen_objects().gets(2, 2).and_gains_keyword(FlagKeyword::Trample).until_end_of_turn(),
         ],
     )
 }
@@ -627,7 +627,7 @@ fn choosing_instant(name: &str, text: &'static str, steps: Vec<Effect>) -> Arc<C
 /// one it chose. Gluntch's rulings #1 to #3 are tested on it.
 pub fn three_favors() -> Arc<CardData> {
     let they_put_two_counters =
-        Primitive::AddCounters { counter: CounterType::PlusOnePlusOne, amount: 2.into(), by: PlayerRef::NamedBy(Box::new(the_chosen_player())) };
+        EffectPrimitive::AddCounters { kind: CounterKind::PlusOnePlusOne, amount: 2.into(), put_by: PlayerRef::NamedBy(Box::new(the_chosen_player())) };
     choosing_instant(
         "Three Favors",
         "Choose a player. They put two +1/+1 counters on a creature they control. Choose a second player to draw a card. \
@@ -635,7 +635,7 @@ pub fn three_favors() -> Arc<CardData> {
         vec![
             you().choose_a_player(PlayerSet::Everyone),
             the_chosen_player().choose_objects(creature().and(they_control()), TargetCount::Exactly(1)),
-            Effect::Atom(they_put_two_counters, the_chosen_objects()),
+            Effect::Instruction(they_put_two_counters, the_chosen_objects()),
             you().choose_a_player(PlayerSet::Everyone).excluding_previous_choices(),
             the_chosen_player().draw_cards(1),
             you().choose_a_player(PlayerSet::Everyone).excluding_previous_choices(),
@@ -656,7 +656,7 @@ pub fn prisoners_dilemma_fixture() -> Arc<CardData> {
                 Prisoner's Dilemma Fixture deals 4 damage to each of them. If each opponent chose snitch, Prisoner's Dilemma \
                 Fixture deals 8 damage to each of them. Otherwise, Prisoner's Dilemma Fixture deals 12 damage to each opponent \
                 who chose silence.";
-    let neither = Condition::All(vec![
+    let neither = Condition::AllOf(vec![
         Condition::Not(Box::new(each_opponent_chose(the_word("silence")))),
         Condition::Not(Box::new(each_opponent_chose(the_word("snitch")))),
     ]);

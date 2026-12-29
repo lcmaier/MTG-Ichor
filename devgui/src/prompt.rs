@@ -234,7 +234,7 @@ fn option_view(game: &GameState, option: &DecisionOption) -> OptionView {
         | DecisionOption::CreatureType(_)
         | DecisionOption::CardType(_)
         | DecisionOption::Word(_)
-        | DecisionOption::CounterType(_)
+        | DecisionOption::CounterKind(_)
         | DecisionOption::ManaTypeToPayGeneric(_) => vec![],
     };
     let modes = match option {

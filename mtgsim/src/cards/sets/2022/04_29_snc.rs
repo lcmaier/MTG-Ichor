@@ -7,7 +7,7 @@ use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
 use crate::types::effects::{AmountExpr, PlayerSet};
-use crate::types::keywords::KeywordFlag;
+use crate::types::keywords::FlagKeyword;
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::replacement::{EventPattern, ReplacementDef, Rewrite};
 
@@ -30,7 +30,7 @@ use crate::types::replacement::{EventPattern, ReplacementDef, Rewrite};
 ///
 /// - *If you would mill more cards than are in your library, you mill all
 ///   cards in your library* → CR 609.3's "only as much as possible", in
-///   `Primitive::Mill`.
+///   `EffectPrimitive::Mill`.
 /// - *Damage that would be dealt to you will be prevented even if you can't
 ///   mill twice that many* → the prevention is not conditional on the rider,
 ///   which falls out of §4.1a's queue-then-perform order.
@@ -46,7 +46,7 @@ pub fn angel_of_suffering() -> Arc<CardData> {
         .subtype(Subtype::Creature(CreatureType::Nightmare))
         .subtype(Subtype::Creature(CreatureType::Angel))
         .power_toughness(5, 3)
-        .keyword_flag(KeywordFlag::Flying)
+        .flag_keyword(FlagKeyword::Flying)
         .rules_text(
             "Flying\nIf damage would be dealt to you, prevent that damage and mill twice \
              that many cards.",
@@ -54,7 +54,7 @@ pub fn angel_of_suffering() -> Arc<CardData> {
         .ability(static_replacement("If damage would be dealt to you, prevent that damage and mill twice that many cards.",
             // About a player and no object at all: a `PlayerSet` alone says
             // that, where a `Filter` would have to describe an empty set and
-            // `SourceOnly` would make the Angel shield *itself*.
+            // `ThisObjectOnly` would make the Angel shield *itself*.
             ReplacementDef::new(
                 EventPattern::DealDamage { source: None, combat: None },
                 PlayerSet::You,

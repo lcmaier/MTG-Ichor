@@ -29,7 +29,7 @@ use crate::types::replacement::{EventPattern, ReplacementDef, Rewrite};
 ///
 /// **The instruction is prevented, and one rider is "you and that player each
 /// draw a card"**: one instruction to two players, which CR 121.2c performs
-/// the active player's draw first (`PlayerGroup::you_and_that_player`). The
+/// the active player's draw first (`Players::you_and_that_player`). The
 /// rider carries this effect's applied set (CR 614.5), so the draws it makes
 /// are modified events this cannot apply to again. That is its second ruling:
 /// Thought Reflection doubles the affected player's draw, and this does not
@@ -53,7 +53,7 @@ use crate::types::replacement::{EventPattern, ReplacementDef, Rewrite};
 /// - *"To determine whether a player is instructed to draw multiple once or
 ///   instructed multiple times to draw one card, count how many times the word
 ///   'draw' is used."* → test. Ancestral Recall (pooled) is one "draw" of three
-///   and meets it; two `Primitive::DrawCards(1)` in one resolution are two
+///   and meets it; two `EffectPrimitive::DrawCards(1)` in one resolution are two
 ///   instructions and do not.
 ///   → `one_instruction_of_two_is_a_different_event_from_two_instructions_of_one`
 /// - *"If an effect puts cards into a player's hand without using the word

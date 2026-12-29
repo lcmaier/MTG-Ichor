@@ -185,19 +185,19 @@ fn amount_reads(amount: &AmountExpr) -> PaymentChannels {
     match amount {
         AmountExpr::UnspentMana(_) => Q::POOL,
         AmountExpr::History(..) => Q::HISTORY,
-        AmountExpr::SourceCounters(_) => Q::COUNTERS,
+        AmountExpr::ThisObjectsCounters(_) => Q::COUNTERS,
         AmountExpr::CountOf(set) | AmountExpr::CardTypesAmong(set) => match set {
             ObjectSet::Filter { filter, zones } => Q::of_zones(*zones) | filter_reads(filter),
-            ObjectSet::SourceOnly | ObjectSet::Fixed(_) | ObjectSet::Host => Q::NONE,
+            ObjectSet::ThisObjectOnly | ObjectSet::Fixed(_) | ObjectSet::Host => Q::NONE,
         },
         AmountExpr::Plus(inner, _) | AmountExpr::Multiply(inner, _) => amount_reads(inner),
         // Another object's characteristics, which read what that object's do.
-        AmountExpr::SourcePower | AmountExpr::TriggeringPower(_) | AmountExpr::TriggeringToughness(_) => Q::EVERYTHING,
+        AmountExpr::ThisObjectsPower | AmountExpr::TriggerEventPower(_) | AmountExpr::TriggerEventToughness(_) => Q::EVERYTHING,
         AmountExpr::Fixed(_)
         | AmountExpr::X
         | AmountExpr::AffectedManaValue
         | AmountExpr::StartingLifeTotal
-        | AmountExpr::TriggeringAmount
+        | AmountExpr::TriggerEventAmount
         | AmountExpr::TargetPower
         | AmountExpr::TargetToughness
         | AmountExpr::DamageDealtThisWay
@@ -230,7 +230,7 @@ fn filter_reads(filter: &ObjectFilter) -> PaymentChannels {
         | ObjectFilter::ByController(_)
         | ObjectFilter::ByOwner(_)
         | ObjectFilter::Token
-        | ObjectFilter::NotSource
+        | ObjectFilter::NotThisObject
         | ObjectFilter::TheChosen(_)
         | ObjectFilter::ChosenThisWay(_)
         | ObjectFilter::AnsweredObject(_)
@@ -254,12 +254,12 @@ fn condition_reads(condition: &Condition) -> PaymentChannels {
     use PaymentChannels as Q;
     match condition {
         Condition::Player { fact, .. } | Condition::DefendingPlayer { fact, .. } => player_fact_reads(fact),
-        Condition::All(clauses) => clauses.iter().fold(Q::NONE, |read, clause| read | condition_reads(clause)),
-        Condition::Not(clause) => condition_reads(clause),
+        Condition::AllOf(conditions) => conditions.iter().fold(Q::NONE, |read, condition| read | condition_reads(condition)),
+        Condition::Not(condition) => condition_reads(condition),
         Condition::HostMatches(filter) => filter_reads(filter),
-        Condition::SourceUntapped | Condition::SourceTapped => Q::ITS_OWN_TAPPED_STATUS,
+        Condition::ThisObjectUntapped | Condition::ThisObjectTapped => Q::ITS_OWN_TAPPED_STATUS,
         Condition::CounterCount { .. } => Q::COUNTERS,
-        Condition::ThisTurn(..) | Condition::LastTurn(..) | Condition::SinceYourLastTurn(..) | Condition::ThisGame(..) => Q::HISTORY,
+        Condition::History(..) => Q::HISTORY,
         Condition::SpellWasKicked
         | Condition::ModeChosen(_)
         | Condition::CounterCountReached { .. }
@@ -286,7 +286,7 @@ fn modification_reads(modification: &EffectModification) -> PaymentChannels {
         SetPowerToughness { power, toughness } | ModifyPowerToughness { power, toughness } => pt_reads(power) | pt_reads(toughness),
         CopyFrom(_) | SetController(_) | AddType(_) | RemoveType(_) | SetTypes(_) | AddSubtype(_) | RemoveSubtype(_)
         | SetSubtypes(_) | AddSupertype(_) | RemoveSupertype(_) | SetSupertypes(_) | AddColor(_) | SetColors(_)
-        | RemoveAllColors | GrantKeywordFlag(_) | RemoveKeywordFlag(_) | GrantAbility(_) | LoseAbility(_) | LoseAllAbilities
+        | RemoveAllColors | GrantFlagKeyword(_) | LoseFlagKeyword(_) | GrantAbility(_) | LoseAbility(_) | LoseAllAbilities
         | SwitchPowerToughness => PaymentChannels::NONE,
     }
 }
@@ -537,7 +537,7 @@ impl GameState {
     fn row_reads(&self, row: &ContinuousEffect) -> PaymentChannels {
         let filter = match &row.affected_objects {
             ObjectSet::Filter { filter, .. } => filter_reads(filter),
-            ObjectSet::SourceOnly | ObjectSet::Fixed(_) | ObjectSet::Host => PaymentChannels::NONE,
+            ObjectSet::ThisObjectOnly | ObjectSet::Fixed(_) | ObjectSet::Host => PaymentChannels::NONE,
         };
         let condition = match row.origin {
             EffectOrigin::Resolution => PaymentChannels::NONE,

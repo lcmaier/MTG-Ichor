@@ -17,10 +17,10 @@ use mtgsim::test_support::{
 };
 use mtgsim::types::card_types::{CardType, LandType, Subtype};
 use mtgsim::types::effects::{
-    AffectedSet, AmountExpr, Condition, Duration, Effect, EffectRecipient, ObjectFilter, PlayerFact, PlayerRef, PlayerSet, Primitive,
+    AffectedSet, AmountExpr, Condition, Duration, Effect, EffectRecipient, ObjectFilter, PlayerFact, PlayerRef, PlayerSet, EffectPrimitive,
 };
 use mtgsim::types::ids::PlayerId;
-use mtgsim::types::keywords::KeywordFlag;
+use mtgsim::types::keywords::FlagKeyword;
 use mtgsim::types::replacement::{AmountRewrite, EventPattern, ReplacementDef, Rewrite};
 use mtgsim::types::restriction::{Restriction, RestrictionDef};
 use std::sync::Arc;
@@ -58,7 +58,7 @@ fn life_changed_by_gaining(game: &mut GameState, player: PlayerId, n: u64) -> i6
     let before = game.players[player].life_total;
     let source = put_in_hand(game, CardDataBuilder::new("Fixture").build(), player);
     let ctx = ResolutionContext::untargeted(source, player, mtgsim::events::cause::GeneratedBy::Spell);
-    let effect = Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(n)), EffectRecipient::Controller);
+    let effect = Effect::Instruction(EffectPrimitive::GainLife(AmountExpr::Fixed(n)), EffectRecipient::Controller);
     game.resolve_effect(&effect, &ctx, &test_dp()).expect("resolving");
     game.players[player].life_total - before
 }
@@ -150,16 +150,16 @@ fn a_layer_change_beside_one_under_its_own_as_long_as_each_apply_as_their_clause
         &mut game,
         two_two_with(vec![
             this_object().gets(1, 1).into_static_body(),
-            as_long_as(you_control_a_forest(), this_object().gains_keyword(KeywordFlag::Trample)),
+            as_long_as(you_control_a_forest(), this_object().gains_keyword(FlagKeyword::Trample)),
         ]),
         0,
     );
 
     assert_eq!(get_effective_power(&game, bear), Some(3));
-    assert!(!has_keyword(&game, bear, KeywordFlag::Trample), "no Forest: no trample");
+    assert!(!has_keyword(&game, bear, FlagKeyword::Trample), "no Forest: no trample");
     place_forest(&mut game, 0);
     assert_eq!(get_effective_power(&game, bear), Some(3), "the unconditional change is untouched");
-    assert!(has_keyword(&game, bear, KeywordFlag::Trample), "a Forest: trample");
+    assert!(has_keyword(&game, bear, FlagKeyword::Trample), "a Forest: trample");
 }
 
 /// The prohibition gate's granted leg: a Layer 6 grant of an ability with a
@@ -171,8 +171,8 @@ fn a_layer_change_beside_one_under_its_own_as_long_as_each_apply_as_their_clause
 fn a_granted_ability_with_several_kinds_is_found_by_the_gate_it_carries() {
     let mut game = setup_game(2);
     let granted: AbilityDef = textless_static(Effect::Sequence(vec![this_object().gets(1, 0).into_static_body(), cant_gain_life()]));
-    let grantor = textless_static(Effect::Atom(
-        Primitive::GrantAbility(Arc::new(granted), Duration::WhileSourceOnBattlefield),
+    let grantor = textless_static(Effect::Instruction(
+        EffectPrimitive::GrantAbility(Arc::new(granted), Duration::WhileThisObjectOnBattlefield),
         EffectRecipient::FilteredPermanents(ObjectFilter::And(
             Box::new(ObjectFilter::ByType(CardType::Creature)),
             Box::new(ObjectFilter::ByController(PlayerRef::You)),

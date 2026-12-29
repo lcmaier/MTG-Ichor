@@ -122,7 +122,7 @@ pub fn draw_two_instead(place: Option<DrawFilter>) -> ReplacementDef {
 /// - **"shuffle it into its owner's library instead"** is a substitute event
 ///   plus the rest of the instruction: `ZoneChangeTo { Library }` moves it,
 ///   and the shuffle is the `then`, resolved after the move (CR 615.5's
-///   shape). `Primitive::ShuffleLibrary` with an `Implicit` recipient
+///   shape). `EffectPrimitive::ShuffleLibrary` with a `NoneNamed` recipient
 ///   is "its owner's library" — the source's owner — and moves nothing, which
 ///   is CR 701.24c: a commander's CR 903.9b can send the card to the command
 ///   zone *instead* of the library, and its owner's library is shuffled all
@@ -144,7 +144,7 @@ pub fn shuffles_into_library_from_anywhere(rules_text: &'static str) -> AbilityD
                     change: ZoneChangePattern { from: None, to: Some(Zone::Graveyard), act: None },
                     object: None,
                 },
-                ObjectSet::SourceOnly,
+                ObjectSet::ThisObjectOnly,
                 Rewrite::Instead(GameActionTemplate::ZoneChangeTo { to: Zone::Library }),
             )
             .with_then(this_object().shuffle_their_library()),

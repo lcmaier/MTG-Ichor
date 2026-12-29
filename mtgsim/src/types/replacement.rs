@@ -1,8 +1,8 @@
 //! Replacement and prevention effects (CR 614, 615) — the type surface.
 //!
-//! A replacement effect is neither a `ContinuousEffect` nor a `Primitive`. It
+//! A replacement effect is neither a `ContinuousEffect` nor an `EffectPrimitive`. It
 //! does not apply in a layer, so it cannot be a registry row; it does not run
-//! at resolution, so it is not an `Effect::Atom`. It gets its own type, reached
+//! at resolution, so it is not an `Effect::Instruction`. It gets its own type, reached
 //! through [`Effect::Replacement`](crate::types::effects::Effect::Replacement).
 //!
 //! The pipeline that consumes these lives in `engine::replacement`; this module
@@ -32,8 +32,8 @@
 //! `Effect` tree — no new vocabulary at all.
 
 use crate::types::effects::{
-    AffectedSet, AmountExpr, CharacteristicEdit, CounterType, Effect, ObjectFilter, PlayerRef,
-    PlayerSet, TokenDef,
+    AffectedSet, AmountExpr, CharacteristicChange, CounterKind, Effect, ObjectFilter, PlayerRef,
+    PlayerSet, TokenDefinition,
 };
 use crate::state::game_state::{PhaseType, StepType};
 use crate::types::ids::{ObjectId, ObjectRef, PlayerId};
@@ -62,7 +62,7 @@ pub struct ReplacementDef {
     /// Kalitas protects nothing it applies to.
     ///
     /// The object half reuses the layer system's `ObjectSet`, and the reuse is
-    /// load-bearing: `SourceOnly` vs. `Filter` is exactly CR 614.12's "affects
+    /// load-bearing: `ThisObjectOnly` vs. `Filter` is exactly CR 614.12's "affects
     /// only that permanent (as opposed to a general subset of permanents that
     /// includes it)". If a future refactor collapses those variants, 614.12
     /// breaks silently (`replacement-architecture.md` §11 item 2). The player
@@ -407,10 +407,10 @@ pub enum EventPattern {
     /// **Its own arm, bearing the action's name, not a direction flag on a
     /// shared one**: a rewrite cannot say which direction a pattern watches (a
     /// `Prevent` or a restriction carries no `Plus`), and a putter field is
-    /// meaningless on a removal. The names are `GameAction`'s and `Primitive`'s,
+    /// meaningless on a removal. The names are `GameAction`'s and `EffectPrimitive`'s,
     /// as every other arm's are (`DealDamage`, `CreateTokens`, `PlayerLoses`).
     AddCounters {
-        counter: Option<CounterType>,
+        counter: Option<CounterKind>,
         /// Who is putting the counters on — Vorinclex's "if *you* would put"
         /// and "if *an opponent* would put", asked of `AddCounters::by` and,
         /// for an entry, of each row's putter (CR 122.6a: the effect's named
@@ -433,7 +433,7 @@ pub enum EventPattern {
     /// error at every reader until it is answered, not a pattern that
     /// silently matches nothing.
     RemoveCounters {
-        counter: Option<CounterType>,
+        counter: Option<CounterKind>,
     },
 
     /// CR 614.1b / 614.10 — "skip your next turn". The event's subject is the
@@ -564,7 +564,7 @@ pub enum EventPattern {
     /// `kind` is the printed constraint on *which* tokens — "creature tokens"
     /// (Divine Visitation, Ojer Taq, Jinnie Fay), "Treasure tokens" (Xorn),
     /// "a Clue, Food, or Treasure token" (Academy Manufactor) — matched
-    /// against each [`TokenDef`] of the creation, because the tokens do not
+    /// against each [`TokenDefinition`] of the creation, because the tokens do not
     /// exist as objects when the pattern is asked. `None` is "one or more
     /// tokens" of any kind. A rewrite on this pattern touches only the defs
     /// the kind matches: Divine Visitation leaves a Clue alone.
@@ -580,7 +580,7 @@ pub enum EventPattern {
 
 /// Which tokens a creation pattern or rewrite is about — CR 614.16's "one
 /// or more *creature* tokens", "*Treasure* tokens" — asked of a
-/// [`TokenDef`] rather than of an object, since at the moment a creation is
+/// [`TokenDefinition`] rather than of an object, since at the moment a creation is
 /// proposed its tokens are descriptions and not yet objects.
 ///
 /// Every listed type must be among the def's types; any one listed subtype
@@ -603,7 +603,7 @@ impl TokenKind {
         TokenKind { types: Vec::new(), subtypes }
     }
 
-    pub fn matches(&self, def: &TokenDef) -> bool {
+    pub fn matches(&self, def: &TokenDefinition) -> bool {
         self.types.iter().all(|t| def.types.contains(t))
             && (self.subtypes.is_empty() || self.subtypes.iter().any(|s| def.subtypes.contains(s)))
     }
@@ -616,7 +616,7 @@ impl TokenKind {
 /// - [`Self::object`] is **CR 609.7a's chosen source**: "the source is chosen
 ///   when the effect is created". A card authors `None` and the resolution
 ///   that creates the row overwrites it with what the player picked
-///   (`Primitive::CreateReplacement` with `PatternFill::ChosenDamageSource`).
+///   (`EffectPrimitive::CreateReplacement` with `PatternFill::ChosenDamageSource`).
 ///   A static ability leaves it `None` forever — Guardian Seraph chooses
 ///   nothing.
 /// - [`Self::filter`] is **CR 609.7b and 609.7c's property**, and it is
@@ -648,7 +648,7 @@ impl TokenKind {
 ///
 /// **`ObjectSet` is not reusable for this**, which is worth saying because
 /// the shapes rhyme. That type answers "which objects is this effect around",
-/// and its `SourceOnly`/`Host`/`Fixed` arms are all about the effect's own
+/// and its `ThisObjectOnly`/`Host`/`Fixed` arms are all about the effect's own
 /// source; this one answers "which object dealt the damage", where the same
 /// three words would mean something else.
 #[derive(Debug, Clone, PartialEq)]
@@ -943,7 +943,7 @@ pub enum Rewrite {
     /// creatures devoured this way" is `PerChosen::Count`. **Sweep is not one of these** —
     /// "return any number of Mountains you control to their owner's hand" is an
     /// instruction of a resolving spell, not a modification of an entry, so it
-    /// is a `Primitive` and never reaches CR 614.13.
+    /// is an `EffectPrimitive` and never reaches CR 614.13.
     ///
     /// **Not an `EnterWith` with a rider.** A `then` runs *after* the performed
     /// event (§4.1a, CR 615.5), and these moves happen while the effect is
@@ -1097,7 +1097,7 @@ pub enum RetargetSpec {
 /// So it is **authored, never inferred**, and this type has no `Default`:
 /// Ghosts of the Innocent rounds down, Gisela rounds up and Dark Sphere rounds
 /// down, each saying so in its own text. The same doctrine as `Duration` on
-/// `Primitive::Restrict` — a wrong default here is a rules bug wearing a style
+/// `EffectPrimitive::Restrict` — a wrong default here is a rules bug wearing a style
 /// choice's clothes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Rounding {
@@ -1288,7 +1288,7 @@ impl AmountRewrite {
 /// ~20 "as ~ enters, choose" cards with a board consequence are the same five
 /// fields.
 ///
-/// **`from` is a zone and not a `SelectionFilter`**, because
+/// **`from` is a zone and not an `ObjectOrPlayerFilter`**, because
 /// `oracle::legality::enumerate_legal_selections` enumerates the battlefield,
 /// the stack and players and has no graveyard leaf. Adding one is the job
 /// `codebase-state.md` item 46 sizes, and it is not this arm's.
@@ -1323,7 +1323,7 @@ pub struct AuxiliaryMove {
     /// Devour 3 is `Some((PlusOnePlusOne, PerChosen::Fixed(3)))`; Sutured
     /// Ghoul is `None`, because its power and toughness come from a *linked*
     /// ability (CR 614.14, 607) and not from the entry.
-    pub per_chosen: Option<(CounterType, PerChosen)>,
+    pub per_chosen: Option<(CounterKind, PerChosen)>,
 }
 
 /// How many counters any CR 614.13 move ([`AuxiliaryMove`]) gives the
@@ -1370,7 +1370,7 @@ pub struct EnterModsTemplate {
 
     /// CR 614.1c — what the permanent enters as: Master Biomancer's "as a
     /// Mutant in addition to its other types".
-    pub edits: Vec<CharacteristicEdit>,
+    pub edits: Vec<CharacteristicChange>,
 
     /// CR 614.12 — "you may pay [cost]. If you don't, [the rest of this]": a
     /// shockland's 2 life. Its controller is offered the payment as the
@@ -1384,7 +1384,7 @@ pub struct EnterModsTemplate {
 /// number — the authored half of [`EntryCounters`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct EntryCountersTemplate {
-    pub counter: CounterType,
+    pub counter: CounterKind,
     pub amount: AmountExpr,
     /// CR 122.6a's first sentence — the effect "may specify which player puts
     /// those counters on it". `None` is the rule's default, the object's
@@ -1425,12 +1425,12 @@ impl EnterModsTemplate {
     }
 
     /// CR 122.6a — "this permanent enters with `n` `counter` counters on it".
-    pub fn with_counters(counter: CounterType, n: u32) -> Self {
+    pub fn with_counters(counter: CounterKind, n: u32) -> Self {
         Self::with_counter_amount(counter, AmountExpr::Fixed(n as u64))
     }
 
     /// CR 122.6a with an amount the board decides — Master Biomancer.
-    pub fn with_counter_amount(counter: CounterType, amount: AmountExpr) -> Self {
+    pub fn with_counter_amount(counter: CounterKind, amount: AmountExpr) -> Self {
         EnterModsTemplate {
             status: None,
             counters: vec![EntryCountersTemplate { counter, amount, by: None, optional: false }],
@@ -1507,7 +1507,7 @@ pub enum CopyDonor {
     /// target, so hexproof does not apply, and the entering object's
     /// controller makes it (CR 707.6). The def's `optional` is the text's
     /// "you may", asked inside the choice: declining is choosing none.
-    Chosen(crate::types::effects::SelectionFilter),
+    Chosen(crate::types::effects::ObjectOrPlayerFilter),
     /// The effect's own source: Essence of the Wild's "this creature".
     ThisObject,
     /// The permanent the effect's source is attached to: Infinite
@@ -1573,7 +1573,7 @@ pub struct EnterMods {
     /// CR 614.1c — the characteristic edits the permanent enters as, in the
     /// order the effects applied, which is the order the board applies them
     /// in. Not copiable (CR 707.2's last sentence). Shared for `copy`'s reason.
-    pub edits: Option<std::sync::Arc<[CharacteristicEdit]>>,
+    pub edits: Option<std::sync::Arc<[CharacteristicChange]>>,
 
     /// CR 303.4f — what the permanent enters attached to: an Aura spell's
     /// target, or what its controller chose as an Aura enters by any other
@@ -1618,7 +1618,7 @@ pub enum TapStatus {
 /// who puts it on (CR 122.6a).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct EntryCounters {
-    pub counter: CounterType,
+    pub counter: CounterKind,
     pub n: u32,
     /// The player putting them on, when the effect specified one. `None` is
     /// CR 122.6a's default — "the object's controller puts those counters on
@@ -1659,7 +1659,7 @@ impl EnterMods {
 
     /// CR 122.6a — "this permanent enters with `n` `counter` counters on it",
     /// put on by its controller.
-    pub fn with_counters(counter: CounterType, n: u32) -> Self {
+    pub fn with_counters(counter: CounterKind, n: u32) -> Self {
         EnterMods { counters: vec![EntryCounters { counter, n, by: None }], ..EnterMods::NONE }
     }
 
@@ -1695,11 +1695,11 @@ impl EnterMods {
             }
         }
         if other.attached_to.is_some() {
-            // NOT REPLACEABLE: the proposal's seed; the entry's performer attaches.
+            // ALLOW(write, not replaceable): the proposal's seed; the entry's performer attaches.
             self.attached_to = other.attached_to;
         }
         if other.attacking.is_some() {
-            // NOT REPLACEABLE: the proposal's seed; the entry's performer writes it.
+            // ALLOW(write, not replaceable): the proposal's seed; the entry's performer writes it.
             self.attacking.clone_from(&other.attacking);
         }
         if let Some(more) = &other.edits {
@@ -1785,7 +1785,7 @@ pub enum GameActionTemplate {
     /// instead remove a shield counter from it" and 122.1d's "If a permanent
     /// with a stun counter on it would become untapped, instead remove a stun
     /// counter from it".
-    RemoveCountersFromAffected { counter: CounterType, n: u32 },
+    RemoveCountersFromAffected { counter: CounterKind, n: u32 },
 
     /// Draw instead (CR 121.2a) — the substitute for an individual draw, and
     /// it is the **instruction**, not another individual draw.
@@ -1852,7 +1852,7 @@ pub enum GameActionTemplate {
     /// def, and the printed answer is a named token — a template's business,
     /// not arithmetic's.
     CreateTokens {
-        def: TokenDef,
+        def: TokenDefinition,
         count: TemplateAmount,
         mode: TokenSubstitution,
     },
@@ -2048,7 +2048,7 @@ impl ReplacementDef {
     pub fn action_kinds_in_place(&self) -> GameActionKindMask {
         let kinds = self.pattern.action_kinds();
         match self.affected.objects {
-            crate::types::effects::ObjectSet::SourceOnly => kinds.without(GameActionKind::EnterBattlefield),
+            crate::types::effects::ObjectSet::ThisObjectOnly => kinds.without(GameActionKind::EnterBattlefield),
             _ => kinds,
         }
     }
@@ -2158,18 +2158,18 @@ impl ReplacementDef {
 /// instances against a context that holds one, and the tap and the combat
 /// removal would silently find nothing.
 pub fn regeneration_rider() -> Effect {
-    use crate::types::effects::{EffectRecipient, ObjectFilter, Primitive, SelectionFilter,
+    use crate::types::effects::{EffectRecipient, ObjectFilter, EffectPrimitive, ObjectOrPlayerFilter,
                                 TargetCount};
     Effect::Sequence(vec![
-        Effect::Atom(
-            Primitive::RemoveAllDamage,
+        Effect::Instruction(
+            EffectPrimitive::RemoveAllDamage,
             EffectRecipient::Target(
-                SelectionFilter::Permanent(ObjectFilter::All),
+                ObjectOrPlayerFilter::Permanent(ObjectFilter::All),
                 TargetCount::Exactly(1),
             ),
         ),
-        Effect::Atom(Primitive::Tap, EffectRecipient::SameInstanceAs(0)),
-        Effect::Atom(Primitive::RemoveFromCombat, EffectRecipient::SameInstanceAs(0)),
+        Effect::Instruction(EffectPrimitive::Tap, EffectRecipient::SameTargetInstanceAs(0)),
+        Effect::Instruction(EffectPrimitive::RemoveFromCombat, EffectRecipient::SameTargetInstanceAs(0)),
     ])
 }
 
@@ -2294,27 +2294,27 @@ mod tests {
 
         let that_damage = ReplacementDef::new(
             EventPattern::DealDamage { source: None, combat: None },
-            ObjectSet::SourceOnly,
+            ObjectSet::ThisObjectOnly,
             Rewrite::Prevent,
         );
         assert!(that_damage.is_prevention());
         assert!(ReplacementDef::new(
             EventPattern::DealDamage { source: None, combat: None },
-            ObjectSet::SourceOnly,
+            ObjectSet::ThisObjectOnly,
             Rewrite::Amount(AmountRewrite::PreventHalf(Rounding::Up)),
         )
         .is_prevention());
 
         let doubler = ReplacementDef::new(
             EventPattern::DealDamage { source: None, combat: None },
-            ObjectSet::SourceOnly,
+            ObjectSet::ThisObjectOnly,
             Rewrite::Amount(AmountRewrite::Multiplier(2)),
         );
         assert!(!doubler.is_prevention());
 
         let regeneration = ReplacementDef::new(
             EventPattern::Destroy { source: None },
-            ObjectSet::SourceOnly,
+            ObjectSet::ThisObjectOnly,
             Rewrite::Prevent,
         )
         .once()
@@ -2392,7 +2392,7 @@ mod tests {
     fn new_defs_name_no_player() {
         let def = ReplacementDef::new(
             EventPattern::DealDamage { source: None, combat: None },
-            ObjectSet::SourceOnly,
+            ObjectSet::ThisObjectOnly,
             Rewrite::Prevent,
         );
         assert_eq!(def.affected.players, PlayerSet::Nobody);

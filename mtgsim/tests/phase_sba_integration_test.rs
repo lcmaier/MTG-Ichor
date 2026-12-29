@@ -24,7 +24,7 @@ use mtgsim::state::game_state::GameState;
 use mtgsim::test_support::{
     put_in_hand, put_on_battlefield, setup_two_player_game, test_ctx, test_dp, vanilla_creature, reanimate,
 };
-use mtgsim::types::effects::CounterType;
+use mtgsim::types::effects::CounterKind;
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayer, ObjectOrPlayerId};
 use mtgsim::types::mana::ManaType;
 use mtgsim::decision::question::{Question, DecisionOption};
@@ -61,7 +61,7 @@ fn cast_battlegrowth_at_the_only_creature(game: &mut GameState, player: usize) -
 /// its +1/+1 removal, which the -1/-1 removal of as many matches.
 fn annihilations(game: &GameState) -> Vec<(ObjectId, u32)> {
     let annihilating = EventCause::StateBasedAction(StateBasedAction::CountersAnnihilate);
-    let removed = |kind: CounterType| -> Vec<(ObjectId, u32)> {
+    let removed = |kind: CounterKind| -> Vec<(ObjectId, u32)> {
         game.recorded_events()
             .records()
             .iter()
@@ -76,8 +76,8 @@ fn annihilations(game: &GameState) -> Vec<(ObjectId, u32)> {
             })
             .collect()
     };
-    let pluses = removed(CounterType::PlusOnePlusOne);
-    assert_eq!(pluses, removed(CounterType::MinusOneMinusOne), "as many of each kind (CR 704.5q)");
+    let pluses = removed(CounterKind::PlusOnePlusOne);
+    assert_eq!(pluses, removed(CounterKind::MinusOneMinusOne), "as many of each kind (CR 704.5q)");
     pluses
 }
 
@@ -104,7 +104,7 @@ fn test_battlegrowth_and_chainbreaker_reach_counter_annihilation() {
     // sees a 1/1 and the -1/-1 half of CR 704.5q is on the battlefield.
     let chain = reanimate(&mut game, chainbreaker(), 0);
     assert_eq!(
-        game.battlefield[&chain].counter_count(CounterType::MinusOneMinusOne),
+        game.battlefield[&chain].counter_count(CounterKind::MinusOneMinusOne),
         2
     );
     assert!(
@@ -117,8 +117,8 @@ fn test_battlegrowth_and_chainbreaker_reach_counter_annihilation() {
     // The +1/+1 counter landed and was annihilated against one -1/-1, leaving
     // the other. Both counts, because `min` has to take from each kind.
     let entry = &game.battlefield[&chain];
-    assert_eq!(entry.counter_count(CounterType::PlusOnePlusOne), 0);
-    assert_eq!(entry.counter_count(CounterType::MinusOneMinusOne), 1);
+    assert_eq!(entry.counter_count(CounterKind::PlusOnePlusOne), 0);
+    assert_eq!(entry.counter_count(CounterKind::MinusOneMinusOne), 1);
     assert_eq!(annihilations(&game), vec![(chain, 1)]);
 
     // Layer 7d reads what survived: a 3/3 with one -1/-1 counter left.
@@ -137,8 +137,8 @@ fn test_a_second_battlegrowth_annihilates_the_last_counter() {
     cast_battlegrowth_at_the_only_creature(&mut game, 0);
 
     let entry = &game.battlefield[&chain];
-    assert_eq!(entry.counter_count(CounterType::PlusOnePlusOne), 0);
-    assert_eq!(entry.counter_count(CounterType::MinusOneMinusOne), 0);
+    assert_eq!(entry.counter_count(CounterKind::PlusOnePlusOne), 0);
+    assert_eq!(entry.counter_count(CounterKind::MinusOneMinusOne), 0);
     assert_eq!(
         annihilations(&game),
         vec![(chain, 1), (chain, 1)],
@@ -164,7 +164,7 @@ fn test_a_lone_plus_one_counter_survives_the_sweep() {
 
     let entry = &game.battlefield[&chain];
     assert_eq!(
-        entry.counter_count(CounterType::PlusOnePlusOne),
+        entry.counter_count(CounterKind::PlusOnePlusOne),
         1,
         "CR 704.5q removes pairs, and there is no -1/-1 left to pair with"
     );
@@ -184,7 +184,7 @@ fn test_battlegrowth_reaches_an_opponents_chainbreaker() {
 
     assert_eq!(annihilations(&game), vec![(chain, 1)]);
     assert_eq!(
-        game.battlefield[&chain].counter_count(CounterType::MinusOneMinusOne),
+        game.battlefield[&chain].counter_count(CounterKind::MinusOneMinusOne),
         1
     );
 }
@@ -201,7 +201,7 @@ fn test_one_sign_alone_never_annihilates() {
     game.check_state_based_actions(&test_dp()).unwrap();
 
     assert_eq!(
-        game.battlefield[&shimmerer].counter_count(CounterType::PlusOnePlusOne),
+        game.battlefield[&shimmerer].counter_count(CounterKind::PlusOnePlusOne),
         3
     );
     assert!(annihilations(&game).is_empty());

@@ -6,7 +6,7 @@ use crate::cards::authoring::{copy, nonlegendary_creature, spell_ability, target
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::CardType;
 use crate::types::colors::Color;
-use crate::types::effects::{CopyRoles, SelectionFilter};
+use crate::types::effects::{CopyRoles, ObjectOrPlayerFilter};
 use crate::types::mana::{ManaCost, ManaType};
 
 /// Cytoshape — {1}{G}{U}
@@ -53,7 +53,7 @@ pub fn cytoshape() -> Arc<CardData> {
         )
         .ability(spell_ability(
             "Choose a nonlegendary creature on the battlefield. Target creature becomes a copy of that creature until end of turn.",
-            copy(target_creature(), CopyRoles::RecipientsCopyChosen(SelectionFilter::Permanent(nonlegendary_creature())), Vec::new())
+            copy(target_creature(), CopyRoles::RecipientsCopyChosen(ObjectOrPlayerFilter::Permanent(nonlegendary_creature())), Vec::new())
                 .until_end_of_turn(),
         ))
         .build()

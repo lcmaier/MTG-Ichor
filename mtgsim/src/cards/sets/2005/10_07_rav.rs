@@ -9,7 +9,7 @@ use crate::cards::authoring::{
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, CreatureType, EnchantmentType, Subtype};
 use crate::types::colors::Color;
-use crate::types::effects::{EffectRecipient, ObjectSet, PlayerSet, TokenDef};
+use crate::types::effects::{EffectRecipient, ObjectSet, PlayerSet, TokenDefinition};
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::replacement::{AmountRewrite, EventPattern, ReplacementDef, Rewrite, Rounding};
 use crate::types::triggers::TriggerSubject;
@@ -57,7 +57,7 @@ pub fn bramble_elemental() -> Arc<CardData> {
                     with_subtype(Subtype::Enchantment(EnchantmentType::Aura)),
                     TriggerSubject::ThisObject,
                 ),
-                you().create_tokens(2, TokenDef::creature(1, 1, &[Color::Green], &[CreatureType::Saproling])),
+                you().create_tokens(2, TokenDefinition::creature(1, 1, &[Color::Green], &[CreatureType::Saproling])),
             ),
         ))
         .build()
@@ -208,10 +208,10 @@ pub fn ghosts_of_the_innocent() -> Arc<CardData> {
 /// structural rule can decide. Written the way this crate encoded cards before
 /// A4i, this card's effect tree is the same as **Act of Treason**'s — three
 /// atoms, every recipient `Target(Creature, Exactly(1))`, differing only in the
-/// `Primitive`, which says what happens and never to whom. Act of Treason is
+/// `EffectPrimitive`, which says what happens and never to whom. Act of Treason is
 /// **one** instance ("target creature", then "that creature", then "it") and
 /// this is **three**. The difference is in the printed text and nowhere in the
-/// tree, so the card carries it — see `EffectRecipient::SameInstanceAs`.
+/// tree, so the card carries it — see `EffectRecipient::SameTargetInstanceAs`.
 ///
 /// In `PERFORMANCE_POOL`, and why: several-clause casting is a new engine path
 /// (`engineering-practices.md#cards-and-pools`), and this is the cheapest card

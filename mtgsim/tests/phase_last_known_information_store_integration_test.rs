@@ -17,7 +17,7 @@ use mtgsim::test_support::{
     put_in_command_zone, put_in_exile, put_in_graveyard, put_in_hand, put_in_library, put_on_battlefield,
     put_spell_on_stack, setup_game, setup_two_player_game, test_ctx, test_dp, vanilla_creature,
 };
-use mtgsim::types::effects::{AmountExpr, Effect, EffectRecipient, Primitive, SelectionFilter, TargetCount};
+use mtgsim::types::effects::{AmountExpr, Effect, EffectRecipient, EffectPrimitive, ObjectOrPlayerFilter, TargetCount};
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, ObjectRef, PlayerId};
 use mtgsim::types::mana::ManaType;
 use mtgsim::types::triggers::{DelayedDuration, DelayedProvenance, DelayedTriggerTemplate, DelayedTurn, Referred, TriggerTurn};
@@ -37,7 +37,7 @@ fn counter(game: &mut GameState, spell: ObjectId, player: PlayerId) {
         replaced_event: None,
         trigger: None,
     };
-    let effect = Effect::Atom(Primitive::CounterSpell, EffectRecipient::Target(SelectionFilter::Spell, TargetCount::Exactly(1)));
+    let effect = Effect::Instruction(EffectPrimitive::CounterSpell, EffectRecipient::Target(ObjectOrPlayerFilter::Spell, TargetCount::Exactly(1)));
     game.resolve_effect(&effect, &ctx, &test_dp()).expect("it resolves");
 }
 
@@ -149,7 +149,7 @@ fn read_by_a_keeper(game: &mut GameState, object: ObjectRef) {
     let template = DelayedTriggerTemplate {
         def: Arc::new(whenever(
             at_beginning_of(StepType::End, Whose::Each),
-            Effect::Atom(Primitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller),
+            Effect::Instruction(EffectPrimitive::GainLife(AmountExpr::Fixed(1)), EffectRecipient::Controller),
         )),
         duration: DelayedDuration::Once,
         turn: DelayedTurn::NoneNamed,

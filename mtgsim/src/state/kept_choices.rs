@@ -8,7 +8,7 @@
 //! and readers. `tests.rs` checks them against the whole history of choose
 //! steps, and a new method here joins that check in the same commit.
 
-use crate::types::effects::{ChoiceAnswer, ChoiceKind, KeptChoice};
+use crate::types::effects::{ChoiceAnswer, ChoiceKind};
 
 /// Which answers of the earlier choices of a kind a later step takes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -19,6 +19,20 @@ pub enum AnswerScope {
     /// Every choice of the kind since the last one that did not exclude
     /// previous choices: "each player chosen this way".
     AllChoices,
+}
+
+/// What one choose step did as its object resolved (CR 608.2d): an answer
+/// for each player it asked, in the order they answered (CR 101.4). Asking
+/// players in turn order, the step opens it empty before its first
+/// question, so its later questions read the answers so far; one chooser
+/// gives one answer.
+#[derive(Debug, Clone, PartialEq)]
+pub struct KeptChoice {
+    pub kind: ChoiceKind,
+    /// `None`: the step ran and its choice was never made (CR 608.2b). A
+    /// step that asked nobody in turn order, and objects with none to choose
+    /// among, are answers that chose nothing.
+    pub answers: Option<Vec<ChoiceAnswer>>,
 }
 
 /// The choices a resolving object has made, a record for each choose step

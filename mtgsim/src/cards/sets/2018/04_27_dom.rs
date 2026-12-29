@@ -2,11 +2,11 @@
 
 use std::sync::Arc;
 
-use crate::cards::authoring::{dies, host, return_to_hand, static_ability, triggered_ability, triggering_object, whenever};
+use crate::cards::authoring::{dies, host, return_to_hand, static_ability, triggered_ability, trigger_event_object, whenever};
 use crate::objects::card_data::{CardData, CardDataBuilder};
 use crate::types::card_types::{CardType, EnchantmentType, Subtype};
 use crate::types::colors::Color;
-use crate::types::effects::SelectionFilter;
+use crate::types::effects::ObjectOrPlayerFilter;
 use crate::types::mana::{ManaCost, ManaType};
 use crate::types::triggers::{EventRole, TriggerSubject};
 
@@ -40,7 +40,7 @@ pub fn demonic_vigor() -> Arc<CardData> {
         .card_type(CardType::Enchantment)
         .subtype(Subtype::Enchantment(EnchantmentType::Aura))
         .rules_text("Enchant creature\nEnchanted creature gets +1/+1.\nWhen enchanted creature dies, return that card to its owner's hand.")
-        .enchant_filter(SelectionFilter::Creature)
+        .enchant_filter(ObjectOrPlayerFilter::Creature)
         .ability(static_ability(
             "Enchanted creature gets +1/+1.",
             host().gets(1, 1),
@@ -49,7 +49,7 @@ pub fn demonic_vigor() -> Arc<CardData> {
             text,
             whenever(
                 dies(TriggerSubject::Host),
-                return_to_hand(triggering_object(EventRole::Object)),
+                return_to_hand(trigger_event_object(EventRole::Object)),
             ),
         ))
         .build()

@@ -234,7 +234,7 @@ landed row's landed sentences.
 | `divided-among-targets` | ✅ 2026-11-03 (PR #308) — **CR 601.2d, an effect divided among its targets**, as-built in `choices-architecture.md` | A second mechanism rather than a second clause, which is why A4i split it out; built inside `modes-plus-choice-kinds` since a division is one more choice kind, and three `tdc` cards divide | 1 |
 | A4m | ✅ 2026-09-18 (PR #165) — `EngineCounters` renamed `Diagnostics`, and `GameState.counters` `game.diagnostics` |  | 1 |
 | A4n | ✅ 2026-09-18 (PR #166) — the instance list computed once, in `CardDataBuilder::build`, and stored |  | 1 |
-| A4o | ✅ 2026-09-18 (PR #163) — `SelectionFilter::Spell` no longer accepts an activated ability on the stack (main item 159) |  | 1 |
+| A4o | ✅ 2026-09-18 (PR #163) — `ObjectOrPlayerFilter::Spell` no longer accepts an activated ability on the stack (main item 159) |  | 1 |
 | A4p | ✅ 2026-09-18 (PR #164) — the `Player` and `Any` arms no longer count or offer a seat that has left the game (main item 160) |  | 1 |
 | A4q | ✅ 2026-09-18 (PR #167) — identical clauses that read no earlier instance checked once |  | 1 |
 | A4k | ✅ 2026-09-18 (PR #169) — `backlog.md` §2.22 rewritten as the middleware census, with main items 161–165 |  | 1 |
@@ -607,7 +607,7 @@ free is the internal arrows.
 | §2.2 linked abilities | the O-Ring pattern, "the chosen [value]" cards, kicker's second half | — |
 | §2.7 modal spells | 778 cards; consumes the dead `chosen_modes` field | near §2.1 |
 | §2.10 color derivation | devotion, protection-from-color, color-matters | pairs with §2.1 |
-| §2.5 remaining `Primitive` arms | manifest, cloak, exert, unattach; the face-down subsystem (shared with foretell) | §2.9 for face-down |
+| §2.5 remaining `EffectPrimitive` arms | manifest, cloak, exert, unattach; the face-down subsystem (shared with foretell) | §2.9 for face-down |
 | §2.12 step-scoped durations | only 10 cards say "until end of combat" — the weight is the engine hooks (CR 511.3, CR 703.4q), a caution against sizing by card count | — |
 | T12c/T12d restricted-mana wiring | the 227 `o:"this mana"` cards; Omnath-class blanket persistence | scheduled as §3a `mana-provenance`, before C; grants want item 6 |
 | §2.4 `DecisionProvider` choice shapes | the voting cycle; name-a-card | one trait decision, taken once |
@@ -778,7 +778,7 @@ cell is empty.
 | 5 | `modes-chosen-and-resolved`, the first of `modal-spells-and-abilities` | choices | ✅ 2026-11-07 (PR #318) | 1 | no | split | Design: the row's 1,360–2,070 at 1.7× was 2,300–3,500, split at the brief (2026-11-07); this half 1,500–2,300 by it, measured at 2,035 touched in `fuzz-record.md`'s block |
 | 5 | `mode-rules-and-costs`, the second | choices | ✅ 2026-11-07 (PR #319) | 1 | no | split | Design: the row's rest, 700–1,200; 1,410–2,380 re-counted at its intake with items 345 and 413 and the brief's cards, and the picker split off at the point it set. Measured at 3,091 touched, past the band's top, in `fuzz-record.md`'s block |
 | 5 | `mode-picker`, the dev GUI's | choices | ✅ 2026-11-09 (PR #320) | 1 | no | no | Guess: 300–600, from #312, the last dev GUI PR, at 1,011 touched; the brief's 400–700 by parts. Measured at 977 touched, with the mode words the owner took in at review |
-| 5 | `mana-provenance`, the design | mana | ✅ 2026-11-13 (PR #323) | 1 | it is one | no | Nearest: #306 and #224, one PR each. It answers that `Primitive::Pay` does not need the build first, so `mana-ability-costs` and the build stay at step 7 |
+| 5 | `mana-provenance`, the design | mana | ✅ 2026-11-13 (PR #323) | 1 | it is one | no | Nearest: #306 and #224, one PR each. It answers that `EffectPrimitive::Pay` does not need the build first, so `mana-ability-costs` and the build stay at step 7 |
 | 5 | `pay-as-an-effect-resolves`, the first of `costs-and-choices-at-resolution` | choices | ✅ 2026-11-13 (PR #324) | 1 | no | split | Design: the row's 1,150–1,800 at 1.7× was 2,000–3,050, split at the brief (2026-11-13); this half 1,350–2,100 by it, the payment's share of code 600–950 and tests 550–850 |
 | 5 | `choose-as-an-effect-resolves`, the second | choices | ✅ 2026-11-14 (PR #326) | 1 | no | no | Design: the row's rest, about 600–950 at the same 1.7×: decision 8's `Choose` at resolution and the untargeted division. Measured at 1,071 added, 1,410 touched, past its top with the pre-review's tests, inside the brief's 1,500 |
 | 5 | `value-chosen-as-an-effect-resolves`, the first of `values-chosen-at-resolution` | choices | ✅ 2026-11-15 (PR #330) | 1 | no, #330 | split | Design: the row's 1,010–1,570 at 1.7× was 1,700–2,700; split in three at its design stop (2026-11-15), this PR 1,290–2,130 by its note's piece count. Measured as merged at 2,876 added, 3,500 touched, past the band's top with the reviews' tests: code 1,387, tests 1,489, and 1,119 lines of cards beside the band |
