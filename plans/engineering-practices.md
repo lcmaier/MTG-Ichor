@@ -664,7 +664,7 @@ or trailing on its line.
 | `CAST-ROLLBACK:` | write | CR 601.2a's move onto the stack and its rewind, silent both ways and announced at 601.2i |
 | `NOT REPLACEABLE:` | write | a write no replacement effect can watch for (CR 614.1): damage wearing off, removal from combat, the deathtouch flag |
 | `COMPARED BY RULE:` | compared | the rule by which two values are equal, or ordered, where their fields are not: subtypes are a set (CR 205.3) |
-| `NO CARD WRITES:` | unwritten | an arm only the engine builds, an answer and no card's text: what a choose step chose |
+| `ALLOW(unwritten):` | unwritten | an arm only the engine builds, an answer and no card's text: what a choose step chose |
 
 - **`AUXILIARY-MOVE:` is not read by the gate**: it marks a batch, which is proposed.
 - **A count is not order-free if its closure walks the layers**, since a walk

@@ -107,7 +107,7 @@ TAGS = {
     "write": ("CAST-ROLLBACK", "NOT REPLACEABLE"),
     "compared": ("COMPARED BY RULE",),
     "one-sided": (),
-    "unwritten": ("NO CARD WRITES",),
+    "unwritten": ("ALLOW(unwritten)",),
 }
 
 # --- printed -----------------------------------------------------------------
@@ -568,7 +568,7 @@ def main() -> int:
         "both sides. If a test cannot fill a field, the test writes the real value or the engine builds it.",
         "unwritten": "No card, fixture, token, authoring word or test names the arm, so nothing can write it. If a refactor\n"
         "left it behind, take it out; if it is a new arm, write its authoring word and a test that plays it. If only the engine builds it, as an answer and\n"
-        "no card's text, tag the arm `// NO CARD WRITES:` with what builds it. UNWRITTEN takes no new entry.",
+        "no card's text, tag the arm `// ALLOW(unwritten):` with what builds it. UNWRITTEN takes no new entry.",
     }
     for check, lines in failures.items():
         print(f"\n{check}: {len(lines)} untagged site(s):\n")

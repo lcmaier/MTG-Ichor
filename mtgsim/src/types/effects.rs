@@ -427,7 +427,7 @@ pub struct ChoiceAnswer {
 }
 
 /// What a choose step chose: the answer to a [`Choice`], arm for arm.
-// NO CARD WRITES: an answer, which the resolver builds as a choose step asks.
+// ALLOW(unwritten): the resolver builds this when a player answers a choose step.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ChosenValue {
     Color(Color),
