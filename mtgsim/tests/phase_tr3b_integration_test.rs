@@ -5,8 +5,9 @@
 //!    name the object that has the ability, and only the rows that end with
 //!    their source end as it leaves the battlefield (CR 611.2a, 611.2b,
 //!    611.3b).
-//! 2. What a delayed trigger refers to (CR 603.7c): `Effect::Remember`'s
-//!    objects and players, each object by identity (CR 400.7).
+//! 2. What a delayed trigger refers to (CR 603.7c): the objects and players
+//!    its instruction names (`referring_to`), each object by identity (CR
+//!    400.7).
 //! 3. Flickerwisp: the return (`EffectPrimitive::ReturnToBattlefield`), its four
 //!    rulings, and an Aura that returns (CR 303.4f/g).
 //! 4. CR 610.3's "until": Banishing Light, its four rulings, and §13's six
@@ -19,13 +20,14 @@
 
 use std::sync::Arc;
 
-use mtgsim::cards::authoring::{activated_ability, spell_ability, create_delayed_trigger};
+use mtgsim::cards::authoring::{activated_ability, create_delayed_trigger, objects_moved_or_made_this_way, spell_ability, the_target};
 use mtgsim::cards::authoring::{
     at_beginning_of, dies, enters, leaves_the_battlefield, triggered_ability, whenever, Whose,
 };
 use mtgsim::cards::printings::{banishing_light, cobbled_wings, flickerwisp, grizzly_bears, holy_strength, parallel_lives, rest_in_peace, soul_warden};
 use mtgsim::engine::actions::{ActionContext, GameAction};
 use mtgsim::engine::layers::types::{ContinuousEffect, EffectModification, Layer};
+use mtgsim::engine::resolve::ResolutionContext;
 use mtgsim::objects::card_data::{AbilityDef, CardData, CardDataBuilder};
 use mtgsim::oracle::characteristics::{get_effective_controller, get_effective_power};
 use mtgsim::state::game_state::{GameState, StepType};
@@ -87,9 +89,6 @@ fn on_referenced(primitive: EffectPrimitive) -> Effect {
     Effect::Instruction(primitive, EffectRecipient::Referenced)
 }
 
-fn remember(effect: Effect) -> Effect {
-    Effect::Remember(Box::new(effect))
-}
 
 /// An artifact with one `{T}` ability, which it can activate the turn it
 /// arrives.
@@ -234,8 +233,8 @@ fn soldier_totem() -> Arc<CardData> {
         "Soldier Totem",
         "{T}: Create a 1/1 Soldier creature token. Exile it at the beginning of the next end step.",
         Effect::Sequence(vec![
-            remember(create_one(TokenDefinition { name: Some("Soldier".to_string()), ..TokenDefinition::creature(1, 1, &[], &[]) })),
-            at_the_next_end_step(on_referenced(EffectPrimitive::Exile)),
+            create_one(TokenDefinition { name: Some("Soldier".to_string()), ..TokenDefinition::creature(1, 1, &[], &[]) }),
+            at_the_next_end_step(on_referenced(EffectPrimitive::Exile)).referring_to(objects_moved_or_made_this_way()),
         ]),
     )
 }
@@ -255,6 +254,47 @@ fn a_delayed_trigger_refers_to_every_token_a_doubled_creation_made() {
     advance_to(&mut game, 0, StepType::End);
     resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
     assert!(tokens_named(&game, "Soldier").is_empty(), "both tokens were exiled");
+}
+
+/// "This way" is the instruction before the one that makes the trigger, and
+/// nothing earlier: "Create a 1/1 Soldier token. Create a 5/5 Dragon token.
+/// Exile it at the beginning of the next end step" exiles the Dragon.
+#[test]
+fn a_delayed_trigger_refers_to_what_the_instruction_before_it_made_and_nothing_earlier() {
+    let mut game = setup_two_player_game();
+    let named = |name: &str, size: i32| TokenDefinition { name: Some(name.to_string()), ..TokenDefinition::creature(size, size, &[], &[]) };
+    let two_tokens = totem(
+        "Two Token Totem",
+        "{T}: Create a 1/1 Soldier creature token. Create a 5/5 Dragon creature token. Exile it at the beginning of the next end step.",
+        Effect::Sequence(vec![
+            create_one(named("Soldier", 1)),
+            create_one(named("Dragon", 5)),
+            at_the_next_end_step(on_referenced(EffectPrimitive::Exile)).referring_to(objects_moved_or_made_this_way()),
+        ]),
+    );
+    let totem = put_on_battlefield(&mut game, two_tokens, 0);
+    activate_and_resolve(&mut game, 0, totem, 0);
+    assert_eq!((tokens_named(&game, "Soldier").len(), tokens_named(&game, "Dragon").len()), (1, 1));
+
+    advance_to(&mut game, 0, StepType::End);
+    resolve_all(&mut game, &RecordingDecisionProvider::picking(0));
+    assert!(tokens_named(&game, "Dragon").is_empty(), "the Dragon is \"it\"");
+    assert_eq!(tokens_named(&game, "Soldier").len(), 1, "the Soldier was made by an earlier instruction");
+}
+
+/// A delayed trigger whose text says "it", made by an instruction that says
+/// nothing of what "it" is, is a card mistake and no silent nothing.
+#[test]
+fn a_delayed_trigger_that_reads_a_reference_its_instruction_never_named_is_refused() {
+    let mut game = setup_two_player_game();
+    let source = put_on_battlefield(&mut game, card_of_type("Forgetful Totem", CardType::Artifact), 0);
+    let ctx = ResolutionContext::untargeted(source, 0, mtgsim::events::cause::GeneratedBy::Spell);
+    let unnamed = at_the_next_end_step(on_referenced(EffectPrimitive::Exile));
+    let refused = game.resolve_effect(&unnamed, &ctx, &test_dp()).unwrap_err();
+    assert!(refused.contains("referring_to"), "{refused}");
+
+    let named = at_the_next_end_step(on_referenced(EffectPrimitive::Exile)).referring_to(objects_moved_or_made_this_way());
+    game.resolve_effect(&named, &ctx, &test_dp()).expect("it refers to what was made this way, which is nothing");
 }
 
 /// The Tatsumasa board: "Create a 5/5 Dragon token. [...] when that token
@@ -277,7 +317,10 @@ fn a_delayed_trigger_watching_two_tokens_that_die_at_once_triggers_once() {
         totem(
             "Dragon's Fang Totem",
             "{T}: Create a 5/5 Dragon creature token. When that token dies, you gain 5 life.",
-            Effect::Sequence(vec![remember(create_one(TokenDefinition { name: Some("Dragon".to_string()), ..TokenDefinition::creature(5, 5, &[], &[]) })), create_delayed_trigger(when_it_dies)]),
+            Effect::Sequence(vec![
+                create_one(TokenDefinition { name: Some("Dragon".to_string()), ..TokenDefinition::creature(5, 5, &[], &[]) }),
+                create_delayed_trigger(when_it_dies).referring_to(objects_moved_or_made_this_way()),
+            ]),
         ),
         0,
     );
@@ -303,16 +346,13 @@ fn haste_totem() -> Arc<CardData> {
         "Haste Totem",
         "{T}: Target creature you control gains haste until end of turn. Sacrifice it at the beginning of the next end step.",
         Effect::Sequence(vec![
-            remember(Effect::Instruction(
-                EffectPrimitive::GrantFlagKeyword(FlagKeyword::Haste, Duration::UntilEndOfTurn),
-                target_your_creature(),
-            )),
-            at_the_next_end_step(on_referenced(EffectPrimitive::Sacrifice { sacrificed_by: EffectRecipient::Controller })),
+            Effect::Instruction(EffectPrimitive::GrantFlagKeyword(FlagKeyword::Haste, Duration::UntilEndOfTurn), target_your_creature()),
+            at_the_next_end_step(on_referenced(EffectPrimitive::Sacrifice { sacrificed_by: EffectRecipient::Controller })).referring_to(the_target()),
         ]),
     )
 }
 
-/// The instruction moves nothing, so what it remembers is its target as it
+/// The instruction moves nothing, so the trigger refers to its target as it
 /// is: still there at the end step, it is sacrificed.
 #[test]
 fn a_delayed_trigger_sacrifices_the_creature_it_refers_to() {
@@ -362,7 +402,7 @@ fn a_creature_referred_to_that_another_player_controls_is_not_sacrificed() {
     assert_eq!(game.get_object(bears).unwrap().zone, Zone::Battlefield);
 }
 
-/// "That player": a player the remembered instruction named. "{T}: Target
+/// "That player": a player the effect targeted. "{T}: Target
 /// player gains 1 life. At the beginning of the next end step, that player
 /// gains 3 life."
 #[test]
@@ -374,11 +414,11 @@ fn a_delayed_trigger_refers_to_the_player_its_creator_named() {
             "Kindness Totem",
             "{T}: Target player gains 1 life. At the beginning of the next end step, that player gains 3 life.",
             Effect::Sequence(vec![
-                remember(Effect::Instruction(
+                Effect::Instruction(
                     EffectPrimitive::GainLife(AmountExpr::Fixed(1)),
                     EffectRecipient::Target(ObjectOrPlayerFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
-                )),
-                at_the_next_end_step(on_referenced(EffectPrimitive::GainLife(AmountExpr::Fixed(3)))),
+                ),
+                at_the_next_end_step(on_referenced(EffectPrimitive::GainLife(AmountExpr::Fixed(3)))).referring_to(the_target()),
             ]),
         ),
         0,
@@ -409,13 +449,14 @@ fn an_object_a_replacement_sent_elsewhere_is_still_referred_to() {
             "Grave Totem",
             "{T}: Destroy target creature you control. At the beginning of the next end step, return that card to the battlefield under its owner's control.",
             Effect::Sequence(vec![
-                remember(Effect::Instruction(EffectPrimitive::Destroy { cant_be_regenerated: false }, target_your_creature())),
+                Effect::Instruction(EffectPrimitive::Destroy { cant_be_regenerated: false }, target_your_creature()),
                 at_the_next_end_step(on_referenced(EffectPrimitive::ReturnToBattlefield {
                     under: ReturnUnder::Owner,
                     counters: Vec::new(),
                     tapped: false,
                     attacking: None,
-                })),
+                }))
+                .referring_to(objects_moved_or_made_this_way()),
             ]),
         ),
         0,

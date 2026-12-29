@@ -51,7 +51,7 @@ pub use recipients::{
     objects_chosen_this_way, one_of_the_chosen_objects, the_highest_number_chosen, the_chosen_card_type, the_chosen_color, the_chosen_creature_type,
     the_highest_number, the_word, you_chose, gets_more_votes, objects_with_the_most_votes, the_number_of_answers, PrintedOrChosen,
     creature, creatures_you_control, divided_among_chosen, divided_among_targeted, each, each_in, each_opponent, each_player, enchantment, host, its_controller, land, non,
-    nonlegendary_creature, other_than_this, planeswalker, power_at_least, power_at_most, referenced_objects_or_players, target, target_creature, target_opponent,
+    nonlegendary_creature, other_than_this, planeswalker, power_at_least, power_at_most, objects_moved_or_made_this_way, referenced_objects_or_players, target, target_creature, target_opponent,
     target_permanent, target_player, target_spell, targets, that_player, that_target, the_chosen_number, the_chosen_objects, the_chosen_player,
     the_target, they_control, this_object, token, toughness_at_least,
     toughness_at_most, trigger_event_object, with_subtype, you, you_and_that_player, you_cast, you_control, your_opponents_control,

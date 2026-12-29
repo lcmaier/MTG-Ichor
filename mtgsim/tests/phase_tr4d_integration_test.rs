@@ -352,8 +352,8 @@ fn then_return_it_later(instruction: Effect) -> Effect {
     ));
     let template = DelayedTriggerTemplate { def, duration: DelayedDuration::Once, turn: DelayedTurn::NoneNamed, rules_text: "".into() };
     Effect::Sequence(vec![
-        Effect::Remember(Box::new(instruction)),
-        Effect::Instruction(EffectPrimitive::CreateDelayedTrigger(Box::new(template)), EffectRecipient::Controller),
+        instruction,
+        Effect::Instruction(EffectPrimitive::CreateDelayedTrigger(Box::new(template)), EffectRecipient::MovedOrMadeThisWay),
     ])
 }
 

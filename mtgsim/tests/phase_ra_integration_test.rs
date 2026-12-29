@@ -390,7 +390,7 @@ fn test_an_event_names_the_resolution_that_proposed_it() {
         damage.resolution(),
         Some(ResolutionStamp { source: bolt, controller: 0 }),
         "the stamp is provenance: the resolution whose effect caused this \
-         mutation, which `Effect::Remember` reads back",
+         mutation, which \"exiled this way\" reads back",
     );
 }
 

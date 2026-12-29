@@ -167,11 +167,21 @@ pub fn what_it_is_attacking(attacker: ObjectAntecedent) -> EffectRecipient {
     EffectRecipient::AttackedBy(attacker)
 }
 
-/// The objects a delayed triggered ability refers to (CR 603.7c): "that
-/// card", "it" on one, meaning what the instruction that created the delayed
-/// trigger acted on.
+/// The objects and players a delayed triggered ability refers to (CR
+/// 603.7c): "that card", "it", "that player" on one, meaning what the
+/// instruction that created the delayed trigger said it refers to
+/// (`referring_to`).
 pub fn referenced_objects_or_players() -> EffectRecipient {
     EffectRecipient::Referenced
+}
+
+/// "The card exiled this way", "the tokens created this way": each object
+/// the instruction before this one moved or made, where the move left it.
+/// What a delayed trigger made next refers to, for Flickerwisp's "return
+/// that card": `create_delayed_trigger(return_it).referring_to(objects_moved_or_made_this_way())`.
+/// A creature the effect only changed was not moved, and is `the_target()`.
+pub fn objects_moved_or_made_this_way() -> EffectRecipient {
+    EffectRecipient::MovedOrMadeThisWay
 }
 
 /// "That creature", "it" on a triggered ability: the object that played

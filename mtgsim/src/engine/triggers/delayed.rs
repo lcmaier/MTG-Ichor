@@ -49,8 +49,8 @@ impl GameState {
     /// provenance its rule gives: a resolution reads CR 603.7d–f's off its
         /// context, and an action a static ability allows (CR 103.6's
     /// opening-hand reveal) would read 603.7g's off that ability's object. `referred` is
-    /// what its "that card" means (CR 603.7c), the creating resolution's
-    /// `Effect::Remember`. Announced first, so its creation is no record it
+    /// what its "that card" means (CR 603.7c), named by the instruction
+    /// that makes it. Announced first, so its creation is no record it
     /// reads. Then one of two things, by its duration:
     /// - **Once or this turn:** it waits on the registry for an event after
     ///   this one (603.7a), which a dispatch asks it about.

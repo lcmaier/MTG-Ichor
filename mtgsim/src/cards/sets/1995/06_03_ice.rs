@@ -93,8 +93,8 @@ pub fn pyroclasm() -> Arc<CardData> {
 /// > end of turn. That creature gains haste until end of turn. When you lose
 /// > control of the creature, tap it.
 ///
-/// The steal's creature is what the instruction acted on (`Effect::Remember`,
-/// CR 603.7c), and the delayed trigger's "you" is the spell's controller (CR
+/// "The creature" is the spell's target, which its delayed trigger refers to
+/// (CR 603.7c), and the delayed trigger's "you" is the spell's controller (CR
 /// 603.7d). Losing control is whatever ends it: the steal wearing off, a
 /// third player taking the creature, or its leaving the battlefield.
 ///
@@ -138,9 +138,9 @@ pub fn ray_of_command() -> Arc<CardData> {
             // are back-references to it.
             Effect::Sequence(vec![
                 untap(target_permanent(creature_an_opponent_controls)),
-                Effect::Remember(Box::new(gain_control_of(the_target()).until_end_of_turn())),
+                gain_control_of(the_target()).until_end_of_turn(),
                 the_target().gains_keyword(FlagKeyword::Haste).until_end_of_turn(),
-                create_delayed_trigger(tap_it),
+                create_delayed_trigger(tap_it).referring_to(the_target()),
             ]),
         ))
         .build()

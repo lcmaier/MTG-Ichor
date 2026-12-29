@@ -923,7 +923,7 @@ impl CreatedAt {
 ///
 /// **Who reads it.** It is [`EventCause::Effect`]'s payload. On the performed
 /// record it is how a resolution reads back what its own instructions did:
-/// `Effect::Remember`'s objects (CR 603.7c). It is also provenance, wanted by
+/// "the card exiled this way" (CR 603.7c). It is also provenance, wanted by
 /// the CR 731 loop-detection transcripts and useful in a log.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ResolutionStamp {

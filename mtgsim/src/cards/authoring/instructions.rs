@@ -383,7 +383,9 @@ impl EffectRecipient {
 
 /// "At [the event], [effect]" as an instruction (CR 603.7a): a delayed
 /// triggered ability, controlled by whoever controlled the spell or ability
-/// that made it (CR 603.7d–e), so the instruction names no player.
+/// that made it (CR 603.7d–e), so the instruction names no player. One whose
+/// text says "that card", "it" or "that player" says which with
+/// [`Effect::referring_to`].
 pub fn create_delayed_trigger(template: DelayedTriggerTemplate) -> Effect {
     Effect::Instruction(EffectPrimitive::CreateDelayedTrigger(Box::new(template)), EffectRecipient::NoneNamed)
 }
@@ -450,6 +452,25 @@ impl Effect {
             }
             other => {
                 debug_assert!(false, "only a choose step can be secret, and this is {other:?}");
+                other
+            }
+        }
+    }
+
+    /// "Return that card", "sacrifice it", "when that token dies", "that
+    /// player" on the delayed trigger this instruction makes: what the
+    /// trigger refers to (CR 603.7c), which its own effect reads back with
+    /// `referenced_objects_or_players()`. Ray of Command's is
+    /// `the_target()`, the creature it took. Flickerwisp's is
+    /// `objects_moved_or_made_this_way()`, the card its exile put into
+    /// exile. Only the instruction that makes a delayed trigger refers:
+    /// written on anything else, it is a card mistake, which a debug build
+    /// stops at.
+    pub fn referring_to(self, referenced: EffectRecipient) -> Effect {
+        match self {
+            Effect::Instruction(makes @ EffectPrimitive::CreateDelayedTrigger(_), _) => Effect::Instruction(makes, referenced),
+            other => {
+                debug_assert!(false, "only the instruction that makes a delayed trigger refers, and this is {other:?}");
                 other
             }
         }

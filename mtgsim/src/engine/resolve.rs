@@ -190,15 +190,10 @@ struct ResolutionWalk {
     /// The extra turn this resolution's last `TakeExtraTurn` scheduled: what
     /// "that turn" names (Final Fortune; CR 500.7).
     extra_turn: Option<ExtraTurnId>,
-    /// While `Effect::Remember`'s instruction runs, the objects and players
-    /// its atom was handed.
-    remembering: Option<Vec<ObjectOrPlayerId>>,
-    /// CR 603.7c — what `Effect::Remember`'s instruction acted on, which a
-    /// delayed trigger created after it refers to.
-    remembered: Option<Referred>,
     /// The records of the last instruction that took an action, from its
     /// first to the one after its last: CR 603.12's "that action", which a
-    /// reflexive trigger made after it asks about.
+    /// reflexive trigger made after it asks about, and what "the card
+    /// exiled this way" reads.
     last_action: Option<(EventId, EventId)>,
 }
 
@@ -211,8 +206,6 @@ impl ResolutionWalk {
             chosen_modes: None,
             last_cost_answer: None,
             extra_turn: None,
-            remembering: None,
-            remembered: None,
             last_action: None,
         }
     }
@@ -220,13 +213,6 @@ impl ResolutionWalk {
     /// [`ResolutionWalk::start`] for an effect whose modes CR 601.2b chose.
     fn start_with_chosen_modes(chosen_modes: Vec<ModeIndex>) -> Self {
         ResolutionWalk { chosen_modes: Some(chosen_modes), ..ResolutionWalk::start() }
-    }
-
-    /// What an atom acts on, for an `Effect::Remember` around it.
-    fn note_acted_on(&mut self, targets: &[ObjectOrPlayerId]) {
-        if let Some(acted_on) = self.remembering.as_mut() {
-            acted_on.extend_from_slice(targets);
-        }
     }
 }
 
@@ -326,7 +312,6 @@ impl GameState {
             | Effect::Conditional(..)
             | Effect::FunctionsIn(..)
             | Effect::Triggered(_)
-            | Effect::Remember(_)
             | Effect::Modal { .. }
             | Effect::ForEach(..)
             | Effect::Repeat(..) => false,
@@ -369,7 +354,6 @@ impl GameState {
             | Effect::TriggerMultiplier(_)
             | Effect::FunctionsIn(..)
             | Effect::Triggered(_)
-            | Effect::Remember(_)
             | Effect::Modal(_) => false,
         }
     }
@@ -416,7 +400,6 @@ impl GameState {
                 | Effect::TriggerMultiplier(_)
                 | Effect::FunctionsIn(..)
                 | Effect::Triggered(_)
-                | Effect::Remember(_)
                 | Effect::Modal(_) => {}
             }
             return Ok(());
@@ -567,27 +550,6 @@ impl GameState {
                 Ok(())
             }
 
-            // CR 603.7c — what this instruction acts on is "that card" for a
-            // delayed trigger created after it, read back off the records it
-            // performed once it has.
-            Effect::Remember(inner) => {
-                let Effect::Instruction(primitive, _) = inner.as_ref() else {
-                    return Err(format!(
-                        "`Effect::Remember` on {:?} marks {:?}, which is not one instruction",
-                        ctx.source, inner
-                    ));
-                };
-                if walk.remembered.is_some() {
-                    return Err(format!("{:?} remembers a second instruction; a resolution remembers one", ctx.source));
-                }
-                let mark = self.events.next_seq();
-                walk.remembering = Some(Vec::new());
-                let result = self.resolve_effect_at(inner, ctx, dp, declared, walk);
-                let acted_on = walk.remembering.take().unwrap_or_default();
-                result?;
-                walk.remembered = Some(self.remembered_since(primitive, &acted_on, ctx, mark));
-                Ok(())
-            }
 
             // CR 700.2: the chosen modes in printed order and no others, as
             // though the spell were printed with only those (700.2c, 700.2d).
@@ -665,6 +627,9 @@ impl GameState {
                 Some(defending) => each(vec![ObjectOrPlayerId::Player(defending)]),
                 None => Ok(Recipients::Nothing),
             },
+            // "The card exiled this way": what the last instruction that
+            // took an action moved or made, off its records.
+            EffectRecipient::MovedOrMadeThisWay => each(self.moved_or_made_by_the_last_action(walk, ctx)),
             // "Each player", "you and that player": every player the group names,
             // in APNAP order (CR 101.4). Only a verb that says what several
             // players at once means takes it: a draw is one instruction per
@@ -1544,12 +1509,10 @@ impl GameState {
         let targets: Vec<ObjectOrPlayerId> = shares.iter().map(|&(target, _)| target).collect();
         match primitive {
             EffectPrimitive::DealDamage { unpreventable, .. } => {
-                walk.note_acted_on(&targets);
                 self.deal_resolution_damage(shares.iter().copied(), *unpreventable, ctx, dp)
             }
             // One batch, as `AddCounters` undivided is (CR 608.2f).
             EffectPrimitive::AddCounters { kind, put_by, .. } => {
-                walk.note_acted_on(&targets);
                 let put_by = PlayerRef::Player(self.player_the_instruction_names(put_by, &targets, ctx, dp)?);
                 let mut batch = Vec::new();
                 for &(target, share) in shares {
@@ -1628,7 +1591,6 @@ impl GameState {
         // Every mutation a primitive proposes belongs to *this* resolution
         // (CR 614.15 / the resolution stamp on each emitted event).
         let actx = ActionContext::resolving(dp, ctx);
-        walk.note_acted_on(targets);
         match primitive {
             // === One-shot primitives ===
 
@@ -1668,6 +1630,7 @@ impl GameState {
                     | EffectRecipient::TriggerEventObject(_)
                     | EffectRecipient::TriggerEventPlayer
                     | EffectRecipient::Referenced
+                    | EffectRecipient::MovedOrMadeThisWay
                     | EffectRecipient::AttackedBy(_)
                     | EffectRecipient::DefendingPlayer(_)
                     | EffectRecipient::EachOf(_)
@@ -1976,18 +1939,18 @@ impl GameState {
                     resolution,
                     cause: ctx.cause(),
                 };
-                // CR 603.7c — its "that card" is what this resolution
-                // remembered; a template that names one with nothing
-                // remembered is a card missing its `Effect::Remember`.
+                // CR 603.7c — its "that card" is what this instruction
+                // names; a template that reads one off an instruction that
+                // names nothing is a card missing its `referring_to`.
                 let names_referred_object = template.def.trigger_binding_reads().contains(TriggerBindingReads::REFERRED)
                     || template.def.condition.events().iter().any(TriggerEvent::watches_referred);
-                if names_referred_object && walk.remembered.is_none() {
+                if names_referred_object && matches!(recipient, EffectRecipient::NoneNamed) {
                     return Err(format!(
-                        "a delayed trigger on {} refers to an object its resolution never remembered (`Effect::Remember`)",
+                        "a delayed trigger on {} refers to an object, and the instruction that makes it names none (`referring_to`)",
                         ctx.source
                     ));
                 }
-                self.create_delayed_trigger(template, provenance, walk.remembered.clone().unwrap_or_default())?;
+                self.create_delayed_trigger(template, provenance, self.referred_among(targets))?;
                 Ok(())
             }
 
@@ -2418,6 +2381,7 @@ impl GameState {
                     | EffectRecipient::TriggerEventObject(_)
                     | EffectRecipient::TriggerEventPlayer
                     | EffectRecipient::Referenced
+                    | EffectRecipient::MovedOrMadeThisWay
                     | EffectRecipient::AttackedBy(_)
                     | EffectRecipient::DefendingPlayer(_) => {
                         debug_assert!(
@@ -2746,6 +2710,7 @@ impl GameState {
                     | EffectRecipient::TriggerEventObject(_)
                     | EffectRecipient::TriggerEventPlayer
                     | EffectRecipient::Referenced
+                    | EffectRecipient::MovedOrMadeThisWay
                     | EffectRecipient::AttackedBy(_)
                     | EffectRecipient::DefendingPlayer(_) => targets
                         .iter()
@@ -4343,6 +4308,7 @@ impl GameState {
             | EffectRecipient::FilteredPermanents(_)
             | EffectRecipient::FilteredObjectsIn(..)
             | EffectRecipient::Host
+            | EffectRecipient::MovedOrMadeThisWay
             | EffectRecipient::Choose { .. } => return Ok(None),
         }))
     }
@@ -4364,62 +4330,59 @@ impl GameState {
         self.lki_as_resolving_reads(ctx.ability_source?).cloned()
     }
 
-    /// What `Effect::Remember`'s instruction acted on, as it left them (CR
-    /// 603.7c, 400.7). A verb that moves things: each object its records put
-    /// into a public zone, and each token it made in one, if it is still
-    /// there (`put_into_since`), so a move a replacement sent elsewhere (Rest
-    /// in Peace's exile) is still "that card". A verb that moves nothing: each
-    /// object it acted on, as it is. Either way, each player it named.
-    fn remembered_since(
-        &self,
-        primitive: &EffectPrimitive,
-        acted_on: &[ObjectOrPlayerId],
-        ctx: &ResolutionContext,
-        mark: crate::events::event::EventId,
-    ) -> Referred {
-        let players = acted_on
-            .iter()
-            .filter_map(|t| match t {
-                ObjectOrPlayerId::Player(pid) => Some(*pid),
-                ObjectOrPlayerId::Object(_) => None,
-            })
-            .collect();
-        let objects = match primitive.moves_into() {
-            Some(_) => self
-                .put_into_since(ctx.stamp(), mark)
-                .into_iter()
-                .map(|(object, _)| RememberedObject::now(object))
-                .collect(),
-            None => {
-                let mut objects: Vec<RememberedObject> = Vec::new();
-                for t in acted_on {
-                    if let ObjectOrPlayerId::Object(id) = t
-                        && let Some(object) = self.object_ref(*id)
-                        && !objects.iter().any(|r| r.object == object)
+    /// What a delayed trigger made now refers to (CR 603.7c, 400.7): each
+    /// object the instruction that makes it names, as it is and once, and
+    /// each player.
+    fn referred_among(&self, named: &[ObjectOrPlayerId]) -> Referred {
+        let mut referred = Referred::default();
+        for target in named {
+            match *target {
+                ObjectOrPlayerId::Player(player) => referred.players.push(player),
+                ObjectOrPlayerId::Object(id) => {
+                    if let Some(object) = self.object_ref(id)
+                        && !referred.objects.iter().any(|r| r.object == object)
                     {
-                        objects.push(RememberedObject::now(object));
+                        referred.objects.push(RememberedObject::now(object));
                     }
                 }
-                objects
             }
-        };
-        Referred { objects, players }
+        }
+        referred
+    }
+
+    /// [`EffectRecipient::MovedOrMadeThisWay`]'s objects: what the walk's
+    /// last action put into a public zone and is still there, in the order
+    /// it performed them (`still_where_put`). Nothing before the first
+    /// action.
+    fn moved_or_made_by_the_last_action(&self, walk: &ResolutionWalk, ctx: &ResolutionContext) -> Vec<ObjectOrPlayerId> {
+        let Some((from, to)) = walk.last_action else { return Vec::new() };
+        let that_action = self.events.resolution_records(ctx.stamp(), from).filter(|record| record.seq < to);
+        self.still_where_put(that_action).into_iter().map(|(object, _)| ObjectOrPlayerId::Object(object.id)).collect()
     }
 
     /// What resolution `stamp` put into a public zone from `mark` on and is
-    /// still there, once each: every object it moved, as the object its move
-    /// made (CR 400.7e), with the zone it came from, and every token it
-    /// created, which came from no zone (CR 111.2). Wherever the move went,
-    /// a replacement's destination included, the effect can find it (CR
-    /// 400.7j; 701.17c for a mill; Rescue from the Underworld's fourth
-    /// ruling), and in a hand or a library it can't.
+    /// still there (`still_where_put`).
     pub(crate) fn put_into_since(
         &self,
         stamp: ResolutionStamp,
         mark: crate::events::event::EventId,
     ) -> Vec<(ObjectRef, Option<Zone>)> {
+        self.still_where_put(self.events.resolution_records(stamp, mark))
+    }
+
+    /// What `records` put into a public zone and is still there, once each:
+    /// every object they moved, as the object its move made (CR 400.7e),
+    /// with the zone it came from, and every token they created, which came
+    /// from no zone (CR 111.2). Wherever the move went, a replacement's
+    /// destination included, the effect can find it (CR 400.7j; 701.17c for
+    /// a mill; Rescue from the Underworld's fourth ruling), and in a hand or
+    /// a library it can't.
+    fn still_where_put<'a>(
+        &self,
+        records: impl Iterator<Item = &'a crate::events::event::EventRecord>,
+    ) -> Vec<(ObjectRef, Option<Zone>)> {
         let mut put: Vec<(ObjectRef, Option<Zone>)> = Vec::new();
-        for record in self.events.resolution_records(stamp, mark) {
+        for record in records {
             let moved = match &record.event {
                 GameEvent::ZoneChange { from, to, .. } => record.event.new_object().map(|o| (o, Some(*from), *to)),
                 GameEvent::TokenCreated { token, zone, .. } => Some((*token, None, *zone)),

@@ -1942,7 +1942,7 @@ pub struct DelayedTrigger {
     /// Its template's words.
     pub rules_text: AbilityText,
     /// CR 603.7c — the objects and players its "that card", "it" and "that
-    /// token" mean: what its creator remembered (`Effect::Remember`).
+    /// token" mean: what the instruction that made it named.
     pub referred: Referred,
 }
 
@@ -1974,8 +1974,9 @@ pub struct DelayedProvenance {
 }
 
 /// CR 603.7c — what a delayed triggered ability refers to: the objects and
-/// players the instruction its creator remembered acted on
-/// (`Effect::Remember`), each object as that instruction left it. The ability
+/// players the instruction that made it named
+/// (`EffectPrimitive::CreateDelayedTrigger`'s recipient), each object as it
+/// was then. The ability
 /// "still affects it even if the object changes characteristics", and not
 /// once it has left and returned (CR 400.7).
 #[derive(Debug, Clone, Default, PartialEq)]

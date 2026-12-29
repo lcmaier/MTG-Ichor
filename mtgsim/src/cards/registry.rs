@@ -1523,7 +1523,6 @@ mod tests {
                     Effect::Modal(node) => stack.extend(node.modes.iter().map(|mode| &mode.effect)),
                     Effect::Conditional(_, inner)
                     | Effect::Optional { effect: inner, .. }
-                    | Effect::Remember(inner)
                     | Effect::ForEach(_, inner)
                     | Effect::Repeat(_, inner) => stack.push(inner),
                     Effect::Triggered(def) => stack.push(&def.effect),
@@ -1584,7 +1583,6 @@ mod tests {
                     Effect::Conditional(_, inner)
                     | Effect::FunctionsIn(_, inner)
                     | Effect::Optional { effect: inner, .. }
-                    | Effect::Remember(inner)
                     | Effect::ForEach(_, inner)
                     | Effect::Repeat(_, inner) => stack.push(inner),
                     Effect::Triggered(def) => stack.push(&def.effect),
@@ -1697,7 +1695,6 @@ mod tests {
                 Effect::Conditional(_, inner)
                 | Effect::FunctionsIn(_, inner)
                 | Effect::Optional { effect: inner, .. }
-                | Effect::Remember(inner)
                 | Effect::ForEach(_, inner)
                 | Effect::Repeat(_, inner) => walk(what, inner),
                 Effect::Instruction(..)
@@ -1852,7 +1849,6 @@ mod instance_references {
                 Effect::Conditional(_, inner)
                 | Effect::FunctionsIn(_, inner)
                 | Effect::Optional { effect: inner, .. }
-                | Effect::Remember(inner)
                 | Effect::ForEach(_, inner)
                 | Effect::Repeat(_, inner) => stack.push(inner),
                 Effect::Triggered(def) => stack.push(&def.effect),
@@ -1902,6 +1898,7 @@ mod instance_references {
             | EffectRecipient::FilteredObjectsIn(..)
             | EffectRecipient::Host
             | EffectRecipient::AllOf(_)
+            | EffectRecipient::MovedOrMadeThisWay
             | EffectRecipient::Choose { .. } => false,
         }
     }
@@ -2147,7 +2144,7 @@ mod instance_references {
                         self.read(amount_reads(times), kept, times);
                         self.step(inner, kept);
                     }
-                    Effect::FunctionsIn(_, inner) | Effect::Remember(inner) => self.step(inner, kept),
+                    Effect::FunctionsIn(_, inner) => self.step(inner, kept),
                     // Another ability, resolving on its own: it reads what
                     // its own steps keep.
                     Effect::Triggered(def) => self.step(&def.effect, &mut Vec::new()),
@@ -2509,8 +2506,7 @@ mod instance_references {
                 }
                 Effect::Conditional(_, inner)
                 | Effect::FunctionsIn(_, inner)
-                | Effect::Optional { effect: inner, .. }
-                | Effect::Remember(inner) => check(what, whole, inner, chains),
+                | Effect::Optional { effect: inner, .. } => check(what, whole, inner, chains),
                 Effect::Triggered(def) => check(what, &def.effect, &def.effect, chains),
                 _ => {}
             }

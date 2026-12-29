@@ -83,7 +83,7 @@ use super::colors::Color;
 use super::ids::{ObjectId, ObjectRef, PlayerId};
 use super::keywords::FlagKeyword;
 use super::mana::{ManaAtom, ManaType};
-use super::zones::{Zone, ZoneSet};
+use super::zones::ZoneSet;
 use crate::state::game_state::PhaseType;
 
 // Declared in `types::counters`. Re-exported for the files that still import
@@ -1702,10 +1702,21 @@ pub enum EffectRecipient {
     /// matched records.
     TriggerEventPlayer,
     /// CR 603.7c — "return that card", "sacrifice it", "that player" on a
-    /// delayed triggered ability: what the instruction its creator
-    /// remembered acted on ([`Effect::Remember`]), each object found only
-    /// while it is the same object (CR 400.7). Never an instance of "target".
+    /// delayed triggered ability: what the instruction that created it said
+    /// it refers to ([`EffectPrimitive::CreateDelayedTrigger`]'s recipient),
+    /// each object found only while it is the same object (CR 400.7). Never
+    /// an instance of "target".
     Referenced,
+    /// "The card exiled this way", "the tokens created this way": each
+    /// object the instruction before this one moved into a public zone or
+    /// made, as the move left it (CR 400.7), if it is still there. Read off
+    /// what that instruction performed, so a move a replacement sent to
+    /// another public zone is still found (CR 400.7j), a creation a doubler
+    /// doubled finds both tokens, and one that did not happen finds nothing.
+    /// "This way" is the action of the last instruction that took one, as
+    /// it is for a reflexive trigger's "when you do" (CR 603.12). Never an
+    /// instance of "target".
+    MovedOrMadeThisWay,
     /// "The player or planeswalker it's attacking" (CR 506.3): what the
     /// creature named is attacking, read as CR 608.2h reads that creature.
     /// While it is on the battlefield it is its attack now, and nothing once
@@ -2697,8 +2708,14 @@ pub enum EffectPrimitive {
     /// The template is the card's; the source, the controller and X are the
     /// creating instant's (CR 603.7d–f, 107.3n), read off the resolution:
     /// an ability's source (`ResolutionContext::ability_source`), else the
-    /// resolving spell or the replacement's object. The recipient is
-    /// `Controller`, and names nothing the trigger reads.
+    /// resolving spell or the replacement's object.
+    ///
+    /// The recipient is what the trigger refers to (CR 603.7c), which its
+    /// own effect reads back as [`EffectRecipient::Referenced`] and its
+    /// event as `TriggerSubject::Referenced`: each object as it is when the
+    /// trigger is made, found later only while it is the same object (CR
+    /// 400.7), and each player. `NoneNamed` for a trigger that refers to
+    /// nothing.
     CreateDelayedTrigger(Box<crate::types::triggers::DelayedTriggerTemplate>),
 
     // === Mana ===
@@ -3006,75 +3023,6 @@ pub enum EffectPrimitive {
     RevealChoices(ChoiceKind),
 }
 
-impl EffectPrimitive {
-    /// The zone this verb puts what it acts on into, or `None` for a verb
-    /// that moves nothing. What [`Effect::Remember`] checks a performed move
-    /// against: a replacement can send the object elsewhere (Rest in Peace
-    /// exiles a card bound for a graveyard, CR 903.9b sends a commander bound
-    /// for a hand to the command zone), and then it is not "that card".
-    pub fn moves_into(&self) -> Option<Zone> {
-        match self {
-            EffectPrimitive::Destroy { .. }
-            | EffectPrimitive::Sacrifice { .. }
-            | EffectPrimitive::Mill(_)
-            | EffectPrimitive::Discard(..)
-            | EffectPrimitive::CounterSpell
-            | EffectPrimitive::CounterSpellOrAbility => Some(Zone::Graveyard),
-            EffectPrimitive::Exile | EffectPrimitive::ExileUntil { .. } => Some(Zone::Exile),
-            EffectPrimitive::ReturnToHand | EffectPrimitive::PutTopCardsIntoHand(_) => Some(Zone::Hand),
-            EffectPrimitive::ReturnToBattlefield { .. } | EffectPrimitive::CreateTokens(..) => Some(Zone::Battlefield),
-            EffectPrimitive::PutOnTopOfLibrary | EffectPrimitive::PutOnBottomOfLibrary | EffectPrimitive::ShuffleIntoLibrary => {
-                Some(Zone::Library)
-            }
-            EffectPrimitive::ShuffleLibrary
-            | EffectPrimitive::DealDamage { .. }
-            | EffectPrimitive::GainLife(_)
-            | EffectPrimitive::LoseLife(_)
-            | EffectPrimitive::SetLifeTotal(_)
-            | EffectPrimitive::LoseGame
-            | EffectPrimitive::WinGame
-            | EffectPrimitive::DrawCards(_)
-            | EffectPrimitive::Scry(_)
-            | EffectPrimitive::Surveil(_)
-            | EffectPrimitive::TakeExtraTurn
-            | EffectPrimitive::AddPhases { .. }
-            | EffectPrimitive::CreateDelayedTrigger(_)
-            | EffectPrimitive::ProduceMana(_)
-            | EffectPrimitive::AddCounters { .. }
-            | EffectPrimitive::RemoveCounters(..)
-            | EffectPrimitive::GetCounters { .. }
-            | EffectPrimitive::Regenerate
-            | EffectPrimitive::CreateReplacement(..)
-            | EffectPrimitive::Restrict(..)
-            | EffectPrimitive::RemoveFromCombat
-            | EffectPrimitive::BecomeBlocked
-            | EffectPrimitive::RemoveAllDamage
-            | EffectPrimitive::Attach
-            | EffectPrimitive::Fight
-            | EffectPrimitive::Tap
-            | EffectPrimitive::Untap
-            | EffectPrimitive::SetPowerToughness(..)
-            | EffectPrimitive::ModifyPowerToughness(..)
-            | EffectPrimitive::SwitchPowerToughness(_)
-            | EffectPrimitive::GrantFlagKeyword(..)
-            | EffectPrimitive::LoseFlagKeyword(..)
-            | EffectPrimitive::GrantAbility(..)
-            | EffectPrimitive::LoseAbility(..)
-            | EffectPrimitive::LoseAllAbilities(_)
-            | EffectPrimitive::ChangeColor(..)
-            | EffectPrimitive::ChangeType(..)
-            | EffectPrimitive::GainControl { .. }
-            | EffectPrimitive::Copy { .. }
-            | EffectPrimitive::CounterAbility
-            // A sacrifice it pays is the cost's own move, which no
-            // `Effect::Remember` marks.
-            | EffectPrimitive::Pay { .. }
-            | EffectPrimitive::Choose { .. }
-            | EffectPrimitive::RevealChoices(_) => None,
-        }
-    }
-}
-
 // ---------------------------------------------------------------------------
 // Effect — the combinator layer
 // ---------------------------------------------------------------------------
@@ -3122,16 +3070,6 @@ pub enum Effect {
     /// lets no player pay a cost they can't (`triggers-architecture.md` §6.2).
     Optional { chooser: PlayerRef, effect: Box<Effect> },
 
-    /// CR 603.7c — what this instruction acts on is what a delayed triggered
-    /// ability this resolution creates afterwards refers to: Flickerwisp's
-    /// "return that card", Kiki-Jiki's "sacrifice it", "when that token
-    /// dies". The resolution remembers each object the instruction moved or
-    /// made as the move left it (CR 400.7), so long as it went where the
-    /// instruction put it, each object it acted on without moving it, and
-    /// each player it named; [`EffectRecipient::Referenced`] and
-    /// `TriggerSubject::Referenced` read them back. One instruction per
-    /// resolution.
-    Remember(Box<Effect>),
 
     /// "Choose one —" (CR 700.2). At an ability's root only, so its chosen
     /// modes' targets are announced and resolved in one order
@@ -3284,7 +3222,6 @@ impl Effect {
             Effect::Conditional(_, effect)
             | Effect::FunctionsIn(_, effect)
             | Effect::Optional { effect, .. }
-            | Effect::Remember(effect)
             | Effect::ForEach(_, effect)
             | Effect::Repeat(_, effect) => effect.for_each_ability_def_mut(f),
             Effect::Replacement(def) => {
@@ -3400,9 +3337,6 @@ impl Effect {
             // it was chosen, which a list stored on the def cannot know, so it
             // is not walked.
             Effect::Conditional(condition, effect) if !condition.names_a_casting_choice() => effect.for_each_target_instance(f),
-            // Remembering what an instruction acts on changes nothing about
-            // what it targets.
-            Effect::Remember(effect) => effect.for_each_target_instance(f),
             _ => true,
         }
     }

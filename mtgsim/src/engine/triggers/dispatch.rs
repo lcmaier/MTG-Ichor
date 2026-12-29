@@ -231,7 +231,6 @@ fn could_add_mana(effect: &Effect) -> bool {
         Effect::Conditional(_, inner)
         | Effect::FunctionsIn(_, inner)
         | Effect::Optional { effect: inner, .. }
-        | Effect::Remember(inner)
         | Effect::ForEach(_, inner)
         | Effect::Repeat(_, inner) => could_add_mana(inner),
         Effect::Replacement(_)
@@ -742,8 +741,8 @@ impl GameState {
     ///   and that batch's records are dispatched only when it closes. A flush
     ///   there would take them out of the window before their dispatch.
     /// - **Inside a resolution.** A later instruction reads what the earlier
-    ///   ones performed (`EventWindow::resolution_records`): what
-    ///   `Effect::Remember` remembers (CR 603.7c). `resolve_top_of_stack`
+    ///   ones performed (`EventWindow::resolution_records`): "the card
+    ///   exiled this way" (CR 603.7c). `resolve_top_of_stack`
     ///   flushes as the resolution ends.
     ///
     /// A trigger keeps copies of the records it binds, so nothing reads the

@@ -182,6 +182,7 @@ pub(crate) fn recipient_reads(recipient: &EffectRecipient) -> ChoiceDependencies
         | EffectRecipient::TriggerEventObject(_)
         | EffectRecipient::TriggerEventPlayer
         | EffectRecipient::Referenced
+        | EffectRecipient::MovedOrMadeThisWay
         | EffectRecipient::AttackedBy(_)
         | EffectRecipient::DefendingPlayer(_) => ChoiceDependencies::NONE,
     }

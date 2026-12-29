@@ -236,7 +236,7 @@ fn effect_reads(e: &Effect) -> TriggerBindingReads {
         Effect::Sequence(effects) => effects.iter().fold(TriggerBindingReads::NONE, |reads, e| reads | effect_reads(e)),
         Effect::Conditional(test, inner) => condition_reads(test) | effect_reads(inner),
         Effect::Optional { chooser, effect: inner } => player_ref_reads(chooser) | effect_reads(inner),
-        Effect::Remember(inner) => effect_reads(inner),
+
         Effect::ForEach(over, inner) => object_set_reads(over) | effect_reads(inner),
         Effect::Repeat(times, inner) => amount_reads(times) | effect_reads(inner),
         // CR 603.3c's modes are chosen at placement, so a modal def is never
@@ -269,7 +269,8 @@ fn recipient_reads(r: &EffectRecipient) -> TriggerBindingReads {
         | EffectRecipient::SameTargetInstanceAs(_)
         | EffectRecipient::EachOf(_)
         | EffectRecipient::TheChosen(_)
-        | EffectRecipient::ChosenThisWay(_) => TriggerBindingReads::NONE,
+        | EffectRecipient::ChosenThisWay(_)
+        | EffectRecipient::MovedOrMadeThisWay => TriggerBindingReads::NONE,
         // How many targets, where the text defines it: "where X is the number
         // of cards looked at while scrying this way".
         EffectRecipient::Target(_, count) => count_reads(count),

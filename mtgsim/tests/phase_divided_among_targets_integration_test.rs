@@ -291,10 +291,10 @@ fn a_later_instruction_naming_the_instance_reads_no_share() {
     assert_eq!(game.players[1].life_total, 17, "its share of 2, then 1");
 }
 
-/// `Effect::Remember` around a divided shield remembers each target once: each
-/// shield's row is made by the instruction undivided, which notes its own.
+/// A delayed trigger that refers to a divided shield's targets refers to
+/// each once.
 #[test]
-fn a_divided_shield_is_remembered_once_a_target() {
+fn a_delayed_trigger_refers_to_each_target_of_a_divided_shield_once() {
     let mut game = setup_game(2);
     let text = "Prevent the next 2 damage that would be dealt this turn to any number of targets, divided as you choose. Draw a card at the next end step for each.";
     let later = DelayedTriggerTemplate {
@@ -308,7 +308,7 @@ fn a_divided_shield_is_remembered_once_a_target() {
         .mana_cost(ManaCost::build(&[ManaType::White], 0))
         .card_type(CardType::Instant)
         .rules_text(text)
-        .ability(spell_ability(text, Effect::Sequence(vec![Effect::Remember(Box::new(shield)), create_delayed_trigger(later)])))
+        .ability(spell_ability(text, Effect::Sequence(vec![shield, create_delayed_trigger(later).referring_to(the_target())])))
         .build();
     let spell = put_in_hand(&mut game, card, 0);
     game.players[0].mana_pool.add(ManaType::White, 1);

@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use crate::cards::authoring::{
-    another, at_beginning_of, create_delayed_trigger, enters, exile, referenced_objects_or_players, return_to_the_battlefield, target_permanent, triggered_ability,
+    another, at_beginning_of, create_delayed_trigger, enters, exile, objects_moved_or_made_this_way, referenced_objects_or_players, return_to_the_battlefield, target_permanent, triggered_ability,
     whenever, Whose,
 };
 use crate::objects::card_data::{CardData, CardDataBuilder};
@@ -24,8 +24,8 @@ use crate::types::triggers::{DelayedDuration, DelayedTriggerTemplate, DelayedTur
 /// > card to the battlefield under its owner's control at the beginning of
 /// > the next end step.
 ///
-/// The exile is remembered (`Effect::Remember`), so "that card" is the card
-/// in exile, by identity: a token ceases to exist there (CR 704.5d) and the
+/// The delayed trigger refers to what the exile moved, so "that card" is the
+/// card in exile, by identity: a token ceases to exist there (CR 704.5d) and the
 /// trigger finds nothing, and so does a card that left exile in the
 /// meantime (CR 603.7c, 400.7). The delayed trigger is Flickerwisp's and its
 /// controller's as the enters trigger resolved (CR 603.7e).
@@ -75,8 +75,8 @@ pub fn flickerwisp() -> Arc<CardData> {
             whenever(
                 enters(TriggerSubject::ThisObject),
                 Effect::Sequence(vec![
-                    Effect::Remember(Box::new(exile(target_permanent(another(ObjectFilter::All))))),
-                    create_delayed_trigger(return_it),
+                    exile(target_permanent(another(ObjectFilter::All))),
+                    create_delayed_trigger(return_it).referring_to(objects_moved_or_made_this_way()),
                 ]),
             ),
         ))
