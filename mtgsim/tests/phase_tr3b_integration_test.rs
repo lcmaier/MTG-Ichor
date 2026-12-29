@@ -307,7 +307,7 @@ fn haste_totem() -> Arc<CardData> {
                 EffectPrimitive::GrantFlagKeyword(FlagKeyword::Haste, Duration::UntilEndOfTurn),
                 target_your_creature(),
             )),
-            at_the_next_end_step(on_referenced(EffectPrimitive::Sacrifice)),
+            at_the_next_end_step(on_referenced(EffectPrimitive::Sacrifice { sacrificed_by: EffectRecipient::Controller })),
         ]),
     )
 }

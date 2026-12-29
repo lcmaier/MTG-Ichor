@@ -23,10 +23,10 @@ use crate::state::tally::Tally;
 use crate::types::card_types::{CardType, CreatureType, Subtype};
 use crate::types::colors::Color;
 use crate::types::effects::{
-    AmountExpr, AnswerFilter, AnsweredBy, ObjectAntecedent, Choice, ChoiceAnswer, ChoiceKind, ChoiceScope, Choosers, ChosenValue,
+    AmountExpr, AnswerFilter, AnsweredBy, ObjectAntecedent, ChoiceAnswer, ChoiceKind, Choosers, ChosenValue,
     Condition,
     CopyException, CopyRoles, CostAnswer,
-    DiscardChooser, Duration, Effect, EffectRecipient, ModeIndex, NamedPlayers, ObjectFilter, ObjectValue, PatternFill, PickCount,
+    DiscardChooser, Duration, Effect, EffectRecipient, ModeIndex, NamedPlayers, ObjectFilter, ObjectValue, PatternFill,
     ChoiceTotalBound, PlayerAntecedent, Players, PlayerRef, PlayerSet, EffectPrimitive, ObjectOrPlayerFilter, TargetCount, ValueChoice, ValueIs,
 };
 use crate::oracle::characteristics::{controls, defending_player_for, get_effective_controller};
@@ -632,7 +632,7 @@ impl GameState {
     /// instance's targets, and an atom whose instance fizzled is handed an
     /// empty one rather than the spell's first (CR 608.2b). A player an
     /// instruction names beside its recipient ("that player" as a payer, an
-    /// edict's chooser, "until that enchantment leaves") reads its own
+    /// edict's sacrificer, "until that enchantment leaves") reads its own
     /// instance where it is named.
     fn recipients_for<'a>(
         &mut self,
@@ -705,10 +705,7 @@ impl GameState {
             // CR 608.2d — objects a player chooses as the effect applies,
             // checked against the verb's own event (CR 101.2), so a "can't"
             // removes a candidate rather than refusing a choice.
-            EffectRecipient::ChosenBy(choice) => each(self.choose_as_it_applies(primitive, choice, declared, walk, ctx, dp)?),
-            EffectRecipient::Choose(..) => {
-                Err(format!("{recipient:?} on {:?} is a question's label: a card chooses objects with a choose step", ctx.source))
-            }
+            EffectRecipient::Choose { choice, choosers } => each(self.choose_as_it_applies(primitive, choice, choosers, walk, ctx, dp)?),
             // "It", "that player": what a choose step of this resolution kept.
             EffectRecipient::TheChosen(kind) => self.kept_as_recipients(recipient, *kind, AnswerScope::LatestChoice, ctx),
             EffectRecipient::ChosenThisWay(kind) => self.kept_as_recipients(recipient, *kind, AnswerScope::AllChoices, ctx),
@@ -746,20 +743,23 @@ impl GameState {
     /// than the amount; fewer than the most is the player's (CR 608.2d). The
     /// picks, and each one's share when an amount was divided.
     ///
-    /// The candidates are the filter's, as a target's are: the choice is made
-    /// before the verb, and a "can't" on the verb is checked as it acts, so
-    /// "choose a creature; put a counter on it" may choose one that can't
-    /// have counters put on it. An edict's pick differs because the pick is
-    /// the sacrifice, and CR 701.21a lets no player sacrifice what can't be
-    /// sacrificed. `filter` holds no name a choose step kept: its caller
-    /// wrote each in. `asked_as` names the choice in an error.
+    /// A choose step's candidates are the filter's, as a target's are: the
+    /// choice is made before the verb, and a "can't" on the verb is checked
+    /// as it acts, so "choose a creature; put a counter on it" may choose
+    /// one that can't have counters put on it. An instruction's own choice
+    /// names its verb in `acted_on_by`, and its candidates are those the
+    /// verb may act on: an edict's pick is the sacrifice, and CR 701.21a
+    /// lets no player sacrifice what can't be sacrificed. `filter` holds no
+    /// name a choose step kept: its caller wrote each in. `asked_as` names
+    /// the choice in an error.
     fn pick_objects(
         &mut self,
-        asked_as: &EffectRecipient,
+        asked_as: &ValueChoice,
         filter: &ObjectOrPlayerFilter,
         count: &TargetCount,
         total: Option<&ChoiceTotalBound>,
         chooser: Option<PlayerId>,
+        acted_on_by: Option<&EffectPrimitive>,
         ctx: &ResolutionContext,
         dp: &dyn DecisionProvider,
     ) -> Result<Option<(Vec<ObjectOrPlayerId>, Vec<u64>)>, String> {
@@ -776,6 +776,20 @@ impl GameState {
             ctx.controller,
             self.filter_identity_for(ctx),
         );
+        let candidates = match acted_on_by {
+            None => candidates,
+            Some(verb) => {
+                let mut admitted = Vec::with_capacity(candidates.len());
+                for candidate in candidates {
+                    if let ObjectOrPlayerId::Object(id) = candidate
+                        && self.admits(verb, id, &[], ctx)?
+                    {
+                        admitted.push(candidate);
+                    }
+                }
+                admitted
+            }
+        };
         let amount = |amount: &AmountExpr| self.evaluate_amount(amount, ctx, None);
         let TargetCount::Divided(divided) = count else {
             let bounds = count.bounds(&amount)?;
@@ -1083,8 +1097,7 @@ impl GameState {
                 let chooser = asked.map(|(chooser, _, _)| chooser);
                 let Some(filter) = self.selection_as_read_now_choosing_for(among, ctx, choosing_for_player)? else { return Ok(None) };
                 let filter = other_than_chosen_before(filter, &excluded, source)?;
-                let asked_as = EffectRecipient::Choose(filter.clone().into_owned(), count.clone());
-                let Some((chosen, shares)) = self.pick_objects(&asked_as, &filter, count, total.as_ref(), chooser, ctx, dp)? else {
+                let Some((chosen, shares)) = self.pick_objects(value, &filter, count, total.as_ref(), chooser, None, ctx, dp)? else {
                     return Ok(None);
                 };
                 let chosen = chosen.into_iter().filter_map(|picked| match picked {
@@ -1219,6 +1232,26 @@ impl GameState {
     /// context names. `None` for a chooser who cannot be found: a target
     /// that went illegal, a player gone from the game, a choice never made.
     fn chooser_named_by(&self, named: &EffectRecipient, walk: &mut ResolutionWalk, ctx: &ResolutionContext) -> Result<Option<PlayerId>, String> {
+        let players = self.players_named_as_reached(named, "make a choice", walk, ctx)?;
+        match players.as_slice() {
+            [] => Ok(None),
+            [one] => Ok(self.in_game(*one).then_some(*one)),
+            several => Err(format!("{named:?} names {} players to make one choice on {:?}", several.len(), ctx.source)),
+        }
+    }
+
+    /// The players `named` names where an instruction says who does
+    /// something (`to_do` it, in an error): the players of an instance of
+    /// "target", which an announcing `Target` takes in turn as the walk
+    /// reaches it, or those the resolution's context names
+    /// ([`Self::players_named_by`]). Nobody for a target that went illegal.
+    fn players_named_as_reached(
+        &self,
+        named: &EffectRecipient,
+        to_do: &str,
+        walk: &mut ResolutionWalk,
+        ctx: &ResolutionContext,
+    ) -> Result<Vec<PlayerId>, String> {
         let players_among = |instance: &[ObjectOrPlayerId]| -> Vec<PlayerId> {
             instance
                 .iter()
@@ -1228,7 +1261,7 @@ impl GameState {
                 })
                 .collect()
         };
-        let players: Vec<PlayerId> = match named {
+        Ok(match named {
             EffectRecipient::Target(..) => {
                 let ix = walk.instance_cursor;
                 walk.instance_cursor += 1;
@@ -1237,13 +1270,8 @@ impl GameState {
             EffectRecipient::SameTargetInstanceAs(ix) => players_among(ctx.targets.instance(*ix)),
             other => self
                 .players_named_by(other, ctx)?
-                .ok_or_else(|| format!("{other:?} names no player to make {:?}'s choice", ctx.source))?,
-        };
-        match players.as_slice() {
-            [] => Ok(None),
-            [one] => Ok(self.in_game(*one).then_some(*one)),
-            several => Err(format!("{named:?} names {} players to make one choice on {:?}", several.len(), ctx.source)),
-        }
+                .ok_or_else(|| format!("{other:?} names no player to {to_do} on {:?}", ctx.source))?,
+        })
     }
 
     /// The answers to the choices of `kind` that `ctx`'s resolution has
@@ -1635,7 +1663,6 @@ impl GameState {
                     // `targets`.
                     EffectRecipient::ThisObject
                     | EffectRecipient::Target(..)
-                    | EffectRecipient::Choose(..)
                     | EffectRecipient::TheChosen(_)
                     | EffectRecipient::ChosenThisWay(_)
                     | EffectRecipient::TriggerEventObject(_)
@@ -1646,7 +1673,7 @@ impl GameState {
                     | EffectRecipient::EachOf(_)
                     | EffectRecipient::AllOf(_)
                     | EffectRecipient::FilteredPermanents(_)
-                    | EffectRecipient::ChosenBy(_) => targets.to_vec(),
+                    | EffectRecipient::Choose { .. } => targets.to_vec(),
                 };
                 if targets.is_empty() {
                     return Ok(());
@@ -2384,7 +2411,6 @@ impl GameState {
                 };
                 let rows: Vec<ReplacementDef> = match recipient {
                     EffectRecipient::Target(..)
-                    | EffectRecipient::Choose(..)
                     | EffectRecipient::TheChosen(_)
                     | EffectRecipient::ChosenThisWay(_)
                     | EffectRecipient::AllOf(_)
@@ -2425,7 +2451,7 @@ impl GameState {
                         ));
                     }
                     // A row on a permanent of a player's choice waits for its card.
-                    EffectRecipient::ChosenBy(_) => {
+                    EffectRecipient::Choose { .. } => {
                         return Err(format!("{:?} on an `EffectPrimitive::CreateReplacement` is not built", recipient));
                     }
                     // CR 615.11 — one row per applicable *permanent*, fixed at resolution and
@@ -2549,19 +2575,21 @@ impl GameState {
             // (Diabolic Edict): the resolution-time selection whose candidates
             // `cant-effects-architecture.md` §4.9 filters, so Sigarda asks nothing.
             // Not destruction (CR 701.21a), hence its own `ZoneChangeAct`.
-            EffectPrimitive::Sacrifice => {
-                // A named permanent is the resolution's controller's to
-                // sacrifice, and only while they control it and no "can't"
-                // forbids it; a chosen one was chosen from its chooser's own,
-                // past the same "can't".
-                let named = !matches!(recipient, EffectRecipient::ChosenBy(_));
+            EffectPrimitive::Sacrifice { sacrificed_by } => {
+                // A permanent is its controller's to sacrifice, and only one
+                // of the players told to, while no "can't" forbids it. Each
+                // sacrificer's own in turn, so "each player sacrifices all"
+                // is one batch in APNAP order.
+                let sacrificers = self.players_named_as_reached(sacrificed_by, "sacrifice", walk, ctx)?;
                 let mut batch = Vec::new();
-                for target in targets {
-                    let ObjectOrPlayerId::Object(id) = *target else { continue };
-                    if named && (!controls(self, id, ctx.controller) || !self.admits(primitive, id, targets, ctx)?) {
-                        continue;
+                for sacrificer in sacrificers {
+                    for target in targets {
+                        let ObjectOrPlayerId::Object(id) = *target else { continue };
+                        if !controls(self, id, sacrificer) || !self.admits(primitive, id, targets, ctx)? {
+                            continue;
+                        }
+                        batch.extend(self.event_for(primitive, id, targets, ctx)?);
                     }
-                    batch.extend(self.event_for(primitive, id, targets, ctx)?);
                 }
                 // CR 118.12 — nothing to sacrifice is an action that could not
                 // be started.
@@ -2712,7 +2740,6 @@ impl GameState {
                         ));
                     }
                     EffectRecipient::Target(..)
-                    | EffectRecipient::Choose(..)
                     | EffectRecipient::TheChosen(_)
                     | EffectRecipient::ChosenThisWay(_)
                     | EffectRecipient::AllOf(_)
@@ -2732,7 +2759,7 @@ impl GameState {
                     EffectRecipient::SameTargetInstanceAs(_) => return Err(back_reference(recipient, ctx)),
                     // Refused at the atom: "each player shuffles" waits for its card,
                     // and a library is no object to choose.
-                    EffectRecipient::EachOf(_) | EffectRecipient::ChosenBy(_) => {
+                    EffectRecipient::EachOf(_) | EffectRecipient::Choose { .. } => {
                         return Err(format!("{:?} on an `EffectPrimitive::ShuffleLibrary` is not built", recipient));
                     }
                     EffectRecipient::FilteredPermanents(_)
@@ -3286,70 +3313,51 @@ impl GameState {
         Ok(Some(filled))
     }
 
-    /// [`EffectRecipient::ChosenBy`]: each player the chooser names picks, in
-    /// APNAP order (CR 101.4), from the choice's scope, and every pick comes
-    /// back in that order for the verb to act on at once. A candidate is one
-    /// the verb's own event may act on (CR 101.2).
+    /// [`EffectRecipient::Choose`]: each chooser picks in turn, one player
+    /// or each of a group for themselves (CR 101.4), and every pick comes
+    /// back in that order for the verb to act on at once. Each chooses among
+    /// what the choice describes read for them, "they" being the chooser,
+    /// and a candidate is one the verb's own event may act on (CR 101.2).
+    /// Several players of one instance of "target" each choose. Nothing is
+    /// kept.
     fn choose_as_it_applies(
         &mut self,
         primitive: &EffectPrimitive,
-        choice: &Choice,
-        declared: DeclaredInstances<'_>,
+        choice: &ValueChoice,
+        choosers: &Choosers,
         walk: &mut ResolutionWalk,
         ctx: &ResolutionContext,
         dp: &dyn DecisionProvider,
     ) -> Result<Vec<ObjectOrPlayerId>, String> {
-        let choosers: Vec<PlayerId> = match &choice.chooser {
-            chooser @ (EffectRecipient::Target(..) | EffectRecipient::SameTargetInstanceAs(_)) => {
-                match instance_of(chooser, declared, &mut walk.instance_cursor) {
-                    Some((ix, _)) => ctx
-                        .targets
-                        .instance(ix)
-                        .iter()
-                        .filter_map(|t| match t {
-                            ObjectOrPlayerId::Player(pid) => Some(*pid),
-                            ObjectOrPlayerId::Object(_) => None,
-                        })
-                        .collect(),
-                    None => Vec::new(),
-                }
-            }
-            chooser => self
-                .players_named_by(chooser, ctx)?
-                .ok_or_else(|| format!("{:?} names no player to make a choice", chooser))?,
+        let ValueChoice::Objects { among, count, total } = choice else {
+            return Err(format!("{:?} on {:?} is not objects, and an instruction acts on objects a player chooses", choice.kind(), ctx.source));
         };
-        let mut chosen = Vec::new();
-        for player in choosers {
-            for pick in &choice.picks {
-                let mut candidates = Vec::new();
-                // "A permanent of their choice of that type": the pick's
-                // filter with what a choose step kept written in. A type
-                // never chosen describes no permanent to pick.
-                let among = self.filter_as_read_now(&pick.filter, ctx)?;
-                match (choice.among, &among) {
-                    (ChoiceScope::ChoosersPermanents, Some(among)) => {
-                        for id in crate::oracle::board::permanents_controlled_by(self, player) {
-                            if self.matches_for_effect(id, among, ctx)
-                                && self.admits(primitive, id, &[], ctx)?
-                            {
-                                candidates.push(ObjectOrPlayerId::Object(id));
-                            }
-                        }
-                    }
-                    (ChoiceScope::ChoosersPermanents, None) => {}
-                }
-                let count = match &pick.count {
-                    PickCount::Exactly(amount) => self.evaluate_amount(amount, ctx, None)? as usize,
-                    PickCount::All => {
-                        chosen.extend(candidates);
-                        continue;
-                    }
-                };
-                let n = count.min(candidates.len());
-                chosen.extend(crate::decision::ask::ask_choose_without_targeting(
-                    dp, self, player, ctx.source, &candidates, n, n,
+        if matches!(count, TargetCount::Divided(_)) {
+            return Err(format!("{choice:?} on {:?} divides among what an instruction's own choice picks, which no card prints", ctx.source));
+        }
+        let players: Vec<PlayerId> = match (&choosers.in_turn_order, &choosers.answered_by) {
+            (None, AnsweredBy::Player(named)) => self.players_named_as_reached(named, "make a choice", walk, ctx)?,
+            (Some(in_turn_order), AnsweredBy::EachPlayerForThemselves) if !in_turn_order.is_a_vote => {
+                let start = self.resolve_player_ref(&in_turn_order.starting_with, &[], ctx)?;
+                self.players_in_turn_order_from(&in_turn_order.players, start, ctx)?
+            }
+            _ => {
+                return Err(format!(
+                    "{choosers:?} on {:?} is not built for an instruction's own choice: one player chooses, or each of a group for themselves",
+                    ctx.source
                 ));
             }
+        };
+        let mut chosen = Vec::new();
+        for player in players {
+            // "A permanent of their choice of that type": the filter with
+            // what a choose step kept written in. A type never chosen
+            // describes no permanent to pick.
+            let Some(filter) = self.selection_as_read_now_choosing_for(among, ctx, Some(player))? else { continue };
+            let Some((picked, _)) = self.pick_objects(choice, &filter, count, total.as_ref(), Some(player), Some(primitive), ctx, dp)? else {
+                continue;
+            };
+            chosen.extend(picked);
         }
         Ok(chosen)
     }
@@ -3378,7 +3386,7 @@ impl GameState {
                 to: Zone::Exile,
                 act: ZoneChangeAct::Put,
             }),
-            EffectPrimitive::Sacrifice => is_permanent.then_some(GameAction::ZoneChange {
+            EffectPrimitive::Sacrifice { .. } => is_permanent.then_some(GameAction::ZoneChange {
                 object,
                 from: Zone::Battlefield,
                 to: Zone::Graveyard,
@@ -4329,14 +4337,13 @@ impl GameState {
             }
             EffectRecipient::ThisObject
             | EffectRecipient::Target(..)
-            | EffectRecipient::Choose(..)
             | EffectRecipient::SameTargetInstanceAs(_)
             | EffectRecipient::AllOf(_)
             | EffectRecipient::AttackedBy(_)
             | EffectRecipient::FilteredPermanents(_)
             | EffectRecipient::FilteredObjectsIn(..)
             | EffectRecipient::Host
-            | EffectRecipient::ChosenBy(_) => return Ok(None),
+            | EffectRecipient::Choose { .. } => return Ok(None),
         }))
     }
 

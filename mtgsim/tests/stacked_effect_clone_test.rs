@@ -23,8 +23,8 @@ use counting_allocator::{clone_cost, take_the_allocator};
 const DEPTH: usize = 8;
 
 /// Diabolic Edict's cost and its one "target player", with an effect that
-/// holds nothing on the heap where the edict's `ChosenBy` holds a box and a
-/// pick list.
+/// holds nothing on the heap where the edict's `Choose` holds two boxes and
+/// a filter.
 fn heap_free_instant() -> Arc<CardData> {
     CardDataBuilder::new("Heap-Free Instant")
         .mana_cost(ManaCost::build(&[ManaType::Black], 1))

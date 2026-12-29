@@ -1637,13 +1637,15 @@ pub enum EffectRecipient {
     /// Select with targeting rules — hexproof/shroud/protection apply,
     /// fizzles if all targets become illegal (rule 608.2b).
     Target(ObjectOrPlayerFilter, TargetCount),
-    /// A choice of objects without targeting them (CR 115.10), as an error
-    /// names a choose step's objects ([`ValueChoice::Objects`]). The question
-    /// asked is `Question::ChooseWithoutTargeting`, which holds no filter. No
-    /// card writes it as what a verb acts on: a
-    /// card chooses with a choose step, and the registry's tests refuse one
-    /// that does not.
-    Choose(ObjectOrPlayerFilter, TargetCount),
+    /// Objects chosen as the instruction applies (CR 608.2d), none of them a
+    /// target (CR 115.10a), and acted on in one batch: an edict's "a creature
+    /// of their choice". `choice` is a [`ValueChoice::Objects`], asked as a
+    /// choose step asks it, and `choosers` is one player, or each of a group
+    /// for themselves, in turn order (CR 101.4). Unlike a choose step's, a
+    /// candidate is one the verb may act on (CR 101.2), since here the
+    /// choice is the verb's own, and nothing is kept for a later instruction
+    /// to read. Boxed, since `Choosers` holds a recipient.
+    Choose { choice: Box<ValueChoice>, choosers: Box<Choosers> },
     /// CR 115.3 — an instance of "target" that an **earlier instruction of this same
     /// effect** already announced.
     ///
@@ -1771,13 +1773,6 @@ pub enum EffectRecipient {
     /// need its own place in the announcement and its own CR 608.2b fizzle,
     /// and waits for its first card (Hunting Kavu).
     AllOf(Vec<EffectRecipient>),
-    /// Objects a player chooses as the effect applies (CR 608.2d), from a set
-    /// defined relative to them: an edict's "a creature of their choice". Each
-    /// player the chooser names picks in APNAP order (CR 101.4), and the verb
-    /// then acts on every chosen object in one batch. `Choice`'s fields are
-    /// one slot per axis the printed cards vary on (`triggers-architecture.md`
-    /// §12, TR-2b's decision 4).
-    ChosenBy(Box<Choice>),
     /// "It", "that player", "the chosen creatures": the objects, or the
     /// player, of the one answer of the last choose step of the kind in this
     /// resolution ([`EffectPrimitive::Choose`]). Each object is found only
@@ -1792,80 +1787,10 @@ pub enum EffectRecipient {
     ChosenThisWay(ChoiceKind),
 }
 
-/// A choice made as an effect applies ([`EffectRecipient::ChosenBy`]).
-#[derive(Debug, Clone, PartialEq)]
-pub struct Choice {
-    /// Who picks: `Controller`, a target player, or `EachOf` a group.
-    pub chooser: EffectRecipient,
-    /// Whose objects are picked from, and where.
-    pub among: ChoiceScope,
-    /// One pick per category: an edict's one. Several picks by one player
-    /// ("an artifact, a creature, an enchantment, and a land", Cataclysm)
-    /// are a choose step's ([`ValueChoice::Objects`]), with their first
-    /// card.
-    pub picks: Vec<Pick>,
-    /// What the verb acts on: what was chosen.
-    pub acts_on: ChoiceSide,
-}
-
-/// Whose objects a [`Choice`] picks from, and where. "A permanent they
-/// don't control" is a choose step's ([`ValueChoice::Objects`]), whose
-/// filter reads "they" as the player answering; a graveyard and a hand are
-/// arms with their first cards.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ChoiceScope {
-    /// The permanents the chooser controls: an edict's "a creature".
-    ChoosersPermanents,
-}
-
-/// What the verb acts on once the picks are made. "Choose …, then sacrifice
-/// the rest" (Slaughter the Strong, Cataclysm) is no arm here: it is a
-/// choose step, then the verb on every object no answer chose
-/// ([`PickCount::All`] where each player acts on their own).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ChoiceSide {
-    Chosen,
-}
-
-/// One category of a [`Choice`]: which objects qualify and how many. Built
-/// through its constructors, so a field added with its first card (a rank,
-/// "with the greatest mana value among") changes no card's literal.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Pick {
-    /// "You" in it is the effect's controller, as in every filter.
-    pub filter: ObjectFilter,
-    pub count: PickCount,
-}
-
-impl Pick {
-    /// "[N] [filter]": that many, or as many as there are (CR 101.3).
-    pub fn exactly(amount: impl Into<AmountExpr>, filter: ObjectFilter) -> Pick {
-        Pick { filter, count: PickCount::Exactly(amount.into()) }
-    }
-
-    /// "All [filter]": every one of them.
-    pub fn all(filter: ObjectFilter) -> Pick {
-        Pick { filter, count: PickCount::All }
-    }
-}
-
-/// How many a [`Pick`] takes. "Up to N" and a fraction of the scope are arms
-/// with their first cards.
-#[derive(Debug, Clone, PartialEq)]
-pub enum PickCount {
-    /// That many, or as many as there are (CR 101.3).
-    Exactly(AmountExpr),
-    /// "Each player sacrifices all other creatures they control": every one
-    /// the filter describes among the chooser's own, with nothing to choose
-    /// and no question. Only a permanent's controller can sacrifice it (CR
-    /// 701.21a), so "sacrifice [those]" acts on the effect's controller's
-    /// alone, and this is how each of several players acts on their own.
-    All,
-}
-
 /// What kind of object(s) can be selected.
 ///
-/// Shared by both `Target` and `Choose` variants of `EffectRecipient`.
+/// Shared by `EffectRecipient::Target` and a choice of objects
+/// ([`ValueChoice::Objects`]).
 #[derive(Debug, Clone, PartialEq)]
 pub enum ObjectOrPlayerFilter {
     /// Creature on the battlefield
@@ -2612,17 +2537,21 @@ pub enum EffectPrimitive {
     /// Sacrifice (CR 701.21a): "its controller moves it from the battlefield
     /// directly to its owner's graveyard". The recipient is the permanent, as
     /// [`Self::Destroy`]'s is: `ThisObject` for "sacrifice this enchantment",
-    /// `TriggerEventObject(..)` for "sacrifice that creature", and
-    /// [`EffectRecipient::ChosenBy`] for an edict's "a creature of their
-    /// choice", whose count is a ceiling (CR 101.3).
+    /// `TriggerEventObject(..)` for "sacrifice that creature",
+    /// [`EffectRecipient::Choose`] for an edict's "a creature of their
+    /// choice", whose count is a ceiling (CR 101.3), and `FilteredPermanents`
+    /// for "sacrifices all creatures they control".
     ///
-    /// The player who sacrifices is the chooser, or for a named permanent the
-    /// resolution's controller, and a permanent that player doesn't control is
-    /// not sacrificed. When nothing is, the instruction answers CR 118.12's `Cant`:
-    /// Standstill exiled before its trigger resolves, a stolen source, an empty
-    /// choice. One resolution's sacrifices are one batch (CR 101.4), which is
-    /// what a second permanent makes observable.
-    Sacrifice,
+    /// A permanent is sacrificed when its controller is one of the players
+    /// `sacrificed_by` names, since only its controller can sacrifice it:
+    /// `Controller` for "sacrifice it", a target player or `EachOf` a group
+    /// for an edict. A target player is announced here, and "of their choice"
+    /// refers back to that instance. When nothing is sacrificed, the
+    /// instruction answers CR 118.12's `Cant`: Standstill exiled before its
+    /// trigger resolves, a stolen source, an empty choice. One resolution's
+    /// sacrifices are one batch (CR 101.4), each sacrificer's in APNAP order,
+    /// which is what a second permanent makes observable.
+    Sacrifice { sacrificed_by: EffectRecipient },
     /// Return to owner's hand ("bounce")
     ReturnToHand,
     /// Return to the battlefield from wherever it is, under the control
@@ -3086,7 +3015,7 @@ impl EffectPrimitive {
     pub fn moves_into(&self) -> Option<Zone> {
         match self {
             EffectPrimitive::Destroy { .. }
-            | EffectPrimitive::Sacrifice
+            | EffectPrimitive::Sacrifice { .. }
             | EffectPrimitive::Mill(_)
             | EffectPrimitive::Discard(..)
             | EffectPrimitive::CounterSpell
@@ -3435,9 +3364,9 @@ impl Effect {
             Effect::Instruction(primitive, recipient) => {
                 let own = match recipient {
                     EffectRecipient::Target(_, _) => f(recipient),
-                    // "Target player sacrifices a creature": the chooser is the instance.
-                    EffectRecipient::ChosenBy(choice) => match &choice.chooser {
-                        chooser @ EffectRecipient::Target(_, _) => f(chooser),
+                    // "A creature of target opponent's choice": the chooser is the instance.
+                    EffectRecipient::Choose { choosers, .. } => match &choosers.answered_by {
+                        AnsweredBy::Player(chooser @ EffectRecipient::Target(_, _)) => f(chooser),
                         _ => true,
                     },
                     // A choice is made as the instruction applies (CR 608.2d).
@@ -3451,6 +3380,8 @@ impl Effect {
                     EffectPrimitive::Choose {
                         choosers: Choosers { answered_by: AnsweredBy::Player(chooser @ EffectRecipient::Target(..)), .. }, ..
                     } => f(chooser),
+                    // "Target player sacrifices": the sacrificer is the instance.
+                    EffectPrimitive::Sacrifice { sacrificed_by: sacrificer @ EffectRecipient::Target(..) } => f(sacrificer),
                     _ => true,
                 }
             }

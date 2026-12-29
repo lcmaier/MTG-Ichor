@@ -31,9 +31,9 @@ use crate::objects::card_data::AbilityDef;
 use crate::state::game_state::PhaseType;
 use crate::types::costs::Cost;
 use crate::types::card_types::CardType;
-use super::recipients::chosen_by;
+use super::recipients::{the_target, they_control, you};
 use crate::types::effects::{
-    AmountExpr, AnsweredBy, Choice, ChoiceKind, ChoiceScope, ChoiceSide, Choosers, Pick, ColorChange, Condition, CopyException, CopyRoles, CostAnswer, CounterKind,
+    AmountExpr, AnsweredBy, ChoiceKind, Choosers, ColorChange, Condition, CopyException, CopyRoles, CostAnswer, CounterKind,
     DiscardChooser, Duration, Effect, EffectRecipient, ExtraPhasesAfter, ManaOutput, ObjectFilter, ObjectSet, ObjectValue, PatternFill,
     ChoiceTotalBound, Players, PlayerRef, PlayerSet, PlayersInTurnOrder, EffectPrimitive, ReturnUnder, ObjectOrPlayerFilter, TargetCount, TokenDefinition, TypeChange,
     ValueChoice, ValueIs,
@@ -124,36 +124,43 @@ impl EffectRecipient {
     }
 }
 
-/// "Sacrifice [recipient]" (CR 701.21a): "sacrifice it", or what a
-/// [`super::chosen_by`] names. A player who sacrifices is the subject of
-/// [`EffectRecipient::sacrifice`] or [`EffectRecipient::sacrifice_all`].
+/// "Sacrifice [recipient]" (CR 701.21a): "sacrifice it", "sacrifice the
+/// chosen creatures". You sacrifice it, if you control it. A
+/// player who sacrifices is the subject of [`EffectRecipient::sacrifice`]
+/// or [`EffectRecipient::sacrifice_all`].
 pub fn sacrifice(recipient: EffectRecipient) -> Effect {
-    Effect::Instruction(EffectPrimitive::Sacrifice, recipient)
+    Effect::Instruction(EffectPrimitive::Sacrifice { sacrificed_by: you() }, recipient)
 }
 
 impl EffectRecipient {
     /// "[Players] sacrifice [count] [filter]", "each player sacrifices a
     /// creature" (CR 701.21a): each player chooses that many of their own
     /// permanents `filter` describes, and sacrifices them.
+    ///
+    /// A target player is announced once, as who sacrifices, and chooses as
+    /// [`the_target`]: the effect's one instance of "target". A card with a
+    /// target ahead of this one writes the instruction itself.
     pub fn sacrifice(self, count: impl Into<AmountExpr>, filter: ObjectFilter) -> Effect {
-        sacrifice(chosen_by(Choice {
-            chooser: self,
-            among: ChoiceScope::ChoosersPermanents,
-            picks: vec![Pick::exactly(count, filter)],
-            acts_on: ChoiceSide::Chosen,
-        }))
+        let choosers = match &self {
+            EffectRecipient::Target(..) => the_target(),
+            named => named.clone(),
+        };
+        let choice = ValueChoice::Objects {
+            among: ObjectOrPlayerFilter::Permanent(filter.and(they_control())),
+            count: TargetCount::ExactAmount(count.into()),
+            total: None,
+        };
+        Effect::Instruction(
+            EffectPrimitive::Sacrifice { sacrificed_by: self },
+            EffectRecipient::Choose { choice: Box::new(choice), choosers: Box::new(choosers.into()) },
+        )
     }
 
     /// "[Players] sacrifice all [filter] they control" (CR 701.21a): every
-    /// permanent `filter` describes that each of them controls, each
-    /// player's own theirs to sacrifice.
+    /// permanent `filter` describes that one of them controls, each
+    /// player's own theirs to sacrifice, and nobody chooses.
     pub fn sacrifice_all(self, filter: ObjectFilter) -> Effect {
-        sacrifice(chosen_by(Choice {
-            chooser: self,
-            among: ChoiceScope::ChoosersPermanents,
-            picks: vec![Pick::all(filter)],
-            acts_on: ChoiceSide::Chosen,
-        }))
+        Effect::Instruction(EffectPrimitive::Sacrifice { sacrificed_by: self }, EffectRecipient::FilteredPermanents(filter))
     }
 
     /// "[Player] scries [amount]" (CR 701.22a).

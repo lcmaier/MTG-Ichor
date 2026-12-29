@@ -21,7 +21,7 @@
 
 use std::sync::Arc;
 
-use mtgsim::cards::authoring::{activated_ability, creature, spell_ability, static_replacement, you, create_delayed_trigger};
+use mtgsim::cards::authoring::{activated_ability, creature, sacrifice, spell_ability, static_replacement, you, create_delayed_trigger};
 use mtgsim::cards::authoring::{at_beginning_of, attacks, dies, enters, leaves_the_battlefield, triggered_ability, whenever, Whose};
 use mtgsim::cards::printings::time_walk;
 use mtgsim::engine::actions::{ActionContext, GameAction};
@@ -710,7 +710,7 @@ fn a_special_actions_delayed_trigger_is_its_static_abilitys_objects() {
 fn overcharged_golem() -> Arc<CardData> {
     let sacrifice = create_delayed_trigger(template(
         TriggerEvent::AbilityResolves { identity: IdentityRef::ThisAbility },
-        Effect::Instruction(EffectPrimitive::Sacrifice, EffectRecipient::ThisObject),
+        sacrifice(EffectRecipient::ThisObject),
         DelayedDuration::Once,
     ));
     let mut ability = activated(
@@ -788,7 +788,7 @@ fn a_permanent_entering_during_the_end_step_waits_for_the_next() {
     advance_to(&mut game, 0, StepType::End);
     let sacrifice_itself = triggered_ability(
         "",
-        whenever(at_beginning_of(StepType::End, Whose::Each), Effect::Instruction(EffectPrimitive::Sacrifice, EffectRecipient::ThisObject)),
+        whenever(at_beginning_of(StepType::End, Whose::Each), sacrifice(EffectRecipient::ThisObject)),
     );
     let ephemeral = create_token(&mut game, 0, TokenDefinition { abilities: vec![sacrifice_itself], ..TokenDefinition::creature(1, 1, &[], &[]) });
     assert!(game.pending_triggers.is_empty(), "the end step has begun");

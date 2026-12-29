@@ -24,7 +24,7 @@ use mtgsim::test_support::{
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{
-    AffectedSet, Choice, ChoiceScope, ChoiceSide, Duration, Effect, EffectRecipient, ObjectFilter, ObjectSet, Pick,
+    AffectedSet, Duration, Effect, EffectRecipient, ObjectFilter, ObjectSet,
     PlayerRef, EffectPrimitive, PlayerSet, ObjectOrPlayerFilter, TargetCount,
 };
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, PlayerId};
@@ -161,15 +161,8 @@ fn edict_effect() -> Effect {
 /// a reason that has nothing to do with this phase. The *count* is what RS-1
 /// owes them, and this is what exercises it.
 fn edict_for(n: u64) -> Effect {
-    Effect::Instruction(
-        EffectPrimitive::Sacrifice,
-        EffectRecipient::ChosenBy(Box::new(Choice {
-            chooser: EffectRecipient::Target(ObjectOrPlayerFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
-            among: ChoiceScope::ChoosersPermanents,
-            picks: vec![Pick::exactly(n, ObjectFilter::ByType(CardType::Creature))],
-            acts_on: ChoiceSide::Chosen,
-        })),
-    )
+    EffectRecipient::Target(ObjectOrPlayerFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1))
+        .sacrifice(n, ObjectFilter::ByType(CardType::Creature))
 }
 
 /// Resolve an arbitrary edict-shaped effect against `victim`.

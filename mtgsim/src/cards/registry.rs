@@ -1897,13 +1897,12 @@ mod instance_references {
             EffectRecipient::Target(filter, _) => matches!(filter.without_another(), ObjectOrPlayerFilter::Player(_) | ObjectOrPlayerFilter::Any),
             EffectRecipient::SameTargetInstanceAs(ix) => whole.target_instance(*ix).is_some_and(|clause| can_name_a_player(clause, whole)),
             EffectRecipient::ThisObject
-            | EffectRecipient::Choose(..)
             | EffectRecipient::TriggerEventObject(_)
             | EffectRecipient::FilteredPermanents(_)
             | EffectRecipient::FilteredObjectsIn(..)
             | EffectRecipient::Host
             | EffectRecipient::AllOf(_)
-            | EffectRecipient::ChosenBy(_) => false,
+            | EffectRecipient::Choose { .. } => false,
         }
     }
 
@@ -1972,7 +1971,7 @@ mod instance_references {
     /// the choice sat inside (which may not have happened), and never inside
     /// something that outlasts the resolution, since what was chosen is gone
     /// with it. A choose step itself acts on nothing and has a chooser that
-    /// can name a player, and no verb is written on the question's label.
+    /// can name a player.
     ///
     /// A read in a step's own words is `engine::choice_dependencies`'s, whose
     /// matches are exhaustive, so a new place a name can sit is seen here
@@ -2088,9 +2087,7 @@ mod instance_references {
                             self.reads_none(definition);
                         }
                         self.read(atom_reads(primitive, recipient), kept, effect);
-                        if matches!(recipient, EffectRecipient::Choose(..)) {
-                            self.problems.push(format!("{recipient:?} is a question's label: a card chooses with a choose step"));
-                        }
+
                         if let EffectPrimitive::Choose { value, choosers, excludes_previous_choices, .. } = primitive {
                             if *recipient != EffectRecipient::NoneNamed {
                                 self.problems.push(format!("a choose step acts on nothing, and is written on {recipient:?}"));
@@ -2201,8 +2198,7 @@ mod instance_references {
     /// The check above fails where it should: a read with no choose step, a
     /// read before its choose step, from another mode, from outside a "may",
     /// or by an ability that outlasts the resolution; a chooser that names
-    /// no player; a choose step written on a recipient; and a verb written
-    /// on the question's label.
+    /// no player; and a choose step written on a recipient.
     #[test]
     fn a_chosen_name_read_out_of_place_is_refused() {
         use crate::cards::authoring::{
@@ -2249,8 +2245,7 @@ mod instance_references {
         let on_a_recipient =
             Effect::Instruction(EffectPrimitive::Choose { value: ValueChoice::Color, choosers: you().into(), excludes_previous_choices: false, is_secret_choice: false }, you());
         assert_eq!(problems(on_a_recipient).len(), 1, "a choose step on a recipient");
-        let on_the_label = destroy(EffectRecipient::Choose(ObjectOrPlayerFilter::Creature, TargetCount::Exactly(1)));
-        assert_eq!(problems(on_the_label).len(), 1, "a verb on the question's label");
+
 
         // Players in turn order: each player of a group answers for themselves, or one
         // player answers for each, from a player the card names or the

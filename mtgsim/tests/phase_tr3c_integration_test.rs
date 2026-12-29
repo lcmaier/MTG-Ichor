@@ -40,7 +40,7 @@ use mtgsim::types::card_types::{CardType, CreatureType, Subtype};
 use mtgsim::types::colors::Color;
 use mtgsim::types::costs::Cost;
 use mtgsim::types::effects::{
-    AmountExpr, Choice, ChoiceScope, ChoiceSide, Duration, Effect, EffectRecipient, ObjectFilter, Pick, PlayerRef,
+    AmountExpr, Duration, Effect, EffectRecipient, ObjectFilter, PlayerRef,
     EffectPrimitive, ObjectOrPlayerFilter, TargetCount,
 };
 use mtgsim::types::ids::{ObjectId, ObjectOrPlayerId, ObjectRef, PlayerId};
@@ -473,26 +473,19 @@ fn a_cost_sacrifices_another_creature_and_never_its_own_source() {
 
 /// "You may sacrifice [a `filter`]", then `when`.
 fn may_sacrifice_then(filter: ObjectFilter, when: DelayedTriggerTemplate) -> Effect {
-    Effect::Sequence(vec![may_sacrifice(PlayerRef::You, Pick::exactly(1, filter)), create_delayed_trigger(when)])
+    Effect::Sequence(vec![may_sacrifice(PlayerRef::You, 1, filter), create_delayed_trigger(when)])
 }
 
-/// "[The chooser] may sacrifice `pick`" — or must, for `PlayerRef::Player`'s
-/// absence: [`sacrifice_now`].
-fn may_sacrifice(chooser: PlayerRef, pick: Pick) -> Effect {
-    Effect::Optional { chooser, effect: Box::new(sacrifice_now(pick)) }
+/// "[The chooser] may sacrifice `count` of `filter`" — or must, for
+/// `PlayerRef::Player`'s absence: [`sacrifice_now`].
+fn may_sacrifice(chooser: PlayerRef, count: u64, filter: ObjectFilter) -> Effect {
+    Effect::Optional { chooser, effect: Box::new(sacrifice_now(count, filter)) }
 }
 
-/// "Sacrifice `pick`", of the controller's own permanents (CR 701.21a).
-fn sacrifice_now(pick: Pick) -> Effect {
-    Effect::Instruction(
-        EffectPrimitive::Sacrifice,
-        EffectRecipient::ChosenBy(Box::new(Choice {
-            chooser: EffectRecipient::Controller,
-            among: ChoiceScope::ChoosersPermanents,
-            picks: vec![pick],
-            acts_on: ChoiceSide::Chosen,
-        })),
-    )
+/// "Sacrifice `count` of `filter`", of the controller's own permanents (CR
+/// 701.21a).
+fn sacrifice_now(count: u64, filter: ObjectFilter) -> Effect {
+    EffectRecipient::Controller.sacrifice(count, filter)
 }
 
 /// "You sacrifice [a permanent]": what "when you do" names after "you may
@@ -597,7 +590,7 @@ fn bloodtithe_rite() -> Arc<CardData> {
         .color(Color::Black)
         .card_type(CardType::Instant)
         .ability(textless_spell(Effect::Sequence(vec![
-            sacrifice_now(Pick::exactly(2, ObjectFilter::ByType(CardType::Creature))),
+            sacrifice_now(2, ObjectFilter::ByType(CardType::Creature)),
             create_delayed_trigger(when_you_do(each, gain_1, "When a creature is sacrificed this way, you gain 1 life.")),
             create_delayed_trigger(when_you_do(one_or_more, draw, "When one or more creatures are sacrificed this way, draw a card.")),
         ])))
@@ -617,7 +610,7 @@ fn twofold_tithe() -> Arc<CardData> {
         .color(Color::Black)
         .card_type(CardType::Instant)
         .ability(textless_spell(Effect::Sequence(vec![
-            sacrifice_now(Pick::exactly(1, ObjectFilter::ByType(CardType::Creature))),
+            sacrifice_now(1, ObjectFilter::ByType(CardType::Creature)),
             may_sacrifice_then(
                 ObjectFilter::ByType(CardType::Creature),
                 when_you_do(you_sacrifice(), gain_3, "When you do, you gain 3 life."),

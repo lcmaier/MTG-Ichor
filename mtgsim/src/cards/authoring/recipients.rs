@@ -9,7 +9,7 @@
 use crate::types::card_types::{CardType, CreatureType, Subtype, Supertype};
 use crate::types::colors::Color;
 use crate::types::effects::{
-    AmountExpr, AnswerFilter, ObjectAntecedent, Choice, ChoiceKind, Condition, DividedCount, EffectRecipient,
+    AmountExpr, AnswerFilter, ObjectAntecedent, ChoiceKind, Condition, DividedCount, EffectRecipient,
     ObjectFilter, ObjectValue, PlayerAntecedent, Players, PlayerRef, PlayerSet, ObjectOrPlayerFilter, TargetCount, ValueIs,
 };
 use crate::types::triggers::EventRole;
@@ -178,12 +178,6 @@ pub fn referenced_objects_or_players() -> EffectRecipient {
 /// `role` in the triggering event (CR 608.2c).
 pub fn trigger_event_object(role: EventRole) -> EffectRecipient {
     EffectRecipient::TriggerEventObject(role)
-}
-
-/// "A creature of their choice" (CR 608.2d): objects a player chooses as
-/// the effect applies.
-pub fn chosen_by(choice: Choice) -> EffectRecipient {
-    EffectRecipient::ChosenBy(Box::new(choice))
 }
 
 // ---------------------------------------------------------------------------

@@ -46,7 +46,7 @@ pub use modes::{
 };
 pub use recipients::{
     a_color_chosen_this_way, a_creature_type_chosen_this_way, an_opponent_controls, another_target, any_other_target, any_player,
-    any_target, artifact, what_it_is_attacking, basic, chosen_by, color, controlled_by, in_a_pile_chosen_this_way, in_a_pile_not_chosen_this_way, the_chosen_pile,
+    any_target, artifact, what_it_is_attacking, basic, color, controlled_by, in_a_pile_chosen_this_way, in_a_pile_not_chosen_this_way, the_chosen_pile,
     card_type, creature_type, each_opponent_chose, each_opponent_who_chose, each_player_chosen_this_way, each_player_who_chose,
     objects_chosen_this_way, one_of_the_chosen_objects, the_highest_number_chosen, the_chosen_card_type, the_chosen_color, the_chosen_creature_type,
     the_highest_number, the_word, you_chose, gets_more_votes, objects_with_the_most_votes, the_number_of_answers, PrintedOrChosen,

@@ -23,7 +23,7 @@ use std::ops::BitOr;
 use crate::state::kept_choices::AnswerScope;
 use crate::types::costs::Cost;
 use crate::types::effects::{
-    AmountExpr, AnsweredBy, ChoiceKind, Condition, EffectRecipient, ObjectFilter, ObjectSet, PickCount, PlayerFact, Players, PlayerRef,
+    AmountExpr, AnsweredBy, ChoiceKind, Choosers, Condition, EffectRecipient, ObjectFilter, ObjectSet, PlayerFact, Players, PlayerRef,
     EffectPrimitive, ObjectOrPlayerFilter, TargetCount, ValueChoice,
 };
 use crate::types::history::{HistoryCount, ObjectFact};
@@ -133,21 +133,47 @@ pub fn amounts_a_choice_reads(value: &ValueChoice) -> ChoiceDependencies {
     }
 }
 
+/// What a choice reads, a choose step's or an instruction's own: what it
+/// chooses among, how many, and who chooses.
+fn choice_and_choosers_reads(value: &ValueChoice, choosers: &Choosers) -> ChoiceDependencies {
+    let among = amounts_a_choice_reads(value)
+        | match value {
+            ValueChoice::Objects { among, .. } | ValueChoice::PileSeparation { among, .. } => selection_reads(among),
+            // A pile is chosen among the piles the latest separation made,
+            // so it uses that choice: with no separation made, it chooses
+            // nothing (CR 608.2b). One separation for each player it asked
+            // in turn order, so no one answer.
+            ValueChoice::Pile { .. } => ChoiceDependencies(vec![ChoiceDependency {
+                kind: ChoiceKind::PileSeparation,
+                scope: AnswerScope::LatestChoice,
+                needs_exactly_one_answer: false,
+            }]),
+            ValueChoice::Player { .. }
+            | ValueChoice::Color
+            | ValueChoice::CreatureType
+            | ValueChoice::CardType(_)
+            | ValueChoice::Number { .. }
+            | ValueChoice::Word(_) => ChoiceDependencies::NONE,
+        };
+    let chooser = match &choosers.answered_by {
+        AnsweredBy::Player(chooser) => recipient_reads(chooser),
+        AnsweredBy::EachPlayerForThemselves | AnsweredBy::AtRandom => ChoiceDependencies::NONE,
+    };
+    let asked_in_turn_order = choosers.in_turn_order.as_ref().map_or(ChoiceDependencies::NONE, |in_turn_order| {
+        player_group_reads(&in_turn_order.players) | player_ref_reads(&in_turn_order.starting_with)
+    });
+    among | chooser | asked_in_turn_order
+}
+
 pub(crate) fn recipient_reads(recipient: &EffectRecipient) -> ChoiceDependencies {
     match recipient {
         EffectRecipient::TheChosen(kind) => ChoiceDependencies::on_latest_choice(*kind),
         EffectRecipient::ChosenThisWay(kind) => ChoiceDependencies::on_all_choices(*kind),
-        EffectRecipient::Target(among, count) | EffectRecipient::Choose(among, count) => selection_reads(among) | count_reads(count),
+        EffectRecipient::Target(among, count) => selection_reads(among) | count_reads(count),
         EffectRecipient::AllOf(members) => all(members, recipient_reads),
         EffectRecipient::FilteredPermanents(among) | EffectRecipient::FilteredObjectsIn(among, _) => filter_reads(among),
         EffectRecipient::EachOf(group) => player_group_reads(group),
-        EffectRecipient::ChosenBy(choice) => {
-            recipient_reads(&choice.chooser)
-                | all(&choice.picks, |pick| match &pick.count {
-                    PickCount::Exactly(count) => filter_reads(&pick.filter) | amount_reads(count),
-                    PickCount::All => filter_reads(&pick.filter),
-                })
-        }
+        EffectRecipient::Choose { choice, choosers } => choice_and_choosers_reads(choice, choosers),
         EffectRecipient::NoneNamed
         | EffectRecipient::Controller
         | EffectRecipient::ThisObject
@@ -330,36 +356,9 @@ fn primitive_reads(primitive: &EffectPrimitive) -> ChoiceDependencies {
         // What it chooses among, and who chooses. Excluding previous choices
         // is no read: what it excludes is whatever was chosen before, which
         // may be nothing.
-        EffectPrimitive::Choose { value, choosers, .. } => {
-            let among = amounts_a_choice_reads(value)
-                | match value {
-                    ValueChoice::Objects { among, .. } | ValueChoice::PileSeparation { among, .. } => selection_reads(among),
-                    // A pile is chosen among the piles the latest
-                    // separation made, so it uses that choice: with no
-                    // separation made, it chooses nothing (CR 608.2b).
-                    // One separation for each player it asked in turn
-                    // order, so no one answer.
-                    ValueChoice::Pile { .. } => ChoiceDependencies(vec![ChoiceDependency {
-                        kind: ChoiceKind::PileSeparation,
-                        scope: AnswerScope::LatestChoice,
-                        needs_exactly_one_answer: false,
-                    }]),
-                    ValueChoice::Player { .. }
-                    | ValueChoice::Color
-                    | ValueChoice::CreatureType
-                    | ValueChoice::CardType(_)
-                    | ValueChoice::Number { .. }
-                    | ValueChoice::Word(_) => ChoiceDependencies::NONE,
-                };
-            let chooser = match &choosers.answered_by {
-                AnsweredBy::Player(chooser) => recipient_reads(chooser),
-                AnsweredBy::EachPlayerForThemselves | AnsweredBy::AtRandom => ChoiceDependencies::NONE,
-            };
-            let asked_in_turn_order = choosers.in_turn_order.as_ref().map_or(ChoiceDependencies::NONE, |in_turn_order| {
-                player_group_reads(&in_turn_order.players) | player_ref_reads(&in_turn_order.starting_with)
-            });
-            among | chooser | asked_in_turn_order
-        }
+        EffectPrimitive::Choose { value, choosers, .. } => choice_and_choosers_reads(value, choosers),
+        // Who sacrifices: "that player" a choose step named.
+        EffectPrimitive::Sacrifice { sacrificed_by } => recipient_reads(sacrificed_by),
         // "Those numbers": every answer chosen this way.
         EffectPrimitive::RevealChoices(kind) => ChoiceDependencies::on_all_choices(*kind),
         EffectPrimitive::Pay { others, .. } => all(others, cost_reads),
@@ -394,7 +393,6 @@ fn primitive_reads(primitive: &EffectPrimitive) -> ChoiceDependencies {
         | EffectPrimitive::CreateDelayedTrigger(_)
         | EffectPrimitive::Destroy { .. }
         | EffectPrimitive::Exile
-        | EffectPrimitive::Sacrifice
         | EffectPrimitive::ReturnToHand
         | EffectPrimitive::ReturnToBattlefield { .. }
         | EffectPrimitive::PutOnTopOfLibrary

@@ -405,10 +405,9 @@ impl GameState {
             EffectRecipient::AttackedBy(_) | EffectRecipient::DefendingPlayer(_) | EffectRecipient::AllOf(_) => Err(format!(
                 "{recipient:?} is read as the effect applies, not an instance of \"target\" to validate"
             )),
-            // A choice is made as the effect applies (CR 608.2d); only an
-            // edict's chooser can be an instance, and `Effect::target_instances` lists that.
-            EffectRecipient::ChosenBy(_)
-            | EffectRecipient::Choose(..)
+            // A choice is made as the effect applies (CR 608.2d); only its
+            // chooser can be an instance, and `Effect::target_instances` lists that.
+            EffectRecipient::Choose { .. }
             | EffectRecipient::TheChosen(_)
             | EffectRecipient::ChosenThisWay(_) => Err(format!(
                 "{recipient:?} is chosen as the effect applies, not an instance of \"target\" to validate"

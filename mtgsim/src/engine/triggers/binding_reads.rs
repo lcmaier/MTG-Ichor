@@ -14,8 +14,8 @@ use std::ops::BitOr;
 use crate::types::costs::Cost;
 use crate::types::history::{HistoryCount, ObjectFact};
 use crate::types::effects::{
-    ObjectSet, AmountExpr, AnsweredBy, ObjectAntecedent, Condition, Duration, Effect, EffectRecipient, ObjectFilter, PickCount, PlayerFact,
-    PlayerAntecedent, PlayerRef, EffectPrimitive, TargetCount, ValueChoice, };
+    ObjectSet, AmountExpr, AnsweredBy, Choosers, ObjectAntecedent, Condition, Duration, Effect, EffectRecipient, ObjectFilter, PlayerFact,
+    PlayerAntecedent, PlayerRef, EffectPrimitive, ObjectOrPlayerFilter, TargetCount, ValueChoice, };
 use crate::types::triggers::{
     BlockOccurrence, DamageRecipient, EventRole, Multiplicity, TargetedBy, TriggerDef, TriggerEvent, TriggerLimit, TriggerSubject,
 };
@@ -272,7 +272,7 @@ fn recipient_reads(r: &EffectRecipient) -> TriggerBindingReads {
         | EffectRecipient::ChosenThisWay(_) => TriggerBindingReads::NONE,
         // How many targets, where the text defines it: "where X is the number
         // of cards looked at while scrying this way".
-        EffectRecipient::Target(_, count) | EffectRecipient::Choose(_, count) => count_reads(count),
+        EffectRecipient::Target(_, count) => count_reads(count),
         EffectRecipient::ThisObject | EffectRecipient::Host => TriggerBindingReads::SOURCE,
         EffectRecipient::TriggerEventObject(p) => TriggerBindingReads::TRIGGERING_OBJECTS | TriggerBindingReads::event_role(*p),
         EffectRecipient::TriggerEventPlayer => TriggerBindingReads::PLAYER,
@@ -280,13 +280,39 @@ fn recipient_reads(r: &EffectRecipient) -> TriggerBindingReads {
         EffectRecipient::Referenced => TriggerBindingReads::REFERRED,
         EffectRecipient::AllOf(members) => members.iter().fold(TriggerBindingReads::NONE, |reads, member| reads | recipient_reads(member)),
         EffectRecipient::FilteredPermanents(among) | EffectRecipient::FilteredObjectsIn(among, _) => filter_reads(among),
-        EffectRecipient::ChosenBy(choice) => choice.picks.iter().fold(recipient_reads(&choice.chooser), |reads, pick| {
-            let count = match &pick.count {
-                PickCount::Exactly(amount) => amount_reads(amount),
-                PickCount::All => TriggerBindingReads::NONE,
+        // An edict's choice: the choosers and the count as a choose step's
+        // are read, and the permanents it is among.
+        EffectRecipient::Choose { choice, choosers } => {
+            let among = match choice.as_ref() {
+                ValueChoice::Objects { among: ObjectOrPlayerFilter::Permanent(among), .. } => filter_reads(among),
+                _ => TriggerBindingReads::NONE,
             };
-            reads | filter_reads(&pick.filter) | count
-        }),
+            choice_and_choosers_reads(choice, choosers) | among
+        }
+    }
+}
+
+/// Who makes a choice, a choose step's or an instruction's own, and how many
+/// objects where the text defines it.
+fn choice_and_choosers_reads(value: &ValueChoice, choosers: &Choosers) -> TriggerBindingReads {
+    // The players asked in turn order are a group, one set of players
+    // across the entries the elision compares, as `EachOf` is; the player
+    // it starts with is read as a chooser is.
+    let answering = match &choosers.answered_by {
+        AnsweredBy::Player(chooser) => recipient_reads(chooser),
+        AnsweredBy::EachPlayerForThemselves | AnsweredBy::AtRandom => TriggerBindingReads::NONE,
+    };
+    let start = choosers
+        .in_turn_order
+        .as_ref()
+        .map_or(TriggerBindingReads::NONE, |in_turn_order| player_ref_reads(&in_turn_order.starting_with));
+    let chooser = answering | start;
+    match value {
+        ValueChoice::Objects { count, total, .. } => {
+            let total = total.as_ref().map_or(TriggerBindingReads::NONE, |total| amount_reads(total.is.amount()));
+            chooser | count_reads(count) | total
+        }
+        _ => chooser,
     }
 }
 
@@ -460,7 +486,6 @@ fn primitive_reads(p: &EffectPrimitive) -> TriggerBindingReads {
         EffectPrimitive::RevealChoices(_)
         | EffectPrimitive::Destroy { .. }
         | EffectPrimitive::Exile
-        | EffectPrimitive::Sacrifice
         | EffectPrimitive::ReturnToHand
         | EffectPrimitive::ReturnToBattlefield { .. }
         | EffectPrimitive::PutOnTopOfLibrary
@@ -481,28 +506,9 @@ fn primitive_reads(p: &EffectPrimitive) -> TriggerBindingReads {
         | EffectPrimitive::CounterAbility
         | EffectPrimitive::CounterSpellOrAbility => TriggerBindingReads::NONE,
         EffectPrimitive::Pay { others, .. } => others.iter().fold(TriggerBindingReads::NONE, |reads, cost| reads | cost_reads(cost)),
-        // Who chooses, and how many objects where the text defines it.
-        EffectPrimitive::Choose { value, choosers, .. } => {
-            // The players asked in turn order are a group, one set of players
-            // across the entries the elision compares, as `EachOf` is; the
-            // player it starts with is read as a chooser is.
-            let answering = match &choosers.answered_by {
-                AnsweredBy::Player(chooser) => recipient_reads(chooser),
-                AnsweredBy::EachPlayerForThemselves | AnsweredBy::AtRandom => TriggerBindingReads::NONE,
-            };
-            let start = choosers
-                .in_turn_order
-                .as_ref()
-                .map_or(TriggerBindingReads::NONE, |in_turn_order| player_ref_reads(&in_turn_order.starting_with));
-            let chooser = answering | start;
-            match value {
-                ValueChoice::Objects { count, total, .. } => {
-                    let total = total.as_ref().map_or(TriggerBindingReads::NONE, |total| amount_reads(total.is.amount()));
-                    chooser | count_reads(count) | total
-                }
-                _ => chooser,
-            }
-        }
+        EffectPrimitive::Choose { value, choosers, .. } => choice_and_choosers_reads(value, choosers),
+        // Who sacrifices: "that player" of the triggering event.
+        EffectPrimitive::Sacrifice { sacrificed_by } => recipient_reads(sacrificed_by),
         EffectPrimitive::Mill(amount)
         | EffectPrimitive::PutTopCardsIntoHand(amount)
         | EffectPrimitive::Discard(amount, _)

@@ -13,7 +13,7 @@
 
 use std::sync::Arc;
 
-use mtgsim::cards::authoring::{spell_ability, you};
+use mtgsim::cards::authoring::{sacrifice, spell_ability, they_control, you};
 use mtgsim::cards::authoring::{at_beginning_of, draws_a_card, enters, triggered_ability, whenever, Whose};
 use mtgsim::cards::printings::{cosis_trickster, nykthos_paragon, psychosis_crawler, safe_passage};
 use mtgsim::oracle::characteristics::{get_effective_controller, get_effective_power, get_effective_toughness};
@@ -30,9 +30,9 @@ use mtgsim::test_support::{
 };
 use mtgsim::types::card_types::CardType;
 use mtgsim::types::effects::{
-    AmountExpr, Choice, ChoiceScope, ChoiceSide, Condition, CostAnswer, CounterKind, Duration, Effect,
-    EffectRecipient, ObjectFilter, Pick, PlayerFact, Players, PlayerRef, PlayerSet, EffectPrimitive, ObjectOrPlayerFilter,
-    TargetCount,
+    AmountExpr, Condition, CostAnswer, CounterKind, Duration, Effect,
+    EffectRecipient, ObjectFilter, PlayerFact, Players, PlayerRef, PlayerSet, EffectPrimitive, ObjectOrPlayerFilter,
+    TargetCount, ValueChoice,
 };
 use mtgsim::types::ids::{new_ability_id, ObjectId, ObjectOrPlayer, ObjectOrPlayerId, ObjectRef, PlayerId};
 use mtgsim::types::keywords::FlagKeyword;
@@ -79,15 +79,7 @@ fn top_of_stack(game: &GameState) -> ObjectId {
 /// "[Chooser] sacrifices [n] creature(s) of their choice", chosen as it
 /// resolves from the chooser's own.
 fn sacrifices(chooser: EffectRecipient, n: u64) -> Effect {
-    Effect::Instruction(
-        EffectPrimitive::Sacrifice,
-        EffectRecipient::ChosenBy(Box::new(Choice {
-            chooser,
-            among: ChoiceScope::ChoosersPermanents,
-            picks: vec![Pick::exactly(n, ObjectFilter::ByType(CardType::Creature))],
-            acts_on: ChoiceSide::Chosen,
-        })),
-    )
+    chooser.sacrifice(n, ObjectFilter::ByType(CardType::Creature))
 }
 
 /// Cast a {0} instant that does nothing, from `player`'s hand.
@@ -264,7 +256,7 @@ fn a_sacrifice_whose_permanent_has_gone_answers_cant_and_draws_nothing() {
         .card_type(CardType::Enchantment)
         .ability(triggered_ability("", whenever(
             TriggerEvent::CastsSpell { caster: None, spell: None },
-            Effect::Sequence(vec![Effect::Instruction(EffectPrimitive::Sacrifice, EffectRecipient::ThisObject), if_you(CostAnswer::Does, draw_three)]),
+            Effect::Sequence(vec![sacrifice(EffectRecipient::ThisObject), if_you(CostAnswer::Does, draw_three)]),
         )))
         .build();
     let stillness = put_on_battlefield(&mut game, standing, 0);
@@ -309,7 +301,7 @@ fn if_you_cant_reads_a_sacrifice_that_could_not_start() {
         ..ResolutionContext::untargeted(stolen, 0, mtgsim::events::cause::GeneratedBy::Spell)
     };
     let sacrifice_this = Effect::Sequence(vec![
-        Effect::Instruction(EffectPrimitive::Sacrifice, EffectRecipient::ThisObject),
+        sacrifice(EffectRecipient::ThisObject),
         if_you(CostAnswer::Cant, lose_five),
     ]);
     game.resolve_effect(&sacrifice_this, &ctx, &test_dp()).unwrap();
@@ -321,7 +313,7 @@ fn if_you_cant_reads_a_sacrifice_that_could_not_start() {
 #[test]
 fn a_trigger_sacrifices_the_object_its_event_named() {
     let mut game = setup_two_player_game();
-    let sacrifice_it = Effect::Instruction(EffectPrimitive::Sacrifice, EffectRecipient::TriggerEventObject(EventRole::Object));
+    let sacrifice_it = sacrifice(EffectRecipient::TriggerEventObject(EventRole::Object));
     put_on_battlefield(
         &mut game,
         watcher(CardType::Creature, "Ravenous Gate", enters(ObjectFilter::ByType(CardType::Creature)), sacrifice_it),
@@ -384,6 +376,90 @@ fn each_player_chooses_in_apnap_order_and_the_caster_waits_their_turn() {
     assert_eq!(order, vec![first[2], first[3], first[0], first[1]], "the active player first, the caster third");
 }
 
+/// "Each player sacrifices all creatures they control" at four seats: nobody
+/// chooses, and the one batch holds each player's creatures in APNAP order
+/// (CR 101.4), the active player's first though they entered last.
+#[test]
+fn each_player_sacrifices_all_in_apnap_order_and_nobody_chooses() {
+    let mut game = setup_game(4);
+    game.record_events();
+    set_active_player(&mut game, 2);
+    let source = put_on_battlefield(&mut game, card_of_type("Total Decree", CardType::Artifact), 0);
+    let mut creatures_by_seat = Vec::new();
+    for seat in 0..4 {
+        let first = put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), seat);
+        let second = put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), seat);
+        creatures_by_seat.push([first, second]);
+    }
+    let dp = RecordingDecisionProvider::choosing(Vec::new());
+    let each_player = EffectRecipient::EachOf(Players::set(PlayerSet::Everyone));
+    let ctx = ResolutionContext::untargeted(source, 0, mtgsim::events::cause::GeneratedBy::Spell);
+    game.resolve_effect(&each_player.sacrifice_all(ObjectFilter::ByType(CardType::Creature)), &ctx, &dp).unwrap();
+
+    assert_eq!(dp.prompts(), 0, "all of them leaves nothing to choose");
+    let gone = sacrificed(&game);
+    let order: Vec<ObjectId> = gone.iter().map(|(id, _)| *id).collect();
+    let apnap: Vec<ObjectId> = [2, 3, 0, 1].into_iter().flat_map(|seat: usize| creatures_by_seat[seat]).collect();
+    assert_eq!(order, apnap, "seat 2, the active player, first");
+    assert!(gone.windows(2).all(|pair| pair[0].1 == pair[1].1), "one batch");
+}
+
+/// "Target player sacrifices all creatures they control": the player who
+/// sacrifices is the one instance of "target" the instruction announces, and
+/// only that player's creatures go.
+#[test]
+fn a_target_player_who_sacrifices_all_is_the_instructions_one_target() {
+    let mut game = setup_two_player_game();
+    game.record_events();
+    let source = put_on_battlefield(&mut game, card_of_type("Pointed Decree", CardType::Artifact), 0);
+    let mine = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 0);
+    let theirs = [put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 1), put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), 1)];
+    let target_player = EffectRecipient::Target(ObjectOrPlayerFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1));
+    let effect = target_player.sacrifice_all(ObjectFilter::ByType(CardType::Creature));
+    assert_eq!(effect.target_instances().len(), 1, "the sacrificer is announced");
+
+    let ctx = ResolutionContext {
+        targets: ChosenTargets::one(vec![ObjectOrPlayerId::Player(1)]),
+        ..ResolutionContext::untargeted(source, 0, mtgsim::events::cause::GeneratedBy::Spell)
+    };
+    game.resolve_effect(&effect, &ctx, &RecordingDecisionProvider::choosing(Vec::new())).unwrap();
+
+    let order: Vec<ObjectId> = sacrificed(&game).iter().map(|(id, _)| *id).collect();
+    assert_eq!(order, theirs, "the target player's, and no one else's");
+    assert_eq!(game.get_object(mine).unwrap().zone, Zone::Battlefield);
+}
+
+/// "Target player sacrifices a creature of their choice" announces the
+/// player once: who sacrifices is the instance, and who chooses refers back
+/// to it. Two players in the one instance each choose among their own, in
+/// the order they were announced.
+#[test]
+fn an_edict_announces_its_player_once_and_each_player_of_the_instance_chooses() {
+    let mut game = setup_game(3);
+    game.record_events();
+    let source = put_on_battlefield(&mut game, card_of_type("Twin Decree", CardType::Artifact), 0);
+    let mut first = Vec::new();
+    for seat in 0..3 {
+        first.push(put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), seat));
+        put_on_battlefield(&mut game, vanilla_creature(1, 1, &[]), seat);
+    }
+    let one_player = EffectRecipient::Target(ObjectOrPlayerFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1));
+    assert_eq!(sacrifices(one_player, 1).target_instances().len(), 1, "the chooser is the sacrificer, announced once");
+
+    let two_players = EffectRecipient::Target(ObjectOrPlayerFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(2));
+    let dp = RecordingDecisionProvider::choosing([first[1], first[2]].map(DecisionOption::Object));
+    let ctx = ResolutionContext {
+        targets: ChosenTargets::one(vec![ObjectOrPlayerId::Player(1), ObjectOrPlayerId::Player(2)]),
+        ..ResolutionContext::untargeted(source, 0, mtgsim::events::cause::GeneratedBy::Spell)
+    };
+    game.resolve_effect(&sacrifices(two_players, 1), &ctx, &dp).unwrap();
+
+    assert_eq!(dp.prompts(), 2, "each of the two chose one of their two");
+    let order: Vec<ObjectId> = sacrificed(&game).iter().map(|(id, _)| *id).collect();
+    assert_eq!(order, vec![first[1], first[2]]);
+    assert_eq!(game.get_object(first[0]).unwrap().zone, Zone::Battlefield, "the caster was no target");
+}
+
 /// The choice is every object verb's, not sacrifice's: "target player exiles
 /// a creature of their choice" through the same recipient.
 #[test]
@@ -393,12 +469,14 @@ fn an_exile_edict_chooses_through_the_same_recipient() {
     let bear = put_on_battlefield(&mut game, vanilla_creature(2, 2, &[]), 1);
     let exiles = Effect::Instruction(
         EffectPrimitive::Exile,
-        EffectRecipient::ChosenBy(Box::new(Choice {
-            chooser: EffectRecipient::Target(ObjectOrPlayerFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)),
-            among: ChoiceScope::ChoosersPermanents,
-            picks: vec![Pick::exactly(1, ObjectFilter::ByType(CardType::Creature))],
-            acts_on: ChoiceSide::Chosen,
-        })),
+        EffectRecipient::Choose {
+            choice: Box::new(ValueChoice::Objects {
+                among: ObjectOrPlayerFilter::Permanent(ObjectFilter::ByType(CardType::Creature).and(they_control())),
+                count: TargetCount::Exactly(1),
+                total: None,
+            }),
+            choosers: Box::new(EffectRecipient::Target(ObjectOrPlayerFilter::Player(PlayerSet::Everyone), TargetCount::Exactly(1)).into()),
+        },
     );
     let ctx = ResolutionContext {
         targets: ChosenTargets::one(vec![ObjectOrPlayerId::Player(1)]),
@@ -539,7 +617,7 @@ fn a_draw_trigger_reads_the_power_of_a_card_discarded_in_response() {
 fn an_ability_that_sacrifices_its_own_source_reads_the_power_it_left_with() {
     let mut game = setup_two_player_game();
     let effect = Effect::Sequence(vec![
-        Effect::Instruction(EffectPrimitive::Sacrifice, EffectRecipient::ThisObject),
+        sacrifice(EffectRecipient::ThisObject),
         each_opponent_loses_its_power(),
     ]);
     let martyr = creature_with_abilities("Brief Martyr", 3, 3, vec![triggered_ability("", whenever(enters(TriggerSubject::ThisObject), effect))]);
