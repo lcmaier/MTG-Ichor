@@ -892,12 +892,13 @@ impl ObjectSet {
         ObjectSet::Filter { filter, zones: ZoneSet::BATTLEFIELD }
     }
 
-    /// A filter that reaches beyond the battlefield — Yixlid Jailer's "cards in
-    /// graveyards", Mycosynth Lattice's "all cards that aren't on the
-    /// battlefield".
+    /// A filter over the objects in `zones`, whichever zones those are.
     ///
-    /// The zones are named positively and cannot be a complement; see
-    /// [`ZoneSet`].
+    /// [`Self::battlefield_filter`] is this with the battlefield alone, the
+    /// case most cards write. This one is for a card that names another
+    /// zone: Yixlid Jailer's "cards in graveyards", Mycosynth Lattice's "all
+    /// cards that aren't on the battlefield". The zones are named positively
+    /// and cannot be a complement; see [`ZoneSet`].
     pub fn filter_in(filter: ObjectFilter, zones: ZoneSet) -> ObjectSet {
         ObjectSet::Filter { filter, zones }
     }
