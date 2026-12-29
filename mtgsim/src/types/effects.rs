@@ -99,8 +99,9 @@ pub use super::counters::CounterKind;
 pub enum AmountExpr {
     /// A constant known at definition time
     Fixed(u64),
-    /// X, chosen when the spell/ability is cast/activated (rule 107.3), or as
-    /// it resolves when no cost has one: the amount a payment chose (107.3f).
+    /// The X of the spell or ability resolving (CR 107.3): announced as it
+    /// was cast or activated, or, when no cost has an X, the amount a payment
+    /// made as it resolves chose (107.3f).
     X,
     /// "equal to the number of [objects in the set]"
     CountOf(ObjectSet),
@@ -121,8 +122,8 @@ pub enum AmountExpr {
     /// off `CardData`: a Layer 1 copy effect changes mana cost, and CR 202.3b
     /// makes an object with no mana cost mana value 0.
     ///
-    /// Distinct from `TargetPower` and friends below, which are resolution-time
-    /// and read the target of a spell. This one has meaning in a static context,
+    /// Distinct from [`Self::TargetPower`] and [`Self::TargetToughness`], which
+    /// a resolution reads off a target. This one has meaning in a static context,
     /// which is what lets `compute.rs` evaluate it at every layer.
     AffectedManaValue,
     /// "equal to **this** creature's power" — the power of the object whose
@@ -137,31 +138,37 @@ pub enum AmountExpr {
     ///
     /// **Whose board is the whole question, and only one evaluator answers it.**
     /// `replacement::evaluate_enter_amount` reads the CR 614.12 frame when the
-    /// source is the entering permanent and the real battlefield otherwise
-    /// (`replacement-architecture.md` §5b). The layer walk and the resolution
-    /// evaluator both refuse it rather than guessing at a source they were not
-    /// given.
+    /// source is the entering permanent and the real battlefield otherwise.
+    /// The layer walk and the resolution evaluator both refuse it rather than
+    /// guessing at a source they were not given.
     ThisObjectsPower,
     /// "A number of +1/+1 counters equal to the number of +1/+1 counters this
-    /// had": the source's counters of a kind, where the ability expected it,
-    /// or as it last existed once it has left (CR 113.7a). CR 122.8 and 122.9
-    /// make what it puts new counters, never the old ones moved: a dies
-    /// trigger's source and a source sacrificed to pay the cost both had
-    /// theirs cease to exist as they left (CR 122.2). A resolution's question.
+    /// had": how many counters of the kind the object whose ability this is
+    /// has, or had as it last existed once it has left (CR 113.7a).
+    ///
+    /// CR 122.8 and 122.9 make what it puts new counters, never the old ones
+    /// moved: a dies trigger's source and a source sacrificed to pay the cost
+    /// both had theirs cease to exist as they left (CR 122.2). A resolution's
+    /// question.
     ThisObjectsCounters(CounterKind),
-    /// "That many" on a triggered ability — the amount the matched records
-    /// carry, summed over them (`triggers-architecture.md` §3.4): the damage
-    /// dealt, the mana added. Read through the arm's `amount_of`, so an arm
-    /// with no quantity refuses rather than answering 0.
+    /// "That many" on a triggered ability: the amount its triggering events
+    /// carry, summed over them, as the damage dealt or the mana added. Read
+    /// through the event arm's `amount_of`, so an arm with no quantity
+    /// refuses rather than answering 0.
     TriggerEventAmount,
-    /// "Its power" on a triggered ability: the power of the object that played
-    /// the named part in its event (CR 608.2h), read off the record's frame
-    /// when the event was its departure or it had left before the event, and
-    /// live when it is still where the event left it
-    /// (`triggers-architecture.md` §3.4, §6.3).
+    /// "Its power" on a triggered ability: the power of the object that had
+    /// this role in the triggering event (CR 608.2h).
+    ///
+    /// Read as the object last existed when the event was its departure or
+    /// it had left before the event, and as it is now while it is still where
+    /// the event left it.
     TriggerEventPower(crate::types::triggers::EventRole),
-    /// "Its toughness", read the same way: Paladin of Atonement's "you gain
-    /// life equal to its toughness" as it last existed on the battlefield.
+    /// "Its toughness" on a triggered ability: the toughness of the object
+    /// that had this role in the triggering event, read as
+    /// [`Self::TriggerEventPower`] reads power.
+    ///
+    /// Paladin of Atonement's "you gain life equal to its toughness" is its
+    /// toughness as it last existed on the battlefield.
     TriggerEventToughness(crate::types::triggers::EventRole),
     /// "equal to that creature's power"
     TargetPower,
@@ -203,8 +210,8 @@ pub enum AmountExpr {
     /// artifact spells as three blue.
     ///
     /// **Its own arm, on this enum's own convention**: one arm per printed
-    /// quantity, evaluated where it is read. Not a [`Self::CountOf`], because a
-    /// [`Selector`] selects *objects* and mana is not one. A category rather
+    /// quantity, evaluated where it is read. Not a [`Self::CountOf`], because an
+    /// [`ObjectSet`] selects *objects* and mana is not one. A category rather
     /// than one card's: eight printed cards read unspent mana (Scryfall,
     /// 2026-09-15), five as an amount. Two axes wait for the cards that need
     /// them, each a compiler-forced field here and one arm at the evaluator:
@@ -234,28 +241,31 @@ pub enum AmountExpr {
     /// `Fixed(20)` because v1 is Commander, where it is 40, and the number is
     /// the game's (`GameState::starting_life`) and not the card's.
     StartingLifeTotal,
-    /// "Equal to the sacrificed creature's power": a value of one object,
-    /// which object by the word the text uses for it. Only
-    /// [`ObjectAntecedent::PaidWith`] is read here yet: the seven variants above that
-    /// name one object and one value fold into this at
-    /// `resolution-recipients-and-amounts`.
+    /// "Equal to the sacrificed creature's power": one number read off one
+    /// object, the object the text's word for it refers to.
+    ///
+    /// Only [`ObjectAntecedent::PaidWith`] is read here yet. The seven arms
+    /// above that name one object and one value are still arms of their own.
     ValueOf(ObjectAntecedent, ObjectValue),
     /// "The chosen number", "that many": the one answer of the last choose
-    /// step of the kind in this resolution ([`EffectPrimitive::Choose`]). A
-    /// resolution's alone.
+    /// step of this [`ChoiceKind`] in this resolution
+    /// ([`EffectPrimitive::Choose`]). A resolution's alone.
     TheChosen(ChoiceKind),
     /// "Loses that much life" after "each player with the highest number":
     /// the highest of the numbers chosen this way. A resolution's alone.
     HighestNumberChosen,
     /// "For each strength vote", "the number of truth votes": how many of
-    /// the answers chosen this way the filter keeps. A resolution's alone.
+    /// the answers chosen this way its [`AnswerFilter`] keeps. A resolution's
+    /// alone.
     CountOfAnswers(AnswerFilter),
 }
 
-/// What kind of thing a choice made as an effect resolves chose, and nothing
-/// else, for any number of choices of it: how a later step of the same spell
-/// or ability finds it (CR 608.2d). A second choice of one kind is told from
-/// the first by when it was made (`state::kept_choices`), never by a name.
+/// The kind of thing a choose step chose, which is how a later step of the
+/// same spell or ability finds the answer (CR 608.2d).
+///
+/// It says the kind and nothing else, however many choices of it there are:
+/// a second choice of one kind is told from the first by when it was made
+/// (`state::kept_choices`), never by a name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ChoiceKind {
     Color,
@@ -291,8 +301,8 @@ pub enum Choice {
     /// game, read against the controller (CR 109.5). "Choose a second
     /// player" sets [`EffectPrimitive::Choose`]'s `excludes_previous_choices`.
     Player { among: PlayerSet },
-    /// "Choose up to one creature", "choose a creature you control": among
-    /// what the filter matches as the step runs, by the count. No target, so
+    /// "Choose up to one creature", "choose a creature you control": objects
+    /// `among` matches as the step runs, as many as `count` says. No target, so
     /// hexproof and shroud do not stop it (CR 115.10a). A `Divided` count
     /// also splits its amount among what is chosen, at least one each (CR
     /// 608.2d). "With total power 4 or less" is `total`.
@@ -318,10 +328,11 @@ pub enum Choice {
 }
 
 /// "With total power 4 or less": what the numbers of a choose step's objects
-/// must add up to. The legal answers are sets and no object is legal alone:
-/// a 3/3 is an answer by itself and is not one beside a 2/2, and a creature
-/// with negative power makes room for another (CR 107.1b), so no count says
-/// it.
+/// must add up to.
+///
+/// The legal answers are sets and no object is legal alone: a 3/3 is an
+/// answer by itself and is not one beside a 2/2, and a creature with
+/// negative power makes room for another (CR 107.1b), so no count says it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ChoiceTotalBound {
     pub value: ObjectValue,
@@ -349,15 +360,18 @@ impl Choice {
 /// an answer for each player of a group, asked in turn order.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Choosers {
+    /// The players asked one after another, for an answer for each of them.
     /// `None` for one answer: "choose a color", "target opponent chooses a
     /// number".
     pub in_turn_order: Option<PlayersInTurnOrder>,
     pub answered_by: AnsweredBy,
 }
 
-/// The players a choose step asks, one after another in turn order: "each
-/// player chooses" from the active player (CR 101.4, 608.2e), or "starting
-/// with you, each player chooses" from the player it names (CR 701.38a).
+/// The players a choose step asks, one after another in turn order.
+///
+/// "Each player chooses" starts from the active player (CR 101.4, 608.2e),
+/// and "starting with you, each player chooses" from the player it names (CR
+/// 701.38a).
 /// Only those of the group still in the game are asked, each knowing the
 /// answers before theirs (CR 101.4b), and a group without the player it
 /// starts with begins with the next player after them who is in it.
@@ -378,8 +392,8 @@ pub struct PlayersInTurnOrder {
 /// Who answers a choose step's question.
 #[derive(Debug, Clone, PartialEq)]
 pub enum AnsweredBy {
-    /// The player this recipient names: `Controller` for "choose", a target
-    /// player for "target opponent chooses". With players in turn order,
+    /// The one player its [`EffectRecipient`] names: `Controller` for
+    /// "choose", a target player for "target opponent chooses". With players in turn order,
     /// that player answers once for each of them ("for each player, choose
     /// friend or foe"), and each answer is for the player reached.
     Player(EffectRecipient),
@@ -391,7 +405,8 @@ pub enum AnsweredBy {
 }
 
 impl Choosers {
-    /// "At random", for one answer: one draw.
+    /// The choosers of "at random" for one answer: nobody is asked, and the
+    /// answer is one draw.
     pub fn at_random() -> Choosers {
         Choosers { in_turn_order: None, answered_by: AnsweredBy::AtRandom }
     }
@@ -447,9 +462,11 @@ pub enum ChosenValue {
 
 /// Keeps the answers chosen this way that a later step's words single out:
 /// a printed word ("each opponent who chose silence"), or the highest
-/// number ("each player with the highest number"). What the step does with
-/// them is its own: the players who gave them ([`Players`]), or whether
-/// every player of a group gave one ([`Condition::EachPlayerChose`]).
+/// number ("each player with the highest number").
+///
+/// What the step does with them is its own: the players who gave them
+/// ([`Players`]), or whether every player of a group gave one
+/// ([`Condition::EachPlayerChose`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AnswerFilter {
     /// An answer that is this word.
@@ -530,7 +547,8 @@ impl ValueIs {
 pub enum PlayerRef {
     /// The controller of the spell/ability
     You,
-    /// A targeted or otherwise identified opponent
+    /// An opponent of that controller, any one of them: "an opponent
+    /// controls", "an opponent casts a spell".
     Opponent,
     /// Owner of the source object
     Owner,
@@ -545,13 +563,15 @@ pub enum PlayerRef {
     /// the planeswalker it is attacking.
     DefendingPlayer(ObjectAntecedent),
     /// "Defending player" where no creature settles which (CR 802.2a's last
-    /// sentence): any of the attacking player's opponents during combat (CR
-    /// 506.2, 802.2), for one target's filter or an activation's restriction,
-    /// where what the controller picks is the choice. Nobody outside combat.
+    /// sentence): any opponent of the attacking player during combat (CR
+    /// 506.2, 802.2), and nobody outside it.
+    ///
+    /// Read by a target's filter and by an activation's restriction, where
+    /// the controller's pick of a target is the choice of which.
     AnyDefendingPlayer,
-    /// The player a resolving instruction's recipient names: ward's "that
-    /// player" is a trigger's player (`TriggerEventPlayer`, CR 702.21a), Do or
-    /// Die's "creatures target player controls" its target's. Read as the
+    /// The player its [`EffectRecipient`] names: ward's "that player" is a
+    /// trigger's player (`TriggerEventPlayer`, CR 702.21a), Do or Die's
+    /// "creatures target player controls" its target's. Read as the
     /// instruction applies, and only by a resolution, which writes the player
     /// into a filter before it reads one. A recipient that names an object is
     /// an error here: its controller is `ControllerOf`.
@@ -606,29 +626,29 @@ pub enum PlayerAntecedent {
 /// > discarded.
 ///
 /// **Two arms for the rule's three shapes, and the third waits for its card.**
-/// "Another player chooses" is Coercion's, which also needs the reveal §2.9
-/// owns, and an arm no card can reach is worse than a missing one
-/// (`replacement-architecture.md` §3.2a). Adding it is one variant and one
-/// branch in the performer, with the player to ask as its payload.
+/// "Another player chooses" is Coercion's, which also needs a reveal, and an
+/// arm no card can reach is worse than a missing one. Adding it is one
+/// variant and one branch in the performer, with the player to ask as its
+/// payload.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DiscardChooser {
     /// 701.9b's default — the discarding player chooses. Mind Rot.
     Affected,
-    /// "…at random". Hymn to Tourach. Drawn from `GameState::rng` and never
-    /// from `rand::rng()`, so a seeded game replays (`CLAUDE.md`: randomness
-    /// is owned, never ambient), and asked of no `DecisionProvider` at all,
-    /// which is `ATOM-701.9b-001`'s own expected result.
+    /// "…at random": Hymn to Tourach. Drawn from `GameState::rng` and never
+    /// from `rand::rng()`, so a seeded game replays, and asked of no
+    /// `DecisionProvider` at all.
     AtRandom,
 }
 
-/// A filter over an object's characteristics — type, subtype, supertype,
-/// color, controller — plus the two object facts no layer reaches (`Token`,
+/// A filter over objects: what an object must be to match.
+///
+/// It tests an object's characteristics — type, subtype, supertype, color —
+/// and its controller, plus the two object facts no layer reaches (`Token`,
 /// `ByOwner`) and one relation to the filter's source (`NotThisObject`).
 ///
 /// Named for what it matches: creature cards in a graveyard, cards in
 /// libraries and spells on the stack, none of which is a permanent
-/// (CR 110.1). The zone leaf `codebase-state.md`'s layers item 9 wants on
-/// this type is still that item's.
+/// (CR 110.1).
 #[derive(Debug, Clone, PartialEq)]
 pub enum ObjectFilter {
     All,
@@ -671,10 +691,12 @@ pub enum ObjectFilter {
     /// object that no layer touches.
     ThisTurn(crate::types::history::ObjectFact),
     /// "If this creature attacked or blocked this combat" (Clockwork Beast):
-    /// the same, in the turn's latest combat only, which CR 500.8's
-    /// additional combats make a different question. Never `Entered`.
+    /// what the object did in the turn's latest combat, which CR 500.8's
+    /// additional combats make a different question from [`Self::ThisTurn`]'s.
+    /// Never `Entered`.
     ThisCombat(crate::types::history::ObjectFact),
-    /// CR 108.3 — the player who started the game with the card in their deck.
+    /// Objects the player owns: CR 108.3's owner is the player who started
+    /// the game with the card in their deck.
     ///
     /// **Not `ByController` with extra steps.** A card put into a graveyard goes
     /// to its *owner's* graveyard (CR 400.3), so every card whose text says
@@ -706,8 +728,9 @@ pub enum ObjectFilter {
     /// never the object that granted it.
     NotThisObject,
     And(Box<ObjectFilter>, Box<ObjectFilter>),
-    /// Added for Root Maze, "Artifacts and lands enter tapped" — English "and"
-    /// over two type leaves is set *union*, which is this node.
+    /// "Artifact or creature", and Root Maze's "artifacts and lands enter
+    /// tapped", where English "and" over two types is a union: what either
+    /// filter matches.
     ///
     /// Derivable as `Not(And(Not(a), Not(b)))` and deliberately not written
     /// that way: a card definition is read by whoever is checking it against
@@ -716,19 +739,19 @@ pub enum ObjectFilter {
     Or(Box<ObjectFilter>, Box<ObjectFilter>),
     Not(Box<ObjectFilter>),
     /// "Of the chosen color", "of that type", "one of the chosen creatures":
-    /// the one answer of the last choose step of the kind in this resolution
-    /// ([`EffectPrimitive::Choose`]). A resolution writes the kept value in
-    /// just before it matches the filter, so the table never answers this
-    /// leaf, and refuses it.
+    /// the one answer of the last choose step of this [`ChoiceKind`] in this
+    /// resolution ([`EffectPrimitive::Choose`]). A resolution writes the kept
+    /// value in just before it matches the filter, so the table never
+    /// answers this leaf, and refuses it.
     TheChosen(ChoiceKind),
-    /// "Of a type chosen this way", "chosen this way": any answer of the
-    /// choose steps of the kind since the last one that did not exclude
-    /// previous choices, read as
-    /// [`Self::TheChosen`] is.
+    /// "Of a type chosen this way", "chosen this way": any answer of this
+    /// [`ChoiceKind`] that the resolution's choose steps have kept since the
+    /// last one that did not exclude previous choices. A resolution writes
+    /// it in, as it does [`Self::TheChosen`].
     ChosenThisWay(ChoiceKind),
     /// "Each permanent with the most votes": an object that is one of the
-    /// answers the filter keeps, each found while it is still the object
-    /// chosen (CR 400.7). The filter keeps answers of objects only.
+    /// answers its [`AnswerFilter`] keeps, each found while it is still the
+    /// object chosen (CR 400.7). The filter keeps answers of objects only.
     AnsweredObject(AnswerFilter),
     /// One of these objects, each the existence named (CR 400.7): what
     /// [`Self::TheChosen`] becomes for a choice of objects, so "destroy the
@@ -781,9 +804,12 @@ impl ObjectFilter {
     }
 }
 
-/// Selects which objects an effect applies to — read by the layer walk, the
-/// restriction sweep and the replacement pipeline, which is why the name is
-/// the set's contents rather than any one reader's verb.
+/// Which objects an effect applies to: its source, what a filter matches, a
+/// fixed list, or what its source is attached to.
+///
+/// Read by the layer walk, the restriction sweep and the replacement
+/// pipeline, so the name is the set's contents rather than any one reader's
+/// verb.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ObjectSet {
     /// The source permanent itself ("this creature has flying").
@@ -803,9 +829,9 @@ pub enum ObjectSet {
     /// per layer per candidate. That is why it is a field here and not a leaf
     /// inside [`ObjectFilter`] — reach must be readable syntactically for the
     /// fast path to be sound, which a `Not` inside a filter tree makes
-    /// impossible (`layers-architecture.md` §13c decision 3).
+    /// impossible.
     ///
-    /// Build with [`ObjectSet::filter`] for the battlefield (almost every row)
+    /// Build with [`ObjectSet::battlefield_filter`] for the battlefield (almost every row)
     /// or [`ObjectSet::filter_in`] for a row that reaches further.
     Filter { filter: ObjectFilter, zones: ZoneSet },
     /// A fixed set captured at effect creation time.
@@ -837,11 +863,12 @@ impl ObjectSet {
     /// spelling of an existing value costs them nothing.
     pub const NO_OBJECTS: ObjectSet = ObjectSet::Fixed(Vec::new());
 
-    /// The objects a set that names them names, for the effect of the
-    /// source `source_id`: the source, the fixed list, or what the source is
-    /// attached to now (CR 303.4m), which an unattached source and anything
-    /// not on the battlefield has nothing as. `None` for a filter, which
-    /// names zones instead.
+    /// The objects this set names by identity, for an effect whose source is
+    /// `source_id`: the source, the fixed list, or what the source is attached
+    /// to now (CR 303.4m). `None` for a filter, which names zones instead.
+    ///
+    /// An unattached source is attached to nothing, and so is one that is not
+    /// on the battlefield.
     pub fn named_objects(&self, game: &crate::state::game_state::GameState, source_id: ObjectId) -> Option<impl Iterator<Item = ObjectId> + '_> {
         let (one_id, fixed_ids): (Option<ObjectId>, &[ObjectId]) = match self {
             ObjectSet::ThisObjectOnly => (Some(source_id), &[]),
@@ -852,14 +879,13 @@ impl ObjectSet {
         Some(one_id.into_iter().chain(fixed_ids.iter().copied()))
     }
 
-    /// A filter over the battlefield — what "creatures you control" means, and
-    /// what every row meant before the zone field existed.
+    /// A filter over the battlefield: "creatures you control".
     ///
     /// Named rather than written as a struct literal at ~60 call sites: the
     /// battlefield is the overwhelming default, and a constructor that says so
     /// keeps [`ObjectSet::filter_in`] visibly exceptional at the handful of
-    /// sites that reach another zone. **`battlefield_filter` and not `filter`**
-    /// (owner review, 2026-09-14): a bare `filter` reads as "the filter case"
+    /// sites that reach another zone. **`battlefield_filter` and not
+    /// `filter`**: a bare `filter` reads as "the filter case"
     /// rather than as one of two, which is the reading that would let a
     /// zone-reaching row be written battlefield-scoped by accident.
     pub fn battlefield_filter(filter: ObjectFilter) -> ObjectSet {
@@ -938,8 +964,7 @@ impl ObjectSet {
 /// about an object asks `ObjectSet`, an event about a player asks this one.
 /// The damage family is what makes it necessary — Furnace of Rath's "a
 /// permanent **or player**", Circle of Protection's "damage that would be
-/// dealt to **you**" (23 printed, 2026-09-08), Fog's "all combat damage"
-/// (`replacement-architecture.md` §9, RD's decision 0).
+/// dealt to **you**" (23 printed, 2026-09-08), Fog's "all combat damage".
 ///
 /// Resolved against the instance's controller exactly as
 /// [`ObjectFilter::ByController`]'s [`PlayerRef`] is (CR 109.5): "you" is the
@@ -992,9 +1017,10 @@ impl PlayerSet {
 }
 
 /// What an effect is affecting — CR 614.1's "whatever they're affecting":
-/// its objects and its players, unioned, neither half primary. A replacement
-/// or prevention effect holds one and so does a "can't" (CR 614.17), and both
-/// are asked the one membership question, `set_affects`.
+/// its objects and its players, unioned, neither half primary.
+///
+/// A replacement or prevention effect holds one and so does a "can't" (CR
+/// 614.17), and both are asked the one membership question, `set_affects`.
 ///
 /// Built from objects ([`Self::objects`]), players ([`Self::players`]) or
 /// both: Furnace of Rath's "a permanent or player" is both, Angel of
@@ -1047,8 +1073,9 @@ impl From<PlayerSet> for AffectedSet {
 }
 
 /// The players an instruction to several players names: those standing in
-/// `relation` to "you", together with those the effect's context names. A
-/// new printed phrase is a new `NamedPlayers` arm, not a new recipient:
+/// `relation` to "you", together with those the effect's context names.
+///
+/// A new printed phrase is a new `NamedPlayers` arm, not a new recipient:
 /// Zurzoth's "you and those players" is `You` with the players its trigger
 /// names.
 #[derive(Debug, Clone, PartialEq)]
@@ -1104,7 +1131,8 @@ pub enum Duration {
     UntilEndOfTurn,
     /// "until your next turn"
     UntilYourNextTurn,
-    /// As long as the source permanent is on the battlefield (static abilities)
+    /// For as long as the effect's source is on the battlefield: a static
+    /// ability's effect.
     WhileThisObjectOnBattlefield,
     /// As long as the permanent is enchanted by the source
     WhileEnchanted,
@@ -1119,9 +1147,10 @@ pub enum Duration {
 }
 
 impl Duration {
-    /// CR 611.2b — a "for as long as" duration tied to the object that made
-    /// the effect: it ends as that object leaves the battlefield (or stops
-    /// enchanting or equipping), wherever the effect is registered.
+    /// Whether this is a "for as long as" duration tied to the object that
+    /// made the effect (CR 611.2b): one that ends as that object leaves the
+    /// battlefield (or stops enchanting or equipping), wherever the effect is
+    /// registered.
     pub fn ends_with_its_source(self) -> bool {
         match self {
             Duration::WhileThisObjectOnBattlefield
@@ -1132,8 +1161,8 @@ impl Duration {
         }
     }
 
-    /// CR 611.2b — a duration that also ends as its source changes hands
-    /// away from the effect's controller.
+    /// Whether this duration ends as another player gains control of its
+    /// source, as well as when the source leaves (CR 611.2b).
     pub fn ends_with_control_of_its_source(self) -> bool {
         match self {
             Duration::WhileYouControlThisObject => true,
@@ -1154,9 +1183,8 @@ impl Duration {
 /// For the last, a conditional static's effect exists exactly while its
 /// condition holds, and
 /// `engine::layers::condition::holds` is the evaluator that says so during
-/// the layer pass. That sharing is `layers-architecture.md` §13b decision 5 —
-/// the enum is extended, never duplicated, and grows a leaf only when a
-/// registered card needs one.
+/// the layer pass. The three share one enum: it is extended, never
+/// duplicated, and grows a leaf only when a registered card needs one.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Condition {
     /// "[Players] [fact]": a fact about each player `players` names, now — "you
@@ -1175,13 +1203,13 @@ pub enum Condition {
     DefendingPlayer { attacker: ObjectAntecedent, fact: PlayerFact },
     SpellWasKicked,
     ModeChosen(ModeIndex),
-    /// "If you are one of those players": the player is in the group as the
-    /// resolution reads it, its answer filter included. A resolution's
-    /// alone.
+    /// "If you are one of those players": the player its [`PlayerRef`] names
+    /// is one of its [`Players`], read as a resolution reads them, their
+    /// answer filter included. A resolution's alone.
     PlayerIsAmong(PlayerRef, Players),
-    /// "If each opponent chose silence": every player of the group still in
-    /// the game gave an answer the filter keeps, and there is at least one
-    /// such player. A resolution's alone.
+    /// "If each opponent chose silence": every one of its [`Players`] still
+    /// in the game gave an answer its [`AnswerFilter`] keeps, and there is at
+    /// least one such player. A resolution's alone.
     EachPlayerChose(Players, AnswerFilter),
     /// "If time gets more votes": the word was chosen this way more often
     /// than any other word, so a tie is no word's. A resolution's alone.
@@ -1189,12 +1217,7 @@ pub enum Condition {
     /// Every clause holds — Wonder's "in your graveyard **and** you control an
     /// Island".
     ///
-    /// `layers-architecture.md` §15.1 planned `And`/`Or`/`Not` and Wonder is
-    /// the first registered card to need any of them, which is §13b decision
-    /// 5's rule for when the enum grows. The other two are not written ahead
-    /// of a card, and `Not` in particular is the one
-    /// `zone_function::stated_zones` will have to refuse rather than guess at
-    /// (§13d decision 1b).
+    /// An "or" is not written ahead of a card that needs one.
     ///
     /// An empty vector is vacuously true, which is what `all()` means and what
     /// no card writes.
@@ -1207,8 +1230,8 @@ pub enum Condition {
     /// "as long as enchanted/equipped [permanent] is [X]" — a predicate on
     /// whatever the source is attached to (CR 303.4m reads it fresh, as
     /// `ObjectSet::Host` does). Rune of Flight's two clauses are both this
-    /// leaf. `Host` rather than `AttachedTo` for the reason §13a decision 4
-    /// gives: one word for one relationship across the whole engine.
+    /// leaf. `Host` rather than `AttachedTo`: one word for one relationship
+    /// across the whole engine.
     ///
     /// False when the source is attached to nothing, which is what makes an
     /// unattached Aura's conditional effect simply not exist.
@@ -1218,17 +1241,22 @@ pub enum Condition {
     /// no layer writes it and `board::condition_reads` declares nothing for
     /// it: it can never be a CR 613.8 dependency.
     ThisObjectUntapped,
-    /// "As long as Archelos is tapped" — the other value of the same status,
-    /// a leaf of its own because a `Not` is the one wrapper
+    /// "As long as Archelos is tapped": the source is tapped, the other value
+    /// of the status [`Self::ThisObjectUntapped`] reads.
+    ///
+    /// A leaf of its own because a `Not` is the one wrapper
     /// `zone_function::stated_zones` would have to refuse.
     ThisObjectTapped,
-    /// How many counters of `kind` an object has, or had, counting every kind
-    /// for `None` (the counting `ObjectFilter::WithCounters` does): "as long as
-    /// Kaito has one or more loyalty counters on him" (`ThisObject`,
-    /// `AtLeast(1)`), CR 711.2a's leveler, "level N1 or more" (`AtLeast(N1)`),
-    /// persist's "if it had no -1/-1 counters on it" (`TriggerEventObject(Object)`,
-    /// `AtMost(0)`, CR 702.79a), undying's on +1/+1 counters (CR 702.93a), and
-    /// Angelic Sleuth's "if it had counters on it" (`None`, `AtLeast(1)`).
+    /// "As long as Kaito has one or more loyalty counters on him", "if it
+    /// had no -1/-1 counters on it": how many counters of `kind` the object
+    /// has, or had, held against `count`, every kind counted for `None` as
+    /// [`ObjectFilter::WithCounters`] counts them.
+    ///
+    /// Kaito's is `ThisObject` and `AtLeast(1)`. CR 711.2a's leveler, "level
+    /// N1 or more", is `AtLeast(N1)`. Persist's (CR 702.79a) is
+    /// `TriggerEventObject(Object)` and `AtMost(0)`, and undying's the same on
+    /// +1/+1 counters (CR 702.93a). Angelic Sleuth's "if it had counters on
+    /// it" is `None` and `AtLeast(1)`.
     ///
     /// Read off the entity, which under a look-ahead is the one the entry
     /// would build, or off the object's last known information once it has
@@ -1242,10 +1270,12 @@ pub enum Condition {
     /// Atonement), "if this spell is the first spell you've cast this game"
     /// (First Contact). `AmountExpr::History` reads the same count as a number.
     History(crate::types::history::HistorySpan, crate::types::history::HistoryCount, crate::types::history::CountIs),
-    /// CR 122.7's "when the Nth [kind] counter is put on [it]", and CR
-    /// 714.2b's Saga chapter, which words it as this "if": the count was less
-    /// than `n` before the triggering event's counters and at least `n`
-    /// after. Read off the records the trigger holds, each of which keeps
+    /// "When the Nth [kind] counter is put on [it]" (CR 122.7), and a Saga's
+    /// chapter, which CR 714.2b words as this "if": the object's count of
+    /// `kind` was less than `n` before the triggering event's counters and at
+    /// least `n` after.
+    ///
+    /// Read off the records the trigger holds, each of which keeps
     /// the count it left (`now`) and how many it put (`n`), so it answers
     /// the same at the trigger and at resolution (CR 603.4) with no board
     /// read. One record of the event crossing `n` is the event crossing it,
@@ -1259,17 +1289,18 @@ pub enum Condition {
     /// resolution's last step (CR 608.2n), so the Nth resolution reads N - 1.
     /// A resolution's question, like [`Self::ModeChosen`].
     ResolvedThisTurn(u32),
-    /// "If you do", "if you don't", "if you can't" (CR 118.12): the answer the
-    /// action before the clause gave. Only the resolver's walk has it, so the
+    /// "If you do", "if you don't", "if you can't" (CR 118.12): the action
+    /// before the clause gave this answer. Only the resolver's walk has it, so the
     /// walk answers this leaf before any evaluator sees it; a static ability
     /// never has one.
     CostAnswer(CostAnswer),
 }
 
 /// The antecedent of a word in an ability's text that means an object: which
-/// object "this", "it" or "that creature" refers to. A condition, a recipient
-/// and "defending player" each name one (`ConditionReferents::object_for`
-/// finds it).
+/// object "this", "it" or "that creature" refers to.
+///
+/// A condition, a recipient and "defending player" each name one
+/// (`ConditionReferents::object_for` finds it).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ObjectAntecedent {
     /// "This": the object whose ability it is (CR 113.7a).
@@ -1289,9 +1320,8 @@ impl Condition {
     /// Does this read its source's own status or counters, which an entry
     /// sets as the permanent arrives?
     ///
-    /// The last row of the feeds table (`replacement-architecture.md` §3.5):
-    /// an entering object whose own characteristics change under
-    /// such a condition makes every status and counter write feed every
+    /// An entering object whose own characteristics change under such a
+    /// condition makes every status and counter write feed every
     /// characteristic. Matched in full, so a new leaf says which it is.
     pub fn reads_entry_state(&self) -> bool {
         match self {
@@ -1316,8 +1346,10 @@ impl Condition {
         }
     }
 
-    /// Does this name a choice made casting the spell, a cost (a kicker's)
-    /// or a mode, which CR 601.2c lets a target be required only under? A
+    /// Does this ask about a choice made casting the spell: a cost paid (a
+    /// kicker's) or a mode chosen?
+    ///
+    /// CR 601.2c lets a target be required only under such a condition. A
     /// target under any other condition is announced always, and read past
     /// when the condition is false. Matched in full, so a new leaf says which
     /// it is.
@@ -1344,8 +1376,9 @@ impl Condition {
 }
 
 /// CR 118.12's answer, in the rule's words: whether the player "does,
-/// doesn't, or can't" take the action a clause after it asks about. It is
-/// the choice or the start of the action, "regardless of what events
+/// doesn't, or can't" take the action a clause after it asks about.
+///
+/// It is the choice or the start of the action, "regardless of what events
 /// actually occurred": a "may" whose damage is prevented is still `Does`
 /// (Wicked Guardian's ruling).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1360,9 +1393,10 @@ pub enum CostAnswer {
 }
 
 /// A fact about one player now, which [`Condition::Player`] asks of each
-/// player its `whose` names. Each arm is one printed shape; a new fact is one
-/// arm here and one in `engine::layers::condition`, and a new "whose" costs
-/// nothing.
+/// player its `whose` names.
+///
+/// Each arm is one printed shape; a new fact is one arm here and one in
+/// `engine::layers::condition`, and a new "whose" costs nothing.
 #[derive(Debug, Clone, PartialEq)]
 pub enum PlayerFact {
     /// "Controls a [filter]": a permanent on the battlefield (Kird Ape's
@@ -1389,9 +1423,11 @@ pub enum PlayerFact {
 }
 
 /// A mode's printed place among its ability's modes, the first being 1 (CR
-/// 700.2): what a chosen mode is named by on the stack, in an answer and in
-/// the log. The card fixes it, so a mode the board makes illegal is left out
-/// of an offer without renumbering the others.
+/// 700.2).
+///
+/// A chosen mode is named by it on the stack, in an answer and in the log.
+/// The card fixes it, so a mode the board makes illegal is left out of an
+/// offer without renumbering the others.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ModeIndex(u8);
 
@@ -1401,9 +1437,9 @@ impl ModeIndex {
         ModeIndex(place)
     }
 
-    /// The mode stored at `ModeList::modes[list_position]`: the printed
-    /// place one more, since the list counts from 0 and the card from 1.
-    /// `None` past the 255th, which no ability prints.
+    /// The mode stored at `ModeList::modes[list_position]`, whose printed
+    /// place is one more: the list counts from 0 and the card from 1. `None`
+    /// past the 255th, which no ability prints.
     pub fn from_list_position(list_position: usize) -> Option<ModeIndex> {
         u8::try_from(list_position + 1).ok().map(ModeIndex)
     }
@@ -1423,15 +1459,17 @@ impl std::fmt::Display for ModeIndex {
     }
 }
 
-/// How many modes a modal ability's player chooses (CR 700.2), one arm a
-/// printed count rule. Where modes may not repeat (CR 700.2d), a range's most
-/// past the number of modes takes them all, and a fewest past it allows no
-/// choice at all; where they may, the most is the printed number (Moment of
-/// Reckoning's "up to four", of two modes).
+/// How many of a modal ability's modes are chosen (CR 700.2), each arm one
+/// way a card prints the count.
+///
+/// Where modes may not repeat (CR 700.2d), a range's most past the number of
+/// modes takes them all, and a fewest past it allows no choice at all; where
+/// they may, the most is the printed number (Moment of Reckoning's "up to
+/// four", of two modes).
 #[derive(Debug, Clone, PartialEq)]
 pub enum ModalCount {
-    /// "You may choose two" (Shadrix Silverquill's ruling: "exactly zero
-    /// modes or two modes. You can't choose only one"): none, or exactly `n`.
+    /// "You may choose two": none, or exactly `n`. Shadrix Silverquill's
+    /// ruling: "exactly zero modes or two modes. You can't choose only one".
     NoneOr(u32),
     /// CR 700.2i: "choose up to [budget] {P} worth of modes": any modes whose
     /// pawprints ([`Mode::pawprints`]) total no more than the budget, none
@@ -1443,24 +1481,28 @@ pub enum ModalCount {
     /// prints.
     Range { fewest: u32, most: u32 },
     /// "Choose one or more" (Casualties of War, spree's, Vindictive Lich's):
-    /// one mode to every mode printed, a count the node's own modes settle.
+    /// at least one mode, and at most every mode the list prints.
     OneOrMore,
-    /// "Choose X": the X announced for the spell, which is asked first since
-    /// the groups of modes cannot be listed before it is known (CR 601.2b
-    /// announces both in one step).
+    /// "Choose X": as many modes as the X announced for the spell.
+    ///
+    /// X is asked first, since the groups of modes cannot be listed before it
+    /// is known (CR 601.2b announces both in one step).
     X,
+    /// A count the card raises under a condition: `raised` while the
+    /// condition holds as the modes are chosen, read once then (Will of the
+    /// Abzan's ruling), and `usual` otherwise.
+    ///
     /// "Choose one. If [condition] as you cast this spell, you may choose both
-    /// instead": `raised` while the condition holds as the modes are chosen,
-    /// read once then (Will of the Abzan's ruling), and `usual` otherwise.
-    /// "You may choose both instead" raises `Exactly(1)` to `Range { 1, 2 }`,
-    /// and "choose both instead" to `Exactly(2)`.
+    /// instead" raises `Exactly(1)` to `Range { 1, 2 }`, and "choose both
+    /// instead" raises it to `Exactly(2)`.
     RaisedIf { usual: Box<ModalCount>, raised: Box<ModalCount>, condition: Box<Condition> },
 }
 
 /// Who chooses a modal ability's modes: its controller (CR 700.2a, 700.2b),
-/// or another player (700.2e). The targets stay the controller's to choose
-/// (601.2c). A choice at random, from the game's own generator, is
-/// `breadth-features`' arm, with its first card.
+/// or another player (700.2e).
+///
+/// The targets stay the controller's to choose (601.2c). A choice at random,
+/// from the game's own generator, is an arm that waits for its first card.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ModeChooser {
     Controller,
@@ -1471,7 +1513,7 @@ pub enum ModeChooser {
 }
 
 /// "Choose one —" and the bulleted list under it (CR 700.2): how many modes,
-/// who chooses them, the node's own rules, and the modes.
+/// who chooses them, the rules printed beside the count, and the modes.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ModeList {
     pub count: ModalCount,
@@ -1480,8 +1522,8 @@ pub struct ModeList {
     pub modes: Vec<Mode>,
 }
 
-/// The rules a modal node may print beside its count, each one a plain
-/// "choose one" leaves off (`choices-architecture.md`, decision 2).
+/// The rules a modal ability may print beside its count, none of which a
+/// plain "choose one" has.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ModeRules {
     /// CR 700.2d's "You may choose the same mode more than once": a mode is
@@ -1497,14 +1539,16 @@ pub struct ModeRules {
 }
 
 impl ModeRules {
-    /// A plain "choose one"'s: no mode repeats, no rule on players, and
-    /// every mode offered whatever was chosen before.
+    /// The rules of a plain "choose one": no mode repeats, no rule on
+    /// players, and every mode offered whatever was chosen before.
     pub const NONE: ModeRules = ModeRules { may_repeat: false, each_mode_targets_a_different_player: false, not_chosen_before: None };
 }
 
-/// How long a mode an ability chose is no longer offered to it
-/// ([`ModeRules::not_chosen_before`]): the record is the ability's on that
-/// object (CR 400.7), whoever controls it (Demonic Pact's rulings).
+/// For how long a mode an ability has chosen is not offered to it again
+/// ([`ModeRules::not_chosen_before`]).
+///
+/// The record is the ability's on that object (CR 400.7), whoever controls
+/// it (Demonic Pact's rulings).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ChosenBefore {
     /// "That hasn't been chosen this turn".
@@ -1517,10 +1561,12 @@ pub enum ChosenBefore {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Mode {
     pub effect: Effect,
-    /// The instances of "target" this mode declares, which only its choice
-    /// announces (CR 700.2c), counted from the mode's first: a back-reference
-    /// inside a mode names one of its own. Read off the effect as the mode is
-    /// made, so neither a cast nor castability walks the tree.
+    /// The instances of "target" this mode declares, announced only when the
+    /// mode is chosen (CR 700.2c).
+    ///
+    /// Counted from the mode's first, so a reference back to an instance
+    /// inside a mode names one of the mode's own. Read off the effect as the
+    /// mode is made, so neither a cast nor castability walks the tree.
     pub target_instances: Vec<EffectRecipient>,
     /// CR 700.2i: the pawprints printed for it, which a count of
     /// [`ModalCount::Pawprints`] spends; 1 unless printed.
@@ -1544,19 +1590,20 @@ impl Mode {
         Mode { effect, target_instances, pawprints: 1, cost: Vec::new(), words: "" }
     }
 
-    /// `effect` behind its printed cost (CR 700.2h).
+    /// A mode doing `effect` that prints `cost` before it (CR 700.2h).
     pub fn with_cost(cost: Vec<crate::types::costs::Cost>, effect: Effect) -> Mode {
         Mode { cost, ..Mode::new(effect) }
     }
 
-    /// `effect` printed with `pawprints` pawprint symbols (CR 700.2i).
+    /// A mode doing `effect`, printed with `pawprints` pawprint symbols (CR
+    /// 700.2i).
     pub fn with_pawprints(pawprints: u32, effect: Effect) -> Mode {
         Mode { pawprints, ..Mode::new(effect) }
     }
 }
 
 impl ModeList {
-    /// The mode printed at `mode`, if the node has one.
+    /// The mode whose printed place is `mode`, if the list has one.
     pub fn mode(&self, mode: ModeIndex) -> Option<&Mode> {
         self.modes.get(mode.list_position()?)
     }
@@ -1619,9 +1666,10 @@ impl ModeList {
 /// (CR 115.10, 608.2d; hexproof/shroud do NOT apply, does NOT fizzle).
 #[derive(Debug, Clone, PartialEq)]
 pub enum EffectRecipient {
-    /// No object involved: a mana ability's production, an instruction to the
-    /// controller that names nothing, a replacement row scoped by its own
-    /// filter and player set. Never "this object", which is [`Self::ThisObject`].
+    /// The instruction names nothing to act on: a mana ability's production,
+    /// an instruction to the controller that names nothing, a replacement row
+    /// scoped by its own filter and player set. Never "this object", which is
+    /// [`Self::ThisObject`].
     NoneNamed,
     /// "This creature", "this permanent", a card's own name: the object whose
     /// ability this is (CR 113.7a), or the spell or replacement source itself
@@ -1634,11 +1682,13 @@ pub enum EffectRecipient {
     /// nothing. A primitive that reads only a fact the move keeps, such as
     /// `ShuffleLibrary`'s owner (CR 108.3), reads it wherever the object is.
     ThisObject,
-    /// The controller of this spell/ability (e.g. Night's Whisper "you draw",
-    /// Angel's Mercy "you gain"). Not targeting.
+    /// The controller of this spell or ability: Night's Whisper's "you draw",
+    /// Angel's Mercy's "you gain". Not a target.
     Controller,
-    /// Select with targeting rules — hexproof/shroud/protection apply,
-    /// fizzles if all targets become illegal (rule 608.2b).
+    /// "Target creature", "up to two target players": an instance of
+    /// "target" (CR 115.1), what its filter admits and as many as its count
+    /// says. Hexproof, shroud and protection apply, and the instruction does
+    /// nothing to a target that has become illegal (CR 608.2b).
     Target(ObjectOrPlayerFilter, TargetCount),
     /// Objects chosen as the instruction applies (CR 608.2d), none of them a
     /// target (CR 115.10a), and acted on in one batch: an edict's "a creature
@@ -1649,8 +1699,9 @@ pub enum EffectRecipient {
     /// choice is the verb's own, and nothing is kept for a later instruction
     /// to read. Boxed, since `Choosers` holds a recipient.
     Choose { choice: Box<Choice>, choosers: Box<Choosers> },
-    /// CR 115.3 — an instance of "target" that an **earlier instruction of this same
-    /// effect** already announced.
+    /// "That creature", "it" after "target creature": the targets of an
+    /// instance of "target" that an **earlier instruction of this same
+    /// effect** already announced (CR 115.3), named by its place.
     ///
     /// A `Target` instruction *declares* an instance; this refers back to
     /// one, by its position in [`Effect::target_instances`]' pre-order list. A spell
@@ -1693,22 +1744,26 @@ pub enum EffectRecipient {
     /// without opening this file.
     SameTargetInstanceAs(usize),
     /// "That creature", "it", "them" on a triggered ability: the object that
-    /// played the named part in each triggering event, which the card states
-    /// (CR 608.2c), so the damage's source after "[a creature] deals damage"
-    /// and its recipient after "[a creature] is dealt damage". One object for a
-    /// trigger on each event, each event's for "one or more" (CR 603.2c). Each
+    /// had this role in each triggering event (CR 608.2c).
+    ///
+    /// The card states the role: the damage's source after "[a creature]
+    /// deals damage", and its recipient after "[a creature] is dealt damage".
+    /// One object for a trigger on each event, each event's for "one or more"
+    /// (CR 603.2c). Each
     /// is found by id **and** epoch (CR 603.6's "unable to be found", CR 400.7
     /// in one comparison): a creature that died and was returned before the
     /// trigger resolves is a new object, and is not found.
     TriggerEventObject(crate::types::triggers::EventRole),
-    /// "That player" on a triggered ability — the arm's `player_of` on the
-    /// matched records.
+    /// "That player" on a triggered ability: the player of each triggering
+    /// event, as the event's arm says who that is (`player_of`).
     TriggerEventPlayer,
-    /// CR 603.7c — "return that card", "sacrifice it", "that player" on a
-    /// delayed triggered ability: what the instruction that created it said
-    /// it refers to ([`EffectPrimitive::CreateDelayedTrigger`]'s recipient),
-    /// each object found only while it is the same object (CR 400.7). Never
-    /// an instance of "target".
+    /// "Return that card", "sacrifice it", "that player" on a delayed
+    /// triggered ability: what the ability refers to (CR 603.7c).
+    ///
+    /// The instruction that created it said what
+    /// ([`EffectPrimitive::CreateDelayedTrigger`]'s recipient), and each
+    /// object is found only while it is the same object (CR 400.7). Never an
+    /// instance of "target".
     Referenced,
     /// "The card exiled this way", "the tokens created this way": each
     /// object the instruction before this one moved into a public zone or
@@ -1763,7 +1818,7 @@ pub enum EffectRecipient {
     ///
     /// **The general form; [`Self::FilteredPermanents`] is the battlefield
     /// spelling and stays the one to use for permanents**, exactly as
-    /// [`ObjectSet::filter`] is the battlefield spelling of
+    /// [`ObjectSet::battlefield_filter`] is the battlefield spelling of
     /// [`ObjectSet::filter_in`] one layer down. They lower through the same
     /// function to the same value, so there is nowhere for them to disagree.
     ///
@@ -1788,20 +1843,21 @@ pub enum EffectRecipient {
     /// and waits for its first card (Hunting Kavu).
     AllOf(Vec<EffectRecipient>),
     /// "It", "that player", "the chosen creatures": the objects, or the
-    /// player, of the one answer of the last choose step of the kind in this
-    /// resolution ([`EffectPrimitive::Choose`]). Each object is found only
-    /// while it is the existence chosen (CR 400.7), and a divided choice
-    /// hands the verb each one's share. A choice never made is nothing to
-    /// act on.
+    /// player, of the one answer of the last choose step of this
+    /// [`ChoiceKind`] in this resolution ([`EffectPrimitive::Choose`]). Each
+    /// object is found only while it is the existence chosen (CR 400.7), and
+    /// a divided choice hands the verb each one's share. A choice never made
+    /// is nothing to act on.
     TheChosen(ChoiceKind),
-    /// "Each player chosen this way": what every answer of the choose steps
-    /// of the kind since the last one that did not exclude previous choices
-    /// chose, each once, found as
-    /// [`Self::TheChosen`]'s are.
+    /// "Each player chosen this way": what every answer of this
+    /// [`ChoiceKind`] chose, of those the resolution's choose steps have kept
+    /// since the last one that did not exclude previous choices, each once.
+    /// Each is found as [`Self::TheChosen`]'s are.
     ChosenThisWay(ChoiceKind),
 }
 
-/// What kind of object(s) can be selected.
+/// What a target, or a choice of objects, may be: objects of a kind, or
+/// players.
 ///
 /// Shared by `EffectRecipient::Target` and a choice of objects
 /// ([`Choice::Objects`]).
@@ -1841,9 +1897,8 @@ pub enum ObjectOrPlayerFilter {
     /// by `oracle::legality::damage_sources`: a permanent, a spell on the
     /// stack, and an object referred to by an object on the stack, a waiting
     /// replacement or prevention effect, or a waiting delayed trigger. "A
-    /// face-up object in the command zone" needs that zone populated, which is
-    /// `game-formats`'s (`codebase-state.md` item 99), and `ATOM-609.7a-001` is
-    /// `COVERS-PARTIAL` for it.
+    /// face-up object in the command zone" needs that zone populated, and is
+    /// not enumerated yet.
     DamageSource,
     /// CR 115.4's "**any other** target", CR 601.2c's "**another** target
     /// creature", "a **third** target creature": what the wrapped filter
@@ -1866,7 +1921,8 @@ pub enum ObjectOrPlayerFilter {
 }
 
 impl ObjectOrPlayerFilter {
-    /// The filter "another" is said of: this one, unwrapped.
+    /// This filter with any "another" around it taken off: what it admits
+    /// when earlier targets are not excluded.
     pub fn without_another(&self) -> &ObjectOrPlayerFilter {
         match self {
             ObjectOrPlayerFilter::Another(inner) => inner.without_another(),
@@ -1888,8 +1944,9 @@ pub enum ExtraPhasesAfter {
     ThisMainPhase,
 }
 
-/// What a [`EffectPrimitive::CreateReplacement`] fills into the def's **pattern** at
-/// resolution, beside what the recipient fills into its affected set.
+/// What a resolution writes into the event **pattern** of the replacement
+/// effect an [`EffectPrimitive::CreateReplacement`] creates, beside the
+/// recipient it writes into the effect's affected set.
 ///
 /// **One mechanism for one rule.** CR 609.7a's "the source is chosen when the
 /// effect is created" is the only thing in the CR that puts a *resolution's*
@@ -1908,9 +1965,9 @@ pub enum ExtraPhasesAfter {
 pub enum PatternFill {
     /// Nothing is asked; the pattern is the card's, as written.
     Authored,
-    /// CR 609.7a — the row's controller chooses a source of damage as the
-    /// effect is created, and it is written into the def's
-    /// `EventPattern::DealDamage`'s `source.object`.
+    /// A source of damage the effect's controller chooses as the effect is
+    /// created (CR 609.7a), written into the pattern as the one source it
+    /// watches (`EventPattern::DealDamage`'s `source.object`).
     ///
     /// The card authors that field as `None` and the resolution overwrites it,
     /// which is [`EffectPrimitive::Restrict`]'s shape one level down: the *shape* is
@@ -1928,7 +1985,8 @@ pub enum ReturnUnder {
     You,
 }
 
-/// How many targets/choices to select
+/// How many objects or players an instance of "target", or a choice of
+/// objects, takes.
 #[derive(Debug, Clone, PartialEq)]
 pub enum TargetCount {
     Exactly(u32),
@@ -1939,8 +1997,8 @@ pub enum TargetCount {
     /// spell or ability, and fixed from then on.
     UpToAmount(AmountExpr),
     /// "X target creatures" (CR 601.2c): exactly as many targets as the
-    /// amount, read the same way. Every printed one is the X announced
-    /// before its targets (CR 601.2b).
+    /// amount, read as [`Self::UpToAmount`]'s is. Every printed one is the X
+    /// announced before its targets (CR 601.2b).
     ExactAmount(AmountExpr),
     /// "One, two, or three targets": at least the first, at most the second.
     Between(u32, u32),
@@ -1975,9 +2033,11 @@ impl EffectRecipient {
     }
 }
 
-/// A division's count: how many objects or players a clause may divide
-/// among, and what it divides. Among targets it is announced with them (CR
-/// 601.2d); among objects chosen, made as the effect applies (608.2d).
+/// How an amount is divided: among how many objects or players, and the
+/// amount.
+///
+/// Among targets the division is announced with them (CR 601.2d); among
+/// objects chosen, it is made as the effect applies (608.2d).
 #[derive(Debug, Clone, PartialEq)]
 pub struct DividedCount {
     pub among: TargetCount,
@@ -1997,8 +2057,8 @@ pub struct TargetBounds {
 }
 
 impl TargetCount {
-    /// The bounds the instance announces, `amount` reading a count the text
-    /// defines as the announcement starts.
+    /// The fewest and most targets this count allows, `amount` being how a
+    /// count the text defines is read as the announcement starts.
     ///
     /// A division's targets each receive at least one (CR 601.2d), so its
     /// total caps them, and a count the total cannot reach cannot be announced.
@@ -2025,9 +2085,11 @@ impl TargetCount {
         Ok(TargetBounds { fewest, most })
     }
 
-    /// The fewest targets the instance must have before its amount is read:
-    /// none for a count the text defines, whose X may be 0, and which an
-    /// announcement that cannot meet it rewinds (CR 601.2c, 732.1).
+    /// The fewest targets this count requires before any amount is read:
+    /// none for a count the text defines, whose X may be 0.
+    ///
+    /// An announcement that cannot meet such a count, once it is read, is
+    /// rewound (CR 601.2c, 732.1).
     pub fn fewest(&self) -> usize {
         match self {
             TargetCount::Exactly(n) | TargetCount::Between(n, _) => *n as usize,
@@ -2068,33 +2130,34 @@ pub struct ManaOutput {
 ///
 /// Every field a printed token needs is here. What is *not* here is
 /// CR 111.10's twenty predefined tokens, which are constructors of this type
-/// and wait on the facilities their abilities need (`backlog.md` §2.27).
+/// and wait on the facilities their abilities need.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TokenDefinition {
-    /// `None` is CR 111.4's default — "its name is the same as its
-    /// subtype(s) plus the word 'Token'", so Kalitas's Zombie is named
-    /// "Zombie Token". `Some` is CR 111.9's "create [name], a …" (Boo) and
-    /// CR 111.10's named tokens (Walker).
+    /// The token's name, when the effect gives one. `None` is CR 111.4's
+    /// default — "its name is the same as its subtype(s) plus the word
+    /// 'Token'", so Kalitas's Zombie is named "Zombie Token". `Some` is CR
+    /// 111.9's "create [name], a …" (Boo) and CR 111.10's named tokens
+    /// (Walker).
     pub name: Option<String>,
     pub colors: Vec<Color>,
     pub types: Vec<crate::types::card_types::CardType>,
-    /// CR 111.4: set by the effect together with the name, and the source
-    /// of the name when none is given. Legendary is a *supertype* and goes
-    /// in [`Self::supertypes`].
+    /// The token's subtypes (CR 111.4): set by the effect together with the
+    /// name, and the source of the name when none is given. Legendary is a
+    /// *supertype* and goes in [`Self::supertypes`].
     pub subtypes: Vec<crate::types::card_types::Subtype>,
-    /// CR 111.9's "a legendary 1/1 red Hamster" and CR 111.10d's Walker are
-    /// the printed shapes; fifty-five printed effects create a legendary
-    /// token (§2.27).
+    /// The token's supertypes: CR 111.9's "a legendary 1/1 red Hamster" and
+    /// CR 111.10d's Walker are the printed shapes, and fifty-five printed
+    /// effects create a legendary token.
     pub supertypes: Vec<crate::types::card_types::Supertype>,
-    /// `None` for a noncreature token — CR 208.3 gives a noncreature no
-    /// power or toughness, and eighteen of CR 111.10's twenty predefined
-    /// tokens are noncreature. A creature token carries both.
+    /// The token's power. `None` for a noncreature token — CR 208.3 gives a
+    /// noncreature no power or toughness, and eighteen of CR 111.10's twenty
+    /// predefined tokens are noncreature. A creature token carries both.
     pub power: Option<i32>,
     pub toughness: Option<i32>,
     pub flag_keywords: Vec<FlagKeyword>,
     /// The abilities the effect writes onto the token — CR 111.10a's
     /// Treasure is an activated ability, the Roles are static ones, and
-    /// 211 printed effects quote one inline (§2.27). Provenance for
+    /// 211 printed effects quote one inline. Provenance for
     /// `AbilityDef::is_characteristic_defining` is the *creating effect*
     /// (CR 604.3a(2)'s second clause), so an author sets it as for a
     /// printed card.
@@ -2102,8 +2165,8 @@ pub struct TokenDefinition {
     /// The token's text as a reader sees it. Display only, like
     /// `CardData::rules_text`; the engine reads [`Self::abilities`].
     pub rules_text: String,
-    /// CR 303.4 for an Aura token — CR 111.10j–r's Roles print "enchant
-    /// creature". `None` for everything that is not an Aura.
+    /// What an Aura token can enchant (CR 303.4): CR 111.10j–r's Roles print
+    /// "enchant creature". `None` for everything that is not an Aura.
     pub enchant_filter: Option<ObjectOrPlayerFilter>,
     /// "Create a tapped Treasure token" — how the creating effect says the
     /// token enters. Merged into the entry's seed mods ahead of any
@@ -2116,8 +2179,9 @@ pub struct TokenDefinition {
     pub enters_attacking: Option<EntersAttacking>,
 }
 
-/// What an effect that puts a creature onto the battlefield attacking says it
-/// attacks (CR 508.4): the controller's choice, unless the effect specifies.
+/// What a creature put onto the battlefield attacking attacks (CR 508.4): its
+/// controller's choice, unless the effect that put it there says.
+///
 /// Read by the resolution, which holds the binding a specified defender
 /// names, into the entry's [`crate::types::replacement::EntersAttackingCandidates`].
 #[derive(Debug, Clone, PartialEq)]
@@ -2125,21 +2189,27 @@ pub enum EntersAttacking {
     /// CR 508.4: its controller chooses among everything that can be
     /// attacked.
     Chosen,
-    /// "Attacking that player": a player the instruction names, in the
-    /// vocabulary its other player instructions use, and `among`, what of
-    /// theirs it may attack (the player, a planeswalker they control, a battle
-    /// they protect), which the controller chooses between: "that player" is
-    /// `DefenderFilter::Player(None)`, and "that player or a planeswalker they
-    /// control" is the `Or` of it and a planeswalker filter.
+    /// "Attacking that player": the player the instruction names, or
+    /// something of theirs.
+    ///
+    /// `player` is named as an instruction's recipient names one, and `among`
+    /// is what of theirs may be attacked (the player, a planeswalker they
+    /// control, a battle they protect), which the controller chooses
+    /// between: "that player" is `DefenderFilter::Player(None)`, and "that
+    /// player or a planeswalker they control" is the `Or` of it and a
+    /// planeswalker filter.
     Player { player: EffectRecipient, among: crate::types::triggers::DefenderFilter },
-    /// CR 702.49c: what another creature is attacking, or was as it left.
+    /// What the creature its [`ObjectAntecedent`] names is attacking, or was
+    /// attacking as it left (CR 702.49c).
     SameAs(ObjectAntecedent),
 }
 
 impl TokenDefinition {
-    /// "A 1/1 white Soldier creature token", in the order an effect prints
-    /// it: a creature token of `colors` and `creature_types` with nothing the
-    /// effect does not say (CR 111.3), named by CR 111.4's default.
+    /// A creature token as an effect prints one, "a 1/1 white Soldier
+    /// creature token", its arguments in that order.
+    ///
+    /// It has `colors` and `creature_types` and nothing the effect does not
+    /// say (CR 111.3), and is named by CR 111.4's default.
     pub fn creature(power: i32, toughness: i32, colors: &[Color], creature_types: &[crate::types::card_types::CreatureType]) -> TokenDefinition {
         TokenDefinition {
             name: None,
@@ -2158,14 +2228,14 @@ impl TokenDefinition {
         }
     }
 
-    /// "… with flying and vigilance".
+    /// This token with these keywords: "… with flying and vigilance".
     pub fn with_keywords(mut self, keywords: &[FlagKeyword]) -> TokenDefinition {
         self.flag_keywords = keywords.to_vec();
         self
     }
 
-    /// "… tapped and attacking" (CR 508.4), its controller choosing what it
-    /// attacks.
+    /// This token entering "tapped and attacking" (CR 508.4), its controller
+    /// choosing what it attacks.
     pub fn tapped_and_attacking(mut self) -> TokenDefinition {
         self.enters_tapped = true;
         self.enters_attacking = Some(EntersAttacking::Chosen);
@@ -2187,7 +2257,8 @@ impl TokenDefinition {
         }
     }
 
-    /// Lower this description into the `CardData` a `GameObject` reads.
+    /// The `CardData` a `GameObject` of this token reads, built from this
+    /// description.
     ///
     /// CR 111.3: the values defined this way "are functionally equivalent
     /// to the characteristic values that are printed on a card" — which is
@@ -2232,7 +2303,7 @@ impl TokenDefinition {
     }
 }
 
-/// Color change description for ChangeColor primitive (layer 5).
+/// How [`EffectPrimitive::ChangeColor`] changes an object's colors (layer 5).
 ///
 /// Three operations map 1:1 to the three `EffectModification` variants:
 /// - `Add(Color)` → `AddColor(Color)` — adds a color without removing existing ones
@@ -2240,15 +2311,15 @@ impl TokenDefinition {
 /// - `RemoveAll` → `RemoveAllColors` — makes the object colorless
 #[derive(Debug, Clone, PartialEq)]
 pub enum ColorChange {
-    /// Add a single color (e.g. "becomes blue in addition to its other colors")
+    /// Add one color: "becomes blue in addition to its other colors".
     Add(Color),
-    /// Set colors to exactly this set (e.g. "becomes red" = Set({Red}))
+    /// Set the colors to exactly this set: "becomes red" is `Set({Red})`.
     Set(std::collections::HashSet<Color>),
-    /// Remove all colors (e.g. "becomes colorless")
+    /// Remove all colors: "becomes colorless".
     RemoveAll,
 }
 
-/// Type change description for ChangeType primitive (layer 4).
+/// How [`EffectPrimitive::ChangeType`] changes an object's types (layer 4).
 ///
 /// Supports both additive/subtractive operations and overwrite ("set") operations.
 /// When a `set_*` field is `Some`, it takes priority over the corresponding
@@ -2258,21 +2329,24 @@ pub enum ColorChange {
 pub struct TypeChange {
     pub add_types: Vec<crate::types::card_types::CardType>,
     pub remove_types: Vec<crate::types::card_types::CardType>,
-    /// If Some, replaces all card types with this set (ignores add_types/remove_types).
+    /// If `Some`, replaces all card types with this set (ignores `add_types`
+    /// and `remove_types`).
     pub set_types: Option<crate::types::card_types::CardTypes>,
     pub add_subtypes: Vec<crate::types::card_types::Subtype>,
     pub remove_subtypes: Vec<crate::types::card_types::Subtype>,
-    /// If Some, sets the subtypes as CR 205.1a does, replacing those from each
-    /// set it names (ignores add_subtypes/remove_subtypes).
+    /// If `Some`, sets the subtypes as CR 205.1a does, replacing those from each
+    /// set it names (ignores `add_subtypes` and `remove_subtypes`).
     pub set_subtypes: Option<crate::types::card_types::Subtypes>,
     pub add_supertypes: Vec<crate::types::card_types::Supertype>,
     pub remove_supertypes: Vec<crate::types::card_types::Supertype>,
-    /// If Some, replaces all supertypes with this set (ignores add_supertypes/remove_supertypes).
+    /// If `Some`, replaces all supertypes with this set (ignores
+    /// `add_supertypes` and `remove_supertypes`).
     pub set_supertypes: Option<std::collections::HashSet<crate::types::card_types::Supertype>>,
 }
 
 impl TypeChange {
-    /// Changes nothing: the base a literal names its one axis over.
+    /// A change that changes nothing: what a literal that sets only some
+    /// fields starts from (`..TypeChange::NONE`).
     pub const NONE: TypeChange = TypeChange {
         add_types: Vec::new(),
         remove_types: Vec::new(),
@@ -2294,10 +2368,13 @@ impl TypeChange {
         TypeChange { add_types: types.to_vec(), add_subtypes: subtypes.to_vec(), add_supertypes: supertypes.to_vec(), ..TypeChange::NONE }
     }
 
-    /// CR 613.1d — the layer 4 modifications this change makes, axis by axis,
-    /// a `set_*` taking the place of its axis' adds and removes. One lowering
-    /// for `EffectPrimitive::ChangeType` and a [`CharacteristicChange::Types`], so the
-    /// two say the same thing the same way.
+    /// The layer 4 modifications this change makes (CR 613.1d): for card
+    /// types, subtypes and supertypes in turn, the `set_*` where there is
+    /// one, and the adds and removes otherwise.
+    ///
+    /// One lowering for `EffectPrimitive::ChangeType` and a
+    /// [`CharacteristicChange::Types`], so the two say the same thing the same
+    /// way.
     pub(crate) fn modifications(&self) -> Vec<crate::engine::layers::types::EffectModification> {
         use crate::engine::layers::types::EffectModification;
         let mut mods = Vec::new();
@@ -2326,15 +2403,16 @@ impl TypeChange {
     }
 }
 
-/// One edit to one characteristic (`replacement-architecture.md` §3.5).
+/// One edit to one characteristic.
+///
 /// Where it is made decides whether it is copiable, never the edit:
 /// made as a permanent enters it is not (CR 707.2's last sentence), and made
 /// inside a copy it is (CR 707.9b). An arm lands with its first placement's
 /// consumer, so the list is the arms something applies.
 #[derive(Debug, Clone, PartialEq)]
 pub enum CharacteristicChange {
-    /// Layer 4 — Master Biomancer's "as a Mutant in addition to its other
-    /// types". Inside a copy: Copy Artifact's "it's an enchantment in
+    /// A change to its types (layer 4): Master Biomancer's "as a Mutant in
+    /// addition to its other types". Inside a copy: Copy Artifact's "it's an enchantment in
     /// addition to its other types", Spark Double's "it isn't legendary".
     Types(TypeChange),
     /// "It has [ability]" — Phantasmal Image's "it has 'When this creature
@@ -2358,11 +2436,11 @@ pub enum CharacteristicChange {
 }
 
 impl CharacteristicChange {
-    /// Does this edit only add, "in addition to" what is there? An adding
-    /// edit can turn a filter leaf only from not matching to matching, which
-    /// is the direction the feeds table's order question never asks about
-    /// (`replacement-architecture.md` §3.5). CR 707.9d reads the same fact:
-    /// an adding edit inside a copy drops no characteristic-defining ability.
+    /// Does this edit only add, "in addition to" what is there?
+    ///
+    /// An adding edit can turn a filter leaf only from not matching to
+    /// matching. CR 707.9d reads the same fact: an adding edit inside a copy
+    /// drops no characteristic-defining ability.
     pub fn adds(&self) -> bool {
         match self {
             CharacteristicChange::Types(change) => {
@@ -2380,11 +2458,12 @@ impl CharacteristicChange {
         }
     }
 
-    /// Can an "enters as" effect make this edit? The vocabulary has two uses
-    /// (`replacement-architecture.md` §3.5): an edit a permanent enters as,
-    /// like Master Biomancer's Mutant, applied at the edit's own layer from
-    /// then on; and an edit inside a copy, like Spark Double's "isn't
-    /// legendary", made on the copied values. Only `Types` has the first use
+    /// Can an "enters as" effect make this edit?
+    ///
+    /// The vocabulary has two uses: an edit a permanent enters as, like
+    /// Master Biomancer's Mutant, applied at the edit's own layer from then
+    /// on; and an edit inside a copy, like Spark Double's "isn't legendary",
+    /// made on the copied values. Only `Types` has the first use
     /// built. The other arms exist for copy exceptions and no card enters
     /// as one yet, so `evaluate_enter_template` refuses an entry edit that
     /// makes one, rather than let it do nothing.
@@ -2392,8 +2471,8 @@ impl CharacteristicChange {
         matches!(self, CharacteristicChange::Types(_))
     }
 
-    /// What this edit does at each layer, as the board pass applies it to the
-    /// permanent that entered with it.
+    /// What this edit does at each layer to a permanent that entered with
+    /// it.
     pub(crate) fn modifications(
         &self,
     ) -> Vec<(crate::engine::layers::types::Layer, crate::engine::layers::types::EffectModification)> {
@@ -2415,32 +2494,32 @@ impl CharacteristicChange {
 }
 
 /// CR 707.9 — one exception to a copy effect. One arm per sub-rule that
-/// permits one, so a new arm needs a new rule, and a new card is data
-/// (`copy-effects-architecture.md` §4.1a).
+/// permits one, so a new arm needs a new rule, and a new card is data.
 #[derive(Debug, Clone, PartialEq)]
 pub enum CopyException {
-    /// 707.9a–b: one edit to one characteristic, and the result is part of
-    /// the copy's copiable values, so a copy of the copy has it too.
+    /// One edit to one characteristic of the copy (707.9a–b). The result is
+    /// part of the copy's copiable values, so a copy of the copy has it too.
     Modifies(CharacteristicChange),
     /// 707.9c: "it doesn't copy that creature's color": Vesuvan
     /// Doppelganger, the only printed card that uses it. The copy keeps its
     /// own value.
     DoesNotCopy(Characteristic),
-    /// 707.9e: "an additional effect rather than a modification of the
-    /// affected object's characteristics": a status or counters on the
-    /// entry. A later copy in the same entry takes it back. An edit here is
-    /// refused: it is `Modifies`.
+    /// Something the copy enters with that is no characteristic, a status or
+    /// counters (707.9e): "an additional effect rather than a modification
+    /// of the affected object's characteristics". A later copy in the same
+    /// entry takes it back. An edit here is refused: it is `Modifies`.
     Additionally(crate::types::replacement::EnterModsTemplate),
-    /// 707.9f: these apply only if the copy, checked without them, matches.
-    /// Spark Double's "if it's a creature". Not nested: `ObjectFilter::And`
-    /// already says "if it's both".
+    /// Exceptions that apply only if the copy, checked without them, matches
+    /// the filter (707.9f): Spark Double's "if it's a creature". Not nested:
+    /// `ObjectFilter::And` already says "if it's both".
     If(ObjectFilter, Vec<CopyException>),
 }
 
 impl CopyException {
-    /// Hand `f` every ability this exception gives the copy: the leg of
-    /// `Effect::for_each_ability_def_mut` into a copy exception.
-    /// `CardDataBuilder::build` is the caller, and it writes each def's
+    /// Hand `f` every ability this exception gives the copy.
+    ///
+    /// `Effect::for_each_ability_def_mut` calls it for each exception of a
+    /// copy. `CardDataBuilder::build` is the caller, and it writes each def's
     /// printed id and instances of "target", which is why the def is `&mut`.
     /// The closure is `FnMut` because it counts the ordinal the ids derive
     /// from, and it is passed as `&mut` so that one closure, and one count,
@@ -2465,12 +2544,13 @@ impl CopyException {
 /// with a card that names it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Characteristic {
-    /// Vesuvan Doppelganger's.
+    /// Its color, which Vesuvan Doppelganger's copy does not copy.
     Color,
 }
 
-/// Which role an `EffectPrimitive::Copy`'s own recipients play, and where the other
-/// role comes from (CR 707.4).
+/// Which end of a copy an `EffectPrimitive::Copy`'s recipients are, what
+/// becomes a copy or what is copied, and where the other end comes from (CR
+/// 707.4).
 ///
 /// **One arm per role binding, not per card**, and the printed corpus needs
 /// both because cards bind the instruction's target to opposite ends of the same
@@ -2498,10 +2578,12 @@ pub enum CopyRoles {
         /// Which permanents become copies, evaluated as the effect begins to
         /// apply and then locked (CR 611.2c).
         filter: ObjectFilter,
-        /// **Whether the donor is excluded, and it is data because the cards
-        /// disagree.** Mirrorweave says "each **other** creature"; Mirrorform
-        /// says "each nonland permanent you control", which *includes* the
-        /// target whenever you control it.
+        /// Whether the permanent copied is left out of those that become
+        /// copies.
+        ///
+        /// Data because the cards disagree: Mirrorweave says "each **other**
+        /// creature"; Mirrorform says "each nonland permanent you control",
+        /// which *includes* the target whenever you control it.
         ///
         /// A permanent copying *itself* is very nearly a no-op — the capture
         /// is its own post-layer-1 state, so applying it changes nothing at the
@@ -2516,10 +2598,11 @@ pub enum CopyRoles {
 // Primitives — atomic game actions (rule 610, 701)
 // ---------------------------------------------------------------------------
 
-/// What an effect does when it resolves (one-shot effects, rule 610).
+/// The verb of one instruction: a game action it takes once (CR 610, 701), or
+/// a continuous effect it starts (CR 611).
 ///
-/// Each variant is a single atomic game action. Complex effects are built
-/// by combining primitives via the `Effect` combinator enum.
+/// Each variant is one action. A card's whole effect is built by combining
+/// instructions in an [`Effect`].
 #[derive(Debug, Clone, PartialEq)]
 pub enum EffectPrimitive {
     // === Zone movement (rule 701) ===
@@ -2540,11 +2623,13 @@ pub enum EffectPrimitive {
     /// 610.3b), nothing moves.
     ExileUntil {
         until: Box<crate::types::triggers::TriggerEvent>,
-        /// The target the event refers to as `TriggerSubject::Referenced`,
-        /// "until target enchantment you control leaves the battlefield"
-        /// (Calix, Destiny's Hand): an `EffectRecipient::Target` declared
-        /// after the instruction's own, so it is announced and re-checked (CR
-        /// 608.2b) as any target is.
+        /// A second target, which the `until` event is about: "until target
+        /// enchantment you control leaves the battlefield" (Calix, Destiny's
+        /// Hand).
+        ///
+        /// The event names it as `TriggerSubject::Referenced`. It is an
+        /// `EffectRecipient::Target` declared after the instruction's own, so
+        /// it is announced and re-checked (CR 608.2b) as any target is.
         refers_to: Option<EffectRecipient>,
         under: ReturnUnder,
     },
@@ -2568,17 +2653,19 @@ pub enum EffectPrimitive {
     Sacrifice { sacrificed_by: EffectRecipient },
     /// Return to owner's hand ("bounce")
     ReturnToHand,
-    /// Return to the battlefield from wherever it is, under the control
-    /// [`ReturnUnder`] says (CR 610.3c's owner unless the card says
-    /// otherwise), "with a -1/-1 counter on it" as `counters` says (CR
-    /// 122.6, persist's and undying's return). Every object one resolution
-    /// returns enters as one event, and an Aura chooses what it enchants as it
-    /// enters (CR 303.4f).
+    /// Return an object to the battlefield from wherever it is.
+    ///
+    /// It enters under the control [`ReturnUnder`] says (CR 610.3c's owner
+    /// unless the card says otherwise), "with a -1/-1 counter on it" as
+    /// `counters` says (CR 122.6, persist's and undying's return). Every
+    /// object one resolution returns enters as one event, and an Aura chooses
+    /// what it enchants as it enters (CR 303.4f).
     ReturnToBattlefield {
         under: ReturnUnder,
         counters: Vec<crate::types::replacement::EntryCounters>,
-        /// "Return it to the battlefield tapped": the returning effect's own
-        /// word on how it enters, as a token's `enters_tapped` is.
+        /// Whether it enters tapped: "return it to the battlefield tapped".
+        /// The returning effect's own word on how it enters, as a token's
+        /// `enters_tapped` is.
         tapped: bool,
         /// "Tapped and attacking" (CR 508.4): Phoenix Chick's "return this card
         /// from your graveyard to the battlefield tapped and attacking".
@@ -2623,7 +2710,8 @@ pub enum EffectPrimitive {
     /// default would let the tenth forget it silently.
     DealDamage {
         amount: AmountExpr,
-        /// Pinpoint Avalanche's last sentence. Becomes
+        /// Whether the damage can't be prevented (CR 615.12): Pinpoint
+        /// Avalanche's last sentence. Becomes
         /// `GameAction::DealDamage::unpreventable` on every member of the
         /// batch this proposes.
         unpreventable: bool,
@@ -2746,10 +2834,11 @@ pub enum EffectPrimitive {
     },
     /// Remove N counters of a type from target
     RemoveCounters(CounterKind, AmountExpr),
-    /// A player gets `amount` `kind` counters — Oracle's verb for a player
-    /// ("you get {E}{E}", "that player gets a poison counter"), and its own
-    /// primitive because [`Self::AddCounters`] resolves its recipient as
-    /// permanents and one primitive answering for both would make
+    /// Give each recipient player `amount` `kind` counters: "you get {E}{E}",
+    /// "that player gets a poison counter".
+    ///
+    /// Its own verb because [`Self::AddCounters`] resolves its recipient as
+    /// permanents, and one verb answering for both would make
     /// `EffectRecipient::Controller` mean two things. The recipient is
     /// resolved as `GainLife`'s is; `put_by` as [`Self::AddCounters`]'s.
     GetCounters {
@@ -2785,10 +2874,9 @@ pub enum EffectPrimitive {
     /// be dealt to any target this turn", Safe Passage's "prevent all damage
     /// that would be dealt to you and creatures you control this turn".
     ///
-    /// **The third instance of one pattern**, beside [`Self::Restrict`] and
-    /// `cost-architecture.md`'s `ModifyCost`: a def the card authors, a
+    /// **The same pattern as [`Self::Restrict`]**: a def the card authors, a
     /// `Duration` the card authors (CR 608.2c hands scope to a human reader, so
-    /// no engine may infer it — `cant-effects-architecture.md` §9 finding 1),
+    /// no engine may infer it),
     /// and a registry row carrying controller and turn that expires through the
     /// CR 514.2 hooks the registry already runs. A prevention effect *is* a
     /// `ReplacementDef` whose rewrite prevents (CR 615.1 opens "like
@@ -2808,8 +2896,7 @@ pub enum EffectPrimitive {
     /// The row keeps the resolution's targets. A rider that must act on "the
     /// thing this effect targeted at resolution" rather than on the event's
     /// subject — Divine Deflection's "deals that much damage to any target",
-    /// chosen at cast — has nowhere else to read them from
-    /// (`codebase-state.md` item 90).
+    /// chosen at cast — has nowhere else to read them from.
     ///
     /// The [`PatternFill`] is the other half of "what the resolution fills
     /// in", and it is a *third* argument rather than a recipient because the
@@ -2831,8 +2918,7 @@ pub enum EffectPrimitive {
     /// of earlier text, and instructs the reader to "apply the rules of English
     /// to the text" — scope determination handed to a human. Two cards with
     /// identical restriction text can have different scopes because of the
-    /// sentence before them, so no engine can derive this
-    /// (`cant-effects-architecture.md` §9 finding 1). Same reason
+    /// sentence before them, so no engine can derive this. Same reason
     /// [`Self::ModifyPowerToughness`] takes one.
     ///
     /// `ObjectSet::Fixed` inside the def is how a card names its resolved
@@ -2854,8 +2940,8 @@ pub enum EffectPrimitive {
     /// blocked stays as it is, and is announced as nothing (CR 603.2e).
     BecomeBlocked,
 
-    /// Remove all damage marked on a permanent (CR 120.3, the CR 514.2 wipe's
-    /// on-demand form).
+    /// Remove all damage marked on a permanent (CR 120.3), as the cleanup
+    /// step does for every permanent (CR 514.2).
     ///
     /// The other half of CR 701.19a's rider, and the half that makes
     /// regeneration mean anything: without it a regenerated creature meets
@@ -2905,8 +2991,7 @@ pub enum EffectPrimitive {
     /// Remove a keyword flag (layer 6). CR 113.10b — removing an ability
     /// removes all instances of it; a `HashSet` gives that structurally.
     ///
-    /// Named `RemoveAbility` until the Layer 6 phase, which was simply wrong:
-    /// it takes a `FlagKeyword`, never an ability. To remove a parameterized
+    /// It takes a `FlagKeyword`, never an ability. To remove a parameterized
     /// keyword — an equip ability, protection from a quality — use
     /// `LoseAbility` with the ability's id.
     LoseFlagKeyword(FlagKeyword, Duration),
@@ -2950,13 +3035,12 @@ pub enum EffectPrimitive {
     /// 611.2's scope comes from the card's English, not from the mechanism. A
     /// card that states none is `Duration::Indefinite` (CR 611.2a: "it lasts
     /// until the end of the game"), which ends when its subject moves (CR
-    /// 400.7), since neither expiry nor `remove_rows_ending_with` reaches it
-    /// (`copy-effects-architecture.md` §5.3).
+    /// 400.7), since neither expiry nor `remove_rows_ending_with` reaches it.
     ///
     /// The affected set is `ObjectSet::Fixed`, locked as the effect begins
     /// (CR 611.2c), and the captured values are locked with it (CR 707.2b/2c) —
-    /// which is what makes a copy row independent of every other layer 1 effect
-    /// and so keeps this off critical-path item 7.
+    /// which is what makes a copy row independent of every other layer 1
+    /// effect.
     ///
     /// `except` is CR 707.9a–c's, made on the captured values as the effect
     /// begins: "except it has this ability" and the rest. 707.9e's additions
@@ -2976,10 +3060,12 @@ pub enum EffectPrimitive {
     CounterSpellOrAbility,
 
     // === A cost paid as the effect resolves (CR 118.12) ===
-    /// "You may pay {1}", "unless its controller pays {3}" (CR 118.12a), ward's
-    /// (702.21a), "sacrifice this unless you sacrifice a creature": paid as the
-    /// effect resolves by the chooser of the `Effect::Optional` it is the whole
-    /// of, offered only when that player can pay (CR 118.3), with mana
+    /// Pay a cost as the effect resolves (CR 118.12): "you may pay {1}",
+    /// "unless its controller pays {3}", ward's cost (702.21a), "sacrifice
+    /// this unless you sacrifice a creature".
+    ///
+    /// The payer is the chooser of the `Effect::Optional` it is the whole of.
+    /// It is offered only when that player can pay (CR 118.3), with mana
     /// abilities activated first (CR 605.3a).
     ///
     /// `mana` is the payment's one mana component, `None` where it has none,
@@ -2998,11 +3084,15 @@ pub enum EffectPrimitive {
     },
 
     // === A choice made as the effect resolves (CR 608.2d) ===
-    /// "Choose a number between 0 and 10", "choose a creature type", "choose
-    /// up to one creature": ask for `choice` as this step runs, or draw it at
-    /// random, and keep the answer as its kind for the steps after it, which
-    /// read it as what they act on ([`EffectRecipient::TheChosen`]), as a
-    /// number ([`AmountExpr::TheChosen`]) or in a filter
+    /// Make a choice as the effect resolves and keep the answer for the
+    /// steps after it: "choose a number between 0 and 10", "choose a creature
+    /// type", "choose up to one creature".
+    ///
+    /// `choice` is asked as this step runs, or drawn at random, and its
+    /// answer is kept under the choice's [`ChoiceKind`]. The steps after it
+    /// read the answer as what they act on
+    /// ([`EffectRecipient::TheChosen`]), as a number
+    /// ([`AmountExpr::TheChosen`]) or in a filter
     /// ([`ObjectFilter::TheChosen`]). Nothing else happens. Its instruction's
     /// recipient is `NoneNamed`: who chooses is `choosers`'.
     ///
@@ -3014,15 +3104,17 @@ pub enum EffectPrimitive {
     ///
     /// `is_secret_choice` is "secretly chooses": each answer is kept from the other
     /// players until a later step reveals it ([`Self::RevealChoices`]), and
-    /// its question says so (its own `is_secret_choice`). A seat's view is what withholds
-    /// it, and until `information-model` builds one every answer is shown. A
+    /// its question says so (its own `is_secret_choice`). A seat's view is what
+    /// withholds it; no seat's view is built, so every answer is shown. A
     /// secret choice of objects is not built: it errs as the step resolves.
     Choose { choice: Choice, choosers: Choosers, excludes_previous_choices: bool, is_secret_choice: bool },
-    /// "Then those numbers are revealed", "then the choices are revealed":
-    /// every answer kept as the kind that "chosen this way" reads, each with
-    /// the player it is for, written as one record every player sees
-    /// (`GameEvent::ChoicesRevealed`). Nothing else happens; a kind nothing
-    /// chose reveals nothing.
+    /// Reveal every answer kept under this [`ChoiceKind`], each with the
+    /// player it is for: "then those numbers are revealed", "then the choices
+    /// are revealed".
+    ///
+    /// The answers are the ones "chosen this way" reads, and they are written
+    /// as one record every player sees (`GameEvent::ChoicesRevealed`). Nothing
+    /// else happens; a kind nothing chose reveals nothing.
     RevealChoices(ChoiceKind),
 }
 
@@ -3034,26 +3126,34 @@ pub enum EffectPrimitive {
 ///
 /// Effects are composable: `Sequence` chains multiple effects,
 /// `Conditional` gates on a condition, `Modal` offers choices, etc.
-/// Each leaf is an `Instruction` that applies an `EffectPrimitive` to targets.
+/// Each leaf is an `Instruction` that does an `EffectPrimitive` to its
+/// `EffectRecipient`.
 ///
 /// **Continuous effects** (e.g. "+3/+3 until end of turn") are modeled as
 /// an `Instruction` containing a continuous `EffectPrimitive` (like `ModifyPowerToughness`)
-/// that registers a modifier in the GameState. The layer system (rule 613)
+/// that registers a modifier in the `GameState`. The layer system (rule 613)
 /// reads these modifiers to compute effective characteristics.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Effect {
-    /// Apply a primitive to resolved targets
+    /// One instruction: do this [`EffectPrimitive`] to this
+    /// [`EffectRecipient`].
     Instruction(EffectPrimitive, EffectRecipient),
 
-    /// Execute effects in order (e.g. "deal 3 damage and draw a card"). On a
+    /// Do each effect in order: "deal 3 damage and draw a card". On a
     /// static ability, the effects its one paragraph makes, of any kinds
     /// (`Effect::static_members`).
     Sequence(Vec<Effect>),
 
-    /// "If [condition], [effect]" — intervening if (rule 603.4)
+    /// The effect only if the condition holds: a resolving "if [condition],
+    /// [effect]", asked as the effect resolves (CR 608.2c), and a static
+    /// ability's "as long as [condition]" (CR 604.2).
+    ///
+    /// A triggered ability's intervening "if" (CR 603.4) is not this: it is
+    /// its `TriggerDef`'s `intervening_if`.
     Conditional(Condition, Box<Effect>),
 
-    /// CR 113.6b's statement around an ability's whole effect: a static
+    /// The zones an ability says it functions in, around its whole effect (CR
+    /// 113.6b): a static
     /// ability's "as long as this card is in your graveyard" (Wonder) or 113.6c's
     /// complement, "as long as this card isn't on the battlefield"
     /// (`ZoneSet::EVERYWHERE_BUT_BATTLEFIELD`); a triggered ability's "if this
@@ -3070,7 +3170,7 @@ pub enum Effect {
     /// never as the ability triggers. The chooser is `You` unless the text
     /// names another player. The answer it leaves (CR 118.12) is the choice:
     /// declined is `Doesnt`, and taken is the action's own, since CR 118.3
-    /// lets no player pay a cost they can't (`triggers-architecture.md` §6.2).
+    /// lets no player pay a cost they can't.
     Optional { chooser: PlayerRef, effect: Box<Effect> },
 
 
@@ -3120,7 +3220,7 @@ pub enum Effect {
     ///
     /// A **resolving** spell or ability does not create one through this
     /// variant, because this carries no duration and CR 608.2c will not let the
-    /// engine infer one (§9 finding 1). Skullcrack's "Players can't gain life
+    /// engine infer one. Skullcrack's "Players can't gain life
     /// this turn" comes through [`EffectPrimitive::Restrict`], which takes the
     /// `Duration` as an argument.
     ///
@@ -3141,10 +3241,11 @@ pub enum Effect {
     ///
     /// A **resolving** spell or ability does not create one through this
     /// variant: "spells cost {1} more this turn" needs a CR 611.2a duration
-    /// this carries none of (`cost-architecture.md` §3.10).
+    /// this carries none of.
     CostModification(Box<crate::types::cost_modification::CostModificationDef>),
 
-    /// CR 603.2d — "triggers an additional time". A static shape with no
+    /// This ability makes triggered abilities trigger an additional time (CR
+    /// 603.2d). A static shape with no
     /// layer rows, as the three above are: it applies to no object but to
     /// how many times a triggered ability triggers, so
     /// `register_static_effects` skips it and the dispatch reads it off the
@@ -3167,10 +3268,6 @@ pub enum Effect {
     /// so that a trigger's binding shares the def the dispatcher matched
     /// rather than copying it at every match.
     Triggered(std::sync::Arc<crate::types::triggers::TriggerDef>),
-
-    // Future phases:
-    // ApplyContinuous(ContinuousEffectDef),
-    // Custom(CardId),  // escape hatch
 }
 
 impl Effect {
@@ -3265,7 +3362,8 @@ impl Effect {
     /// (`CardData::spell_instances`). The engine reads the stored lists: the
     /// castability check asks per card in hand per priority pass, and this
     /// allocates. `cards::registry`'s test checks the stored lists against this
-    /// walk. CR 603.3d will want the same walk for a triggered ability.
+    /// walk. A triggered ability's targets (CR 603.3d) come from the same
+    /// walk, through its def.
     ///
     /// **It stops at a `Modal` node**: CR 601.2b chooses modes before 601.2c,
     /// and an unchosen mode announces no targets (CR 700.2c), so each mode
@@ -3280,9 +3378,12 @@ impl Effect {
         out
     }
 
-    /// The clause of the `ix`th instance this effect declares, found without
-    /// collecting them — what a `SameTargetInstanceAs(ix)` instruction resolves against when
-    /// nothing was announced (`targeting::DeclaredInstances::Effect`).
+    /// The `ix`th instance of "target" this effect declares, as its
+    /// instruction wrote it, counting from 0.
+    ///
+    /// Found without collecting them: what a `SameTargetInstanceAs(ix)`
+    /// instruction resolves against when nothing was announced
+    /// (`targeting::DeclaredInstances::Effect`).
     pub fn target_instance(&self, ix: usize) -> Option<&EffectRecipient> {
         let mut remaining = ix;
         let mut found = None;
@@ -3297,8 +3398,9 @@ impl Effect {
         found
     }
 
-    /// [`Self::target_instances`]' walk: each declaring instruction in pre-order, stopping
-    /// when `f` returns `false`.
+    /// Hand `f` each instance of "target" this effect declares, in printed
+    /// order, stopping when `f` returns `false`. The walk
+    /// [`Self::target_instances`] collects.
     fn for_each_target_instance<'a>(&'a self, f: &mut impl FnMut(&'a EffectRecipient) -> bool) -> bool {
         match self {
             Effect::Instruction(primitive, recipient) => {
@@ -3327,7 +3429,7 @@ impl Effect {
             }
             Effect::Sequence(effects) => effects.iter().all(|sub| sub.for_each_target_instance(f)),
             // CR 603.3d — a trigger's targets are its effect's, announced at
-            // placement; item 153's note said this walk would want the arm.
+            // placement.
             Effect::Triggered(def) => def.effect.for_each_target_instance(f),
             // A statement of where it functions changes nothing it targets.
             Effect::FunctionsIn(_, inner) => inner.for_each_target_instance(f),
@@ -3344,9 +3446,11 @@ impl Effect {
         }
     }
 
-    /// The modal node at this ability's root (CR 700.2), read through a
-    /// trigger's def and CR 113.6b's statement: what an announcement asks the
-    /// modes of. `None` for an effect with no modes.
+    /// This ability's list of modes (CR 700.2), for a modal ability, and
+    /// `None` for an effect with no modes.
+    ///
+    /// The list is at the ability's root, read through a trigger's def and CR
+    /// 113.6b's statement: what an announcement asks the modes of.
     pub fn modal(&self) -> Option<&ModeList> {
         match self {
             Effect::Modal(node) => Some(node),
@@ -3356,8 +3460,8 @@ impl Effect {
         }
     }
 
-    /// [`Self::modal`], to write: an ability's words onto its modes as it is
-    /// made.
+    /// This ability's list of modes, as [`Self::modal`] finds it, to write
+    /// to: an ability's words go onto its modes as it is made.
     pub fn modal_mut(&mut self) -> Option<&mut ModeList> {
         match self {
             Effect::Modal(node) => Some(node),
@@ -3367,10 +3471,12 @@ impl Effect {
         }
     }
 
-    /// A static body and the CR 604.2 "as long as" clause around it, if
-    /// there is one: the one peel [`Self::static_members`] reads through, and
-    /// the clause a layer row exists under when its member carries none of
-    /// its own (`RowClause::Ability`).
+    /// A static ability's effect split in two: the "as long as" condition
+    /// around it (CR 604.2), if there is one, and the effect inside.
+    ///
+    /// [`Self::static_members`] reads through it, and the condition is the
+    /// clause a layer row exists under when its member carries none of its
+    /// own (`RowClause::Ability`).
     pub(crate) fn condition_and_body(&self) -> (Option<&Condition>, &Effect) {
         let body = match self {
             Effect::FunctionsIn(_, inner) => inner,
@@ -3418,8 +3524,10 @@ impl Effect {
         })
     }
 
-    /// The cost modifications a static body makes (CR 601.2f, 613.11), each
-    /// with its "as long as": read by every leg of
+    /// The cost modifications a static ability's effect makes (CR 601.2f,
+    /// 613.11), each with the "as long as" condition it applies under.
+    ///
+    /// Read by every leg of
     /// `engine::cost_determination::cost_modifications_for`'s gate and by the
     /// gather itself, so a conditional cost effect is seen everywhere an
     /// unconditional one is.
@@ -3442,10 +3550,12 @@ impl Effect {
         })
     }
 
-    /// The restrictions a static body makes (CR 101.2), each with its "as
-    /// long as": asked by the prohibition gate's every leg and by the sweep,
-    /// which alone evaluates the condition. Arrest's "can't attack or block,
-    /// and its activated abilities can't be activated" is two.
+    /// The "can't" effects a static ability's effect makes (CR 101.2), each
+    /// with the "as long as" condition it applies under.
+    ///
+    /// Asked by the prohibition gate's every leg and by the sweep, which
+    /// alone evaluates the condition. Arrest's "can't attack or block, and
+    /// its activated abilities can't be activated" is two.
     pub fn restrictions(&self) -> impl Iterator<Item = (Option<&Condition>, &crate::types::restriction::RestrictionDef)> {
         self.static_members().filter_map(|(condition, member)| match member {
             Effect::Restriction(def) => Some((condition, &**def)),
@@ -3468,9 +3578,12 @@ impl Effect {
         }
     }
 
-    /// The trigger multipliers a static body makes (CR 603.2d), each with its
-    /// "as long as": asked by every leg of the dispatch's count and by the
-    /// count itself, which alone evaluates the condition.
+    /// The "triggers an additional time" effects a static ability's effect
+    /// makes (CR 603.2d), each with the "as long as" condition it applies
+    /// under.
+    ///
+    /// Asked by every leg of the dispatch's count and by the count itself,
+    /// which alone evaluates the condition.
     pub fn trigger_multipliers(&self) -> impl Iterator<Item = (Option<&Condition>, &crate::types::triggers::TriggerMultiplierDef)> {
         self.static_members().filter_map(|(condition, member)| match member {
             Effect::TriggerMultiplier(def) => Some((condition, &**def)),
