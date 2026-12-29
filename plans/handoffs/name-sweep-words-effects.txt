@@ -467,6 +467,19 @@ change 7: The arm change 5 leaves is `EffectRecipient::Choose { choice, choosers
   line: mtgsim/src/engine/resolve.rs:2563
   why: The blind reader read it at high confidence: "objects that the listed choosers pick under a stated choice, without targeting". Its one doubt was that "the two `Choose`s read alike", which they are meant to.
   reach: `EffectRecipient::ChosenBy` is on 16 lines in 9 files outside this one.
+change 8: An edict's target player is written once: the verb announces it, and who chooses refers back with `the_target()`
+  status: settled
+  said: `EachPlayerForThemselves` is very confusing though, implies more than one player is doing it, needs a better name, a different arm, or a different approach
+  said: I don't conceptually understand `SacrificedBy::ItsChooser`, players can only sacrifice their own permanents and I don't get why a `SacrificedBy::Players` call wouldn't be sufficient?
+  said: What about a function like `the_targeted_player()` or something? The whole issue is that we need to link the targeted player to the role they play in sacrificing the object right?
+  said: h with the existing `the_target()`, build the fold
+  why: Asked in chat on 2026-12-28, after the renames, when this page no longer built from the tree. Change 6's sketch wrote `target_player()` twice in one instruction, as who sacrifices and as who chooses, and each written `Target` announces a target of its own.
+  why: Eight shapes were read blind. One holding the players twice read right on who does what and could only guess the target count. Renaming the arm (`ThePlayerItIsFor`, `Themselves`), a new arm (`WhoeverSacrifices`) and a two-arm `SacrificedBy` (`ItsChooser`, `ItsController`) each made a second field depend on a first with a name that had to carry it.
+  why: The owner's shape adds no name. `the_target()` is the word Mana Leak writes for one target in a second role, `counter_spell(target_spell()).unless(its_controller(the_target()), three)`. The blind reader read the edict with it at medium, one target, and Mana Leak's line at high.
+  why: Its limit: `the_target()` is the card's first target, so the card word assumes the edict's is, as `.until_end_of_turn()` does when it repeats a recipient. No card that sacrifices has two targets.
+  sketch: after   Effect::Instruction(EffectPrimitive::Sacrifice { sacrificed_by: target_player() }, EffectRecipient::Choose { choice: Box::new(Choice::Objects { among: ObjectOrPlayerFilter::Permanent(creature().and(they_control())), count: TargetCount::ExactAmount(1.into()), total: None }), choosers: Box::new(the_target().into()) })
+  line: mtgsim/src/cards/sets/1997/10_14_tmp.rs:55
+  line: mtgsim/src/cards/sets/1998/03_02_sth.rs:65
 
 # Conditions and durations
 A `Condition` is an "if" or an "as long as". A `Duration` is how long a continuous effect lasts (CR 611.2).

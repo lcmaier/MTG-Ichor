@@ -8056,7 +8056,8 @@ Layer 4 row is an ability-list source (CR 305.7; §4.10).
      five sites, one more than counted above: `sacrifice_candidates`
      (`engine/costs.rs`), the untap step (`engine/turns.rs`),
      `ChoiceScope::ChoosersPermanents` (`engine/resolve.rs`, since
-     2026-09-26), `legal_blockers` and the why panel's blockers. The
+     2026-09-26; gone 2026-12-28, when the edict folded into the choose
+     step's picker), `legal_blockers` and the why panel's blockers. The
      opponents are built twice: `replacement::pipeline`'s private
      `opponents_of`, and inline in `engine/resolve.rs`'s single-opponent
      recipient; `SetController(Opponent)` in `layers/compute.rs` counts seats
@@ -10658,7 +10659,8 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      small (six exhaustive matches; `matches_for_effect` would hand the
      filter the resolution's survivors); declaring the instance is the shape
      question: a recipient arm, "each [filter] [target player] controls",
-     which declares its player the way `ChosenBy`'s chooser is declared.
+     which declares its player the way an edict's sacrificer is declared
+     (`EffectPrimitive::Sacrifice { sacrificed_by }`).
      Splinter & Leo ("each other creature target player controls"),
      Requisition Raid and Rustler Rampage print the same shape, and 223 cards
      say "that player controls" (item 342).
@@ -11058,8 +11060,10 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      **Slotted:** `resolution-recipients-and-amounts`.
 
 441. **"Each player sacrifices all …" has two spellings coming.** It is
-     written as the edict's `Choice` with `PickCount::All` (`sacrifice_all`):
-     each player's own, all of them, nothing chosen. `resolution-recipients-and-amounts`
+     written as `EffectPrimitive::Sacrifice { sacrificed_by }` on
+     `FilteredPermanents` (`sacrifice_all`; until 2026-12-28 an edict whose
+     count was all): each player's own, all of them, nothing chosen.
+     `resolution-recipients-and-amounts`
      settled a body done once for each player as
      `Effect::ForEach(Over::Players(..), body)`, decided for each player and
      performed as one event, built first for a token body. A sacrifice
@@ -11073,8 +11077,7 @@ sees a card's blockers only as far as that, so a list here can grow as rows land
      **Reachability (2026-11-18):** reachable, not wrong — both cards play
      right; what is owed is one spelling.
      **Sized:** ~30–60 lines once `ForEach` over players takes a sacrifice
-     body: two cards re-pointed and the arm deleted, or the reason both
-     stay written down.
+     body: the cards re-pointed, or the reason both stay written down.
      **Slotted:** `resolution-recipients-and-amounts`.
 
 442. **A second choice of one kind is kept under a name of its own.** —

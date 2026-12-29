@@ -3977,10 +3977,39 @@ it. Then each change of shape is a commit of its own:
    (medium, "slightly odd but not wrong" around one player) and
    `EachOf(..)` (worse: "each" read as ranging over the objects). Put to
    the owner in chat as candidates c, d and e of the same change, with e
-   and `Players` recommended; not answered. The word page no longer builds from the tree, its rows
+   and `Players` recommended. The owner on that: "I don't conceptually
+   understand `SacrificedBy::ItsChooser`, players can only sacrifice their
+   own permanents and I don't get why a `SacrificedBy::Players` call
+   wouldn't be sufficient?" It was sufficient. `ItsChooser` said nothing
+   about the game and existed to keep a target from being written twice.
+   The owner then: "What about a function like `the_targeted_player()` or
+   something?" That word exists, `the_target()`, Mana Leak's.
+   **Answered 2026-12-28: "h with the existing `the_target()`, build the
+   fold".** The verb's field holds plain players and announces a target;
+   the chooser refers back to it. Recorded as group 7, change 8 in the
+   page's file. The word page no longer builds from the tree, its rows
    naming words the renames took away, so it is the record it was on
    2026-12-28 and a new change is asked in chat and added to its file once
    answered.
+   **Built 2026-12-28, two commits.** The fold: `EffectRecipient::Choose
+   { choice, choosers }` holds the choose step's own types, each boxed
+   since `Choosers` holds a recipient; `EffectPrimitive::Sacrifice {
+   sacrificed_by }`; "sacrifices all" is `FilteredPermanents`; the edict's
+   five types, `chosen_by` and the dead arm are gone. The step's picker
+   takes the verb (`acted_on_by`) for the "can't" check, and its error
+   names the choice itself where it named the dead arm. Then the rename,
+   `ValueChoice` to `Choice` and the step's field `value` to `choice`.
+   Three tests are new in `phase_tr2b_integration_test.rs`, for the four
+   things kept. What stayed behind, each for its file's unit: a parameter
+   named `value` that holds a `Choice` in `engine/resolve.rs`,
+   `engine/choice_dependencies.rs` and `engine/triggers/binding_reads.rs`.
+   One thing a later card will meet: the card word writes the chooser as
+   `the_target()`, the card's first target, so an edict that is a card's
+   second target writes its instruction by hand with `that_target(n)`.
+   A lesson for the method: a sketch on the page that writes one player in
+   two fields is checked against how targets are counted before it is
+   shown, and when a candidate needs a new name to work, the words the
+   authoring layer already has for the same job are read first.
 5. `Effect::Remember` goes and `create_delayed_trigger(..).referring_to(..)`
    says what the trigger refers to (group 2, changes 4 and 7). The
    recipient `the_card_exiled_this_way()` goes back to the owner once, with
