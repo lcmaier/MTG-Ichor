@@ -4178,12 +4178,88 @@ and constants, every one at a use (four of them in a test). The drawn
 names are `plans/handoffs/name-sweep-read-effects.txt`. With none marked,
 as likely as not 5 or fewer poor names are left and 24 or fewer at 19 in
 20; a 5% bar asks for none marked in 56. **From the draw on, no drawn
-name changes and only the script may.** The owner has not read it yet.
+name changes and only the script may.**
 
-Then the owner's read of that page, the gates, the
+**The owner read it 2026-12-29: six of 60, so the unit does not pass.**
+Nothing is renamed yet; every pick below is the owner's to make, and the
+questions went to the owner in chat.
+
+| # | Name | The owner | Counted |
+|---|---|---|---|
+| 15 | `ModeRules` | "Miss", and asked again why a struct shows no definition | a miss |
+| 33 | `ObjectSet::filter_in` | "Hesitated, should probably be `filter_in_zones`"; the doc read as if it and `battlefield_filter` were separate things | a miss |
+| 39 | `PlayerAntecedent::ChoosingFor` | "`Antecedent` just doesn't feel clear enough" | a miss, the pointing words |
+| 40 | `ObjectAntecedent::PaidWith` | the same | a miss, the pointing words |
+| 45 | `EffectPrimitive::CreateReplacement` | "Hesitated, should probably be `CreateReplacementEffect`" | a miss |
+| 48 | `PlayerRef::Named` | "Same problem here as 39-40, the backend is all tied up in knots about how to handle back references like this" | a miss, the pointing words |
+| 11 | `Effect::for_each_ability_def_mut` | "a signal of a deeper problem": why it exists, and a second function of its name in the file "feels like a huuuuge no-no" | a design objection, beside the count |
+| 19 | `TokenDefinition::with_keywords` | "should be an authoring function, not in `types/effects`? A lot of the token definition stuff feels this way" | placement, beside the count |
+| 22 | `PlayerSet::Everyone` | why `Players::who_chose` takes a group and a filter | a design question, beside the count |
+
+What the session found on each, read in the tree:
+- **11.** One caller outside tests, `CardDataBuilder::build`
+  (`objects/card_data.rs`), which gives every ability nested in a card's
+  effects its id and its instances of "target". The page showed a registry
+  test because of the script (below). The second function is
+  `CopyException`'s piece of the same walk, called only from the walk. Five
+  method names in the file sit on two types (`kind`, `refers_to`,
+  `remove_reference_to`, `modifications` and this one), and by a text count
+  50 in the crate sit on two types of one file and 142 on two types
+  anywhere, `new` and `len` among them. **The hole under the worry**: nothing checks that the walk
+  reaches every nested ability. Its seven registry tests use the same walk,
+  and an arm it forgets leaves an ability at `AbilityId::UNASSIGNED` with
+  no failure. Every nesting place is reached today (a token's abilities in
+  two places, a granted ability, a copy's exceptions in three; an entry
+  edit that gains an ability is refused at the door). Offered, not built.
+- **15.** Four blind reads of the same line, one spelling each:
+  `ModeRules` medium, `ModeChoiceRules` medium, `ModeChoiceRiders` medium,
+  `PrintedModeConditions` low. All four said the same thing: `count` and
+  `chooser` beside it are rules too, and `NONE` reads as "no rules at
+  all". So the candidates include the shape: the struct's three fields on
+  `ModeList` itself, which is 15 mentions and 7 reads of `node.rules.x`.
+- **19.** `cards/authoring/instructions.rs` already holds fifteen `impl`
+  blocks of words on this file's types (`impl EffectRecipient`, `impl
+  Effect`, `impl PlayersInTurnOrder`), and an inherent method moved there
+  changes no call site. Eleven of the unit's 73 functions are written only
+  by cards, authoring words and
+  tests, by a text count of callers: `TokenDefinition::creature`, `with_keywords` and
+  `tapped_and_attacking`, `Mode::new`, `with_cost` and `with_pawprints`,
+  `Players::who_chose` and `you_and_that_player`, `Choosers::at_random`,
+  `TypeChange::adding`, `ObjectSet::hand`. Asked as a rule, for the split.
+- **22.** The first argument is the group the card's noun names ("each
+  opponent", "each player") and the second keeps those of it whose answer
+  matches: `Players { relation, named, answer_filter }`, read by
+  `players_in` (`engine/resolve.rs`). Three authoring words call it.
+- **33.** `battlefield_filter(f)` is `filter_in(f, ZoneSet::BATTLEFIELD)`:
+  both build `ObjectSet::Filter`. The doc sentence said what the function
+  is used for, and is rewritten to say what it builds.
+- **39, 40, 48.** The names that already wait for the design of one way to
+  point at a player or an object (group 4, changes 4 and 5).
+  `PlayerAntecedent` has one arm. `ObjectAntecedent`'s `ThisObject` and
+  `TriggerEventObject` are spelled again as arms of `EffectRecipient`.
+  "Named" is in six of the unit's names with three meanings
+  (`PlayerRef::Named`, `PlayerRef::NamedBy`, `NamedPlayers`,
+  `Players::named`, `EffectRecipient::NoneNamed`,
+  `ObjectSet::named_objects`).
+- **45.** 37 mentions of the arm, and three authoring words of the swept
+  authoring unit begin `create_replacement` (41 mentions).
+
+**The script, fixed in this round** (`071cc312`). Every drawn name now
+folds its own declaration: a type its definition, a variant what it
+carries, a field its type. The owner asked for a type's definition on
+`decision/`'s first draw (item 22 there), it was filed as the script's, and
+it was never built. And a name shown in a test says how many lines outside
+tests may use it: item 11's test was first only because a `check(what,
+effect: &Effect)` forty lines up made its receiver provable. The page is
+written again from the same draw, the same 60 names at the same 60 lines.
+
+Then the owner's picks, the class search and a second draw under a new
+seed (**Three misses mean a class was missed**), or the whole read; the
+gates, the
 close-out, the lessons and `/pr-handover`. The file's split is the unit's
 last PR. The design note for one way to point at a player or an object
-(group 4, change 4) follows the unit.
+(group 4, change 4) follows the unit, unless the owner moves it ahead of
+the second draw.
 
 ### `types/effects.rs`'s renames, as applied, 2026-12-28
 
