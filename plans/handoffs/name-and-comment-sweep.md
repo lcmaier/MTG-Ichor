@@ -4014,6 +4014,39 @@ it. Then each change of shape is a commit of its own:
    says what the trigger refers to (group 2, changes 4 and 7). The
    recipient `the_card_exiled_this_way()` goes back to the owner once, with
    its real lines.
+   **Built 2026-12-28, one commit, under working names; the name is asked
+   in chat and not answered.** `EffectPrimitive::CreateDelayedTrigger`'s
+   recipient is what the trigger refers to, and `Effect::referring_to`
+   writes it. The mark did two jobs, split by `EffectPrimitive::moves_into`,
+   and they are two recipients now. A thing the effect targeted and did not
+   move is `the_target()` (Ray of Command; in tests the haste totem, "that
+   player", the divided shield). A thing the instruction before it moved
+   or made is the new arm, working name `EffectRecipient::MovedOrMadeThisWay`,
+   card word `objects_moved_or_made_this_way()` (Flickerwisp; in tests a
+   token, a doubled token, a destroyed creature Rest in Peace exiled). It
+   reads `walk.last_action`'s records, the range a reflexive trigger's
+   "when you do" asks about, so "this way" is one thing in both. Gone: the
+   walk's `remembering` and `remembered`, `note_acted_on`, `remembered_since`,
+   `moves_into`, and the one-instruction-per-resolution rule.
+   What the build showed the recipient has to cover, which the placeholder
+   `the_card_exiled_this_way()` does not say: a token is no card, a doubled
+   creation is two, and a destroyed creature a replacement sent to exile
+   was not "exiled this way" by its instruction's word. Three spellings
+   read blind, one a run, each on Flickerwisp's line, a token line and Ray
+   of Command's: `objects_moved_or_made_this_way()` (what it is: high; which
+   instruction "this way" means: medium; a replaced move still found: yes,
+   right; doubts: "moved" could be counters, "made" is the rules' "create");
+   `the_card_exiled_this_way()` with `the_token_created_this_way()` (what:
+   high; which instruction: medium; a replaced move: guessed not found,
+   wrong; a doubled token: both, low, "the singular is surprising"; "card"
+   wrong for a token); `what_the_last_instruction_moved_or_made()` (what:
+   high; which instruction: medium, "last" also reads as "final"; a
+   replaced move: yes, low). Two behaviors to say with the question: an
+   instruction between the mover and the trigger makes "this way" read that
+   instruction (tested: two creations, the second is "it"), and a `Pay`
+   whose cost sacrifices would count as having moved what it sacrificed,
+   where the mark did not look (read off the code, not tested; no card
+   writes it).
 6. The fifth check in `check_invariants.py` and its plant (group 1, change
    1.1).
 7. This unit's ids say `_id` (group 12, change 2).
